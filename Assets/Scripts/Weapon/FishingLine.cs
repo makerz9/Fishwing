@@ -55,7 +55,7 @@ namespace Fishwing.Weapon
         [Tooltip("회전 속도에 곱해 휨 각도를 정한다(초). 클수록 빨리 휘두를 때 더 많이 휜다")]
         [SerializeField] private float curvePerSpeed = 0.25f; // 휨 = 회전 속도 x 이 값
         [Tooltip("휘두르기를 멈춘 뒤 가이드가 0이 되기까지 걸리는 시간(초)")]
-        [SerializeField] private float guideFadeTime = 0.3f; // 멈춘 뒤 추가 바로 떨어지지 않고 자연스럽게 넘어가게
+        [SerializeField] private float guideFadeTime = 0.15f; // 멈춘 뒤 추가 바로 떨어지지 않고 자연스럽게 넘어가게
         private const float CurveFollowTime = 0.06f; // 휨 각도가 목표를 따라가는 시간. 회전 속도가 튀어도 곡선이 떨리지 않게
 
         private const float StepTime = 1f / 240f; // 시뮬레이션 한 번의 시간. 작게 쪼개야 빠르게 휘둘러도 줄이 끊기거나 튀지 않는다
@@ -75,6 +75,7 @@ namespace Fishwing.Weapon
         private float lastRodAngle; // 지난 프레임 낚싯대 방향(도). 회전 속도 계산용
         private float guideAmount; // 지금 가이드 세기(0~1)
         private float guideCurve; // 지금 휨 각도(도, 부호 있음)
+        private bool guideReleasing; // 휘두르기가 끝나 가이드가 풀리는 중인지. 이때는 추의 속도를 건드리지 않는다
         private Vector2 lastTipPosition; // 지난 프레임 낚싯대 끝 위치. 이번 프레임 사이를 잘게 나눠 따라가려고 기억한다
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private bool initialized; // 줄을 처음 늘어뜨렸는지
@@ -200,7 +201,8 @@ namespace Fishwing.Weapon
             UpdateGuide(tip, rodAngle, omega, dt);
             float act = guideAmount;
             float k = guideStrength * act;
-            float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
+            // 가이드 속도에 맞추는 정도 (임계 감쇠). 풀리는 중에는 0: 낚싯대가 멈췄다고 추까지 붙잡으면 관성이 죽어 수직으로 뚝 떨어진다
+            float follow = guideReleasing ? 0f : Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt);
             Vector2 gravityStep = Vector2.down * (gravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
 
             invMass[0] = 0f; // 낚싯대 끝은 고정
@@ -268,6 +270,7 @@ namespace Fishwing.Weapon
         {
             float want = guideFullSpeed > 0f ? Mathf.Min(1f, Mathf.Abs(omega) / guideFullSpeed) : 0f;
             if (guideStrength <= 0f) want = 0f;
+            guideReleasing = want < guideAmount;
             guideAmount = want >= guideAmount
                 ? want
                 : Mathf.Max(want, guideAmount - dt / Mathf.Max(0.01f, guideFadeTime));
