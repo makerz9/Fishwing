@@ -53,6 +53,8 @@ namespace Fishwing.Weapon
         [SerializeField] private float normalMaxWeightSpeed = 25f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 너무 빨라지는 것을 막는다
         [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 0 = 제한 없음")]
         [SerializeField] private float powerMaxWeightSpeed = 65f; // 공격할 때는 더 세게 날아가게
+        [Tooltip("상한을 넘은 속도를 줄이는 데 걸리는 시간(초). 0이면 바로 자른다. 클수록 추가 툭 멈추지 않고 부드럽게 느려진다")]
+        [SerializeField] private float speedCapSoftness = 0.15f; // 상한에서 뚝 끊겨 추가 수직으로 떨어지는 것을 막는다
         [Tooltip("우클릭을 뗀 뒤에도 이 시간(초) 동안은 빠른 스윙 상한을 유지한다. 내리찍다가 일찍 떼도 추가 힘을 잃지 않게")]
         [SerializeField] private float powerHoldTime = 0.3f; // 날아가던 추가 버튼을 떼는 순간 갑자기 느려지지 않게
         [Tooltip("우클릭 빠른 스윙 중 Guide Blend 값. 평소 Guide Blend에서 이 값으로 바뀐다")]
@@ -290,7 +292,17 @@ namespace Fishwing.Weapon
                     bool noLimit = (capPower < 0.5f ? normalMaxWeightSpeed : powerMaxWeightSpeed) <= 0f;
                     float maxSpeed = Mathf.Lerp(normalMaxWeightSpeed, powerMaxWeightSpeed, capPower);
                     if (!noLimit && maxSpeed > 0f)
-                        velocity = Vector2.ClampMagnitude(velocity, maxSpeed * dt); // 추 최고 속도 제한 (중력은 아래에서 따로 더함)
+                    {
+                        // 추 최고 속도 제한 (중력은 아래에서 따로 더함). 넘친 만큼만 speedCapSoftness에 걸쳐 줄여서,
+                        // 상한에서 뚝 끊겨 날아가던 힘을 잃고 수직으로 떨어지지 않게 한다.
+                        float speed = velocity.magnitude;
+                        float cap = maxSpeed * dt;
+                        if (speed > cap)
+                        {
+                            float keep = speedCapSoftness > 0f ? Mathf.Exp(-dt / speedCapSoftness) : 0f;
+                            velocity *= (cap + (speed - cap) * keep) / speed;
+                        }
+                    }
                 }
                 prevPoints[i] = points[i];
                 points[i] += velocity + gravityStep;
