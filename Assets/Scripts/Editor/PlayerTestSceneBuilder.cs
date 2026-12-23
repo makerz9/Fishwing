@@ -188,6 +188,7 @@ namespace Fishwing.EditorTools
             var aim = go.AddComponent<PlayerArmAim>();
             var aso = new SerializedObject(aim);
             aso.FindProperty("armPivot").objectReferenceValue = armPivot;
+            aso.FindProperty("rod").objectReferenceValue = rodTip.parent; // RodTip의 부모가 Rod
             aso.ApplyModifiedPropertiesWithoutUndo();
             return go;
         }
