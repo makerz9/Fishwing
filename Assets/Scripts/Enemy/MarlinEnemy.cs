@@ -32,18 +32,14 @@ namespace Fishwing.Enemy
         [SerializeField] private float swimSpeed = 7f; // 걷는 플레이어(9.6)보다 조금 느리게. 따돌릴 수도 있게
 
         [Header("조준과 도약")]
-        [Tooltip("도약을 시작하는, 플레이어와의 최소 가로 거리(유닛). 이보다 가까우면 바로 밑에서 솟아 거의 수직으로 떨어진다")]
+        [Tooltip("쉬는 동안 헤엄쳐 갈 자리의, 플레이어와의 최소 가로 거리(유닛). 공격은 자리와 상관없이 주기마다 한다")]
         [SerializeField] private float pounceMinDistance = 2f; // 가까이 있어도 바로 덮치게. 0이면 발밑에서 솟아 머리 위로 떨어진다
-        [Tooltip("플레이어가 이 가로 거리(유닛) 안이면 그 자리(발판 밑이어도)에서 바로 솟아 덮친다. 밖이면 발판 바깥 물로 가서 멀리서 덮친다")]
-        [SerializeField] private float closeRange = 6f; // 화면 가로(19.2)의 3분의 1쯤
-        [Tooltip("쉬는 시간이 끝나고 이 시간(초)이 지나도 자리를 못 잡으면 있는 자리에서 바로 덮친다")]
-        [SerializeField] private float maxChaseTime = 1.5f; // 헤엄(7)이 플레이어(9.6)보다 느려 자리를 영영 못 잡을 수 있다
         [Tooltip("켜면 위에 발판이 없는 물에서만 솟아오른다. 끄면 발판 밑에서도 뚫고 나온다")]
         [SerializeField] private bool launchOutsidePlatform = true;
         [Tooltip("물 표면에 올라와 떨면서 조준하는 시간(초). 플레이어가 피할 신호")]
         [SerializeField] private float aimTime = 0.55f;
-        [Tooltip("도약 사이 쉬는 시간(초) (최소, 최대)")]
-        [SerializeField] private Vector2 leapCooldown = new Vector2(1.2f, 2.4f);
+        [Tooltip("공격 주기(초) (최소, 최대). 물에 들어간 뒤 이 시간이 지나면 어디에 있든 바로 조준한다")]
+        [SerializeField] private Vector2 attackInterval = new Vector2(3f, 5f); // 자리를 맞추게 하면 플레이어를 따라다니기만 하고 공격하지 않는다
         [Tooltip("도약 중 중력(유닛/초²). 클수록 빠르고 날카롭게 솟았다 떨어진다")]
         [SerializeField] private float leapGravity = 30f;
         [Tooltip("꼭대기가 플레이어보다 높은 거리(유닛). 높을수록 가파르게 내리꽂는다")]
@@ -210,8 +206,8 @@ namespace Fishwing.Enemy
         #region SwimStep - 물속에서 자리 잡기
         /// <summary>
         /// 가까운 솟아오를 자리(LaunchX)로 헤엄쳐 가고, 쉬는 시간이 끝났으면 조준을 시작한다. FixedUpdate가 호출한다.
-        /// 플레이어가 closeRange 안이면 자리를 찾지 않고 그 자리에서 바로 솟는다. maxChaseTime이 지나도 마찬가지.
-        /// 이유: 헤엄(7)이 플레이어(9.6)보다 느려서 정해진 자리를 맞추게 하면 플레이어가 움직이는 동안 공격하지 못한다.
+        /// 이유: 헤엄(7)이 플레이어(9.6)보다 느려서 정해진 자리를 맞추게 하면 플레이어가 움직이는 동안 영영 공격하지 못한다.
+        /// 그래서 자리는 쉬는 동안 가 보는 곳일 뿐이고, 공격은 주기(attackInterval)로만 정한다.
         /// </summary>
         private void SwimStep(float dt)
         {
@@ -223,11 +219,7 @@ namespace Fishwing.Enemy
             rb.MovePosition(next);
             SetPose(0f);
 
-            float dx = Mathf.Abs(next.x - player.position.x); // 플레이어와의 가로 거리
-            bool closeReady = dx >= pounceMinDistance && dx < closeRange; // 가까우면 그 자리(발판 밑이어도)에서 바로 덮친다
-            bool farReady = Mathf.Abs(next.x - targetX) < 1f; // 멀면 발판 바깥 자리에 닿자마자 덮친다
-            bool waitedTooLong = cooldown < -maxChaseTime && dx >= pounceMinDistance;
-            if (cooldown <= 0f && Mathf.Abs(next.y - SwimY) < 0.3f && (closeReady || farReady || waitedTooLong)) Enter(State.Aim);
+            if (cooldown <= 0f) Enter(State.Aim); // 공격 주기가 되면 자리와 상관없이 바로
         }
         #endregion
 
@@ -300,7 +292,7 @@ namespace Fishwing.Enemy
         private void Launch()
         {
             Vector2 from = rb.position;
-            Vector2 target = player != null ? (Vector2)player.position : from + new Vector2(facing * closeRange, 2f);
+            Vector2 target = player != null ? (Vector2)player.position : from + new Vector2(facing * 6f, 2f);
             float apexY = Mathf.Max(target.y, from.y + 1f) + pounceHeight;
             float vy = Mathf.Sqrt(2f * leapGravity * (apexY - from.y));
             float riseTime = vy / leapGravity;
@@ -460,7 +452,7 @@ namespace Fishwing.Enemy
         private void BackToWater()
         {
             if (player != null) side = rb.position.x >= player.position.x ? 1 : -1;
-            cooldown = Random.Range(leapCooldown.x, leapCooldown.y);
+            cooldown = Random.Range(attackInterval.x, attackInterval.y);
             Enter(State.Swim);
         }
         #endregion
