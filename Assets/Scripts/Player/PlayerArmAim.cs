@@ -5,7 +5,7 @@ namespace Fishwing.Player
     /// <summary>
     /// 몸통과 따로 달린 팔(armPivot)을 마우스 쪽으로 돌린다. 낚싯대는 팔의 자식이라 팔과 함께 돈다.
     /// - 어깨(armPivot)를 축으로 마우스를 향해 회전한다.
-    /// - 팔 회전 속도는 우클릭을 누르는 동안(빠른 스윙) attackTurnSpeed이고, 평소에는 그 normalSwingRatio(75%)배다.
+    /// - 팔 회전 속도는 우클릭을 누르는 동안(빠른 스윙) topTurnSpeed이고, 평소에는 그 normalSwingRatio(75%)배다.
     ///   평소와 공격을 따로 맞추면 한쪽이 너무 약해지거나 너무 거칠어져서, 하나의 값과 비율로 묶었다. FishingLine도 같은 비율을 쓴다.
     ///   두 속도 사이는 powerBlendTime에 걸쳐 부드럽게 바뀐다. PowerAmount(0~1)는 FishingLine이 추 속도 상한을 고를 때 읽는다.
     /// - 기본은 팔이 360도 자유롭게 돈다(마우스 쪽으로 가까운 방향으로). limitSwingArc를 켜면 머리 위쪽 swingArc 안에서만 돌고,
@@ -29,7 +29,9 @@ namespace Fishwing.Player
         [SerializeField] private float rodDamping = 16f; // 낚싯대 진동을 줄이는 힘 (1/초)
         [SerializeField] private Camera aimCamera; // 마우스 좌표를 월드 좌표로 바꿀 카메라. 비우면 Camera.main
         [Tooltip("우클릭을 누르고 있을 때(빠른 스윙) 팔이 1초에 돌 수 있는 최대 각도")]
-        [SerializeField] private float attackTurnSpeed = 1080f; // 공격할 때 시원하게 휘두르는 속도(도/초)
+        [SerializeField] private float topTurnSpeed = 720f; // 공격할 때 휘두르는 최고 속도(도/초). 너무 빠르면 막 흔들기만 해도 추가 늘 빨라진다
+        [Tooltip("팔이 빨라지는 정도(도/초^2). 작을수록 출발이 묵직하다. 0 = 바로 최고 속도(예전 방식)")]
+        [SerializeField] private float armAcceleration = 4000f; // 무거운 걸 휘두르듯 처음엔 버티다 점점 빨라지게. 4000보다 많이 낮추면 내리찍기가 헛칠 수 있다
         [Tooltip("평소 속도 = 빠른 스윙 속도 x 이 비율. 팔 회전 속도와 추 최고 속도에 같이 쓴다")]
         [SerializeField, Range(0.1f, 1f)] private float normalSwingRatio = 0.75f; // 평소에도 땅을 칠 만큼은 세게, 공격보다는 확실히 약하게
         [Tooltip("평소와 빠른 스윙 사이를 오가는 데 걸리는 시간(초)")]
@@ -65,6 +67,8 @@ namespace Fishwing.Player
         private float currentFromUp; // 바로 위(90도)를 0으로 잰 지금 팔 각도. +는 왼쪽, -는 오른쪽. 범위 제한을 이 값으로 계산한다
         private float rodFromUp; // 낚싯대가 실제로 향하는 각도(currentFromUp과 같은 기준). 팔 각도를 늦게 따라간다
         private float rodVelocity; // 낚싯대가 휘는 속도(도/초). 스프링 계산에 쓴다
+        private float armSpeed; // 지금 팔이 도는 속도(도/초). 가속을 쓸 때 0에서 topTurnSpeed까지 올라간다
+        private float lastTurnSign; // 지난 프레임 팔이 돈 방향(+1/-1). 방향이 바뀌면 속도를 0부터 다시 올린다
         private float elbowBend; // 지금 팔꿈치가 접힌 각도(도, 0 = 쭉 폄). 실제 회전 방향은 flip을 곱한다
         private float rodBaseTilt; // 낚싯대가 팔에서 원래 꺾여 있는 각도(씬에 놓인 그대로). 늦춤은 이 각도에 더한다
 
@@ -166,10 +170,11 @@ namespace Fishwing.Player
             else elbowBend = 0f;
             float blendStep = powerBlendTime > 0f ? Time.deltaTime / powerBlendTime : 1f;
             powerAmount = Mathf.MoveTowards(powerAmount, input.PowerSwingHeld ? 1f : 0f, blendStep);
-            float maxTurnSpeed = attackTurnSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 이번 프레임 팔 최고 속도
+            float maxTurnSpeed = topTurnSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 이번 프레임 팔 최고 속도
 
             float previous = currentFromUp;
             float targetFromUp = Mathf.DeltaAngle(90f, targetAngle);
+            maxTurnSpeed = AccelerateArm(targetFromUp, maxTurnSpeed);
             if (limitSwingArc)
             {
                 float half = swingArc * 0.5f;
@@ -195,6 +200,26 @@ namespace Fishwing.Player
             }
 
             UpdateRodLag();
+        }
+        #endregion
+
+        #region AccelerateArm - 팔 가속
+        /// <summary>
+        /// 이번 프레임에 팔이 돌 수 있는 속도를 정한다. LateUpdate가 팔을 돌리기 직전에 호출한다.
+        /// 팔이 멈춰 있거나 도는 방향이 바뀌면 속도를 0부터 armAcceleration으로 올려, 최고 속도(maxTurnSpeed)를 넘지 않게 한다.
+        /// 이유: 바로 최고 속도로 돌면 마우스를 막 흔들기만 해도 추가 늘 빨라서 "무지성 휘두르기"가 된다.
+        /// 출발만 느리게 하면 막 흔들 때는 약하고, 크게 제대로 휘두를 때는 최고 속도에 닿아 내리찍기 힘은 거의 그대로다.
+        /// 예전에 넣었던 팔 가속(롤백함)은 멈출 때도 감속해서 팔이 목표를 지나쳐 이상하게 돌았다. 이 방식은 감속 없이 목표에서 바로 멈춘다.
+        /// </summary>
+        private float AccelerateArm(float targetFromUp, float maxTurnSpeed)
+        {
+            if (armAcceleration <= 0f) return maxTurnSpeed; // 0이면 예전처럼 바로 최고 속도
+            float remaining = limitSwingArc ? targetFromUp - currentFromUp : Mathf.DeltaAngle(currentFromUp, targetFromUp);
+            float sign = Mathf.Sign(remaining);
+            if (Mathf.Abs(remaining) < 0.5f || sign != lastTurnSign) armSpeed = 0f; // 멈췄거나 반대로 돌기 시작하면 처음부터
+            lastTurnSign = Mathf.Abs(remaining) < 0.5f ? 0f : sign;
+            armSpeed = Mathf.Min(maxTurnSpeed, armSpeed + armAcceleration * Time.deltaTime);
+            return armSpeed;
         }
         #endregion
 
