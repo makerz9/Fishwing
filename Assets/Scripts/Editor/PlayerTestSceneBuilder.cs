@@ -227,26 +227,22 @@ namespace Fishwing.EditorTools
         /// <summary>
         /// 낚싯대 끝에 줄로 매달린 추(나중에 물고기로 바뀜)를 씬 최상위에 만든다. BuildScene이 플레이어를 만든 뒤 호출한다.
         /// FishingLine에 RodTip과 플레이어 충돌체를 넣어, 줄이 낚싯대 끝을 따라가고 플레이어 몸에는 걸리지 않게 한다.
-        /// 이유: 플레이어 자식으로 두면 움직이는 Rigidbody2D 안에 Rigidbody2D가 생겨 물리가 꼬인다.
+        /// 이유: 추 위치는 FishingLine이 줄 시뮬레이션으로 직접 정하므로, 플레이어 자식으로 두면 플레이어 이동이 한 번 더 더해져 어긋난다.
         /// 줄 재질은 몸통 SpriteRenderer의 기본 재질을 빌려 써서, 렌더 파이프라인이 달라도 분홍색으로 깨지지 않는다.
         /// </summary>
         private static void BuildLineWeight(Sprite square, Transform rodTip, GameObject player)
         {
-            var go = Block(null, "LineWeight", square, (Vector2)rodTip.position + Vector2.down, new Vector2(0.35f, 0.35f), WeightColor, false, 11);
+            var go = Block(null, "LineWeight", square, (Vector2)rodTip.position + Vector2.down, new Vector2(0.4f, 0.4f), WeightColor, false, 11);
             go.AddComponent<CircleCollider2D>();
 
             var rb = go.AddComponent<Rigidbody2D>();
-            rb.mass = 1f;
-            rb.linearDamping = 0.3f;
-            rb.interpolation = RigidbodyInterpolation2D.Interpolate;
-            rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
-
-            go.AddComponent<DistanceJoint2D>();
+            rb.bodyType = RigidbodyType2D.Kinematic; // 위치는 FishingLine이 줄 시뮬레이션으로 직접 정한다
 
             var line = go.AddComponent<LineRenderer>();
             line.sharedMaterial = player.GetComponentInChildren<SpriteRenderer>().sharedMaterial;
             line.startColor = line.endColor = LineColor;
             line.startWidth = line.endWidth = 0.04f;
+            line.numCornerVertices = 2; // 마디가 꺾이는 곳을 둥글게 그린다
             line.sortingOrder = 9;
 
             var fishing = go.AddComponent<FishingLine>();

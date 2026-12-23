@@ -3,95 +3,248 @@ using UnityEngine;
 namespace Fishwing.Weapon
 {
     /// <summary>
-    /// 낚싯대 끝(rodTip)에 줄로 매달린 오브젝트. 모든 물고기 무기가 같이 쓰는 "줄 + 끝 오브젝트" 물리.
-    /// - 이 오브젝트(지금은 추, 나중에 물고기)는 Rigidbody2D로 중력을 받고 DistanceJoint2D로 낚싯대 끝에 묶인다.
-    /// - 줄은 늘어지지 않고 최대 길이만 막아서(maxDistanceOnly), 휘두르면 철퇴처럼 호를 그리며 따라온다.
-    /// - LineRenderer로 낚싯대 끝과 이 오브젝트를 잇는 줄을 그린다.
-    /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 움직이는 Rigidbody2D 아래에 Rigidbody2D를 두면 물리가 꼬이기 때문이다.
+    /// 낚싯대 끝(rodTip)에 체인처럼 마디가 이어진 줄과, 줄 끝에 매달린 오브젝트(지금은 추, 나중에 물고기).
+    /// 모든 물고기 무기가 같이 쓰는 "줄 + 끝 오브젝트" 물리다.
+    /// - 줄을 segmentCount개 마디로 나눠 각 점을 직접 시뮬레이션한다(Verlet). 그래서 줄이 휘고 출렁인다.
+    /// - 각 점은 "지금 위치 - 이전 위치"를 속도로 기억하므로, 낚싯대를 휘두른 힘이 관성으로 남아 끝이 날아간다.
+    /// - 끝 오브젝트는 줄 마디보다 무겁게(weightMass) 계산해 철퇴처럼 묵직하게 끌려온다.
+    /// - 끝 오브젝트만 바닥/벽과 부딪힌다 (CircleCast). 줄 마디는 충돌하지 않는다.
+    /// - LineRenderer로 낚싯대 끝부터 끝 오브젝트까지 모든 점을 이어 그린다.
+    /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
     /// </summary>
-    [RequireComponent(typeof(Rigidbody2D), typeof(DistanceJoint2D), typeof(LineRenderer))]
-    [DefaultExecutionOrder(1200)] // PlayerArmAim(1100)이 팔을 돌린 뒤에 줄을 그리려고
+    [RequireComponent(typeof(Rigidbody2D), typeof(CircleCollider2D), typeof(LineRenderer))]
+    [DefaultExecutionOrder(1200)] // PlayerArmAim(1100)이 팔을 돌린 뒤에 낚싯대 끝 위치를 읽으려고
     public class FishingLine : MonoBehaviour
     {
+        [Header("연결")]
         [SerializeField] private Transform rodTip; // 줄이 시작하는 낚싯대 끝. 플레이어 팔 아래의 RodTip
-        [SerializeField] private float lineLength = 1.8f; // 줄 최대 길이(유닛). 물고기 데이터가 생기면 물고기마다 바꾼다
-        [SerializeField] private Collider2D[] ignoreColliders; // 부딪히지 않을 충돌체. 플레이어 몸에 걸려 줄이 멈추지 않게 한다
+        [SerializeField] private Collider2D[] ignoreColliders; // 부딪히지 않을 충돌체. 플레이어 몸에 걸려 추가 멈추지 않게 한다
 
-        private Rigidbody2D rb; // 끝 오브젝트의 물리 본체. 속도는 나중에 공격력 계산에 쓴다
-        private DistanceJoint2D joint; // 낚싯대 끝과 이 오브젝트를 묶는 줄
+        [Header("줄")]
+        [SerializeField] private float lineLength = 3.6f; // 줄 전체 길이(유닛). 물고기 데이터가 생기면 물고기마다 바꾼다
+        [SerializeField, Range(2, 40)] private int segmentCount = 14; // 줄 마디 수. 많을수록 부드럽게 휘지만 계산이 늘어난다
+        [SerializeField, Range(1, 40)] private int constraintIterations = 12; // 마디 길이를 맞추는 반복 횟수. 적으면 줄이 고무줄처럼 늘어난다
+
+        [Header("무게와 움직임")]
+        [SerializeField] private float linkMass = 0.1f; // 줄 마디 하나의 무게. 가벼울수록 줄이 잘 휘고 채찍처럼 움직인다
+        [SerializeField] private float weightMass = 1f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
+        [SerializeField] private float gravity = 20f; // 중력 가속도(유닛/초^2). 플레이어 낙하와 비슷하게 맞춘 값
+        [SerializeField, Range(0f, 10f)] private float damping = 0.6f; // 공기 저항. 클수록 출렁임이 빨리 멈춘다
+        [SerializeField, Range(0f, 1f)] private float groundFriction = 0.5f; // 끝 오브젝트가 바닥에 닿았을 때 미끄러지는 속도를 줄이는 비율
+        [SerializeField] private LayerMask groundMask = ~0; // 끝 오브젝트가 부딪힐 레이어
+
+        private const float StepTime = 1f / 240f; // 시뮬레이션 한 번의 시간. 작게 쪼개야 빠르게 휘둘러도 줄이 끊기거나 튀지 않는다
+        private const int MaxStepsPerFrame = 16; // 프레임이 크게 끊겼을 때 계산이 몰리지 않게 막는 상한
+
+        private Rigidbody2D rb; // 끝 오브젝트의 물리 본체(Kinematic). 나중에 공격 판정에서 다른 물체와 닿게 하려고 둔다
+        private CircleCollider2D weightCollider; // 끝 오브젝트 충돌체. 반지름을 CircleCast에 쓴다
         private LineRenderer line; // 눈에 보이는 줄
 
-        public Rigidbody2D Body => rb; // 끝 오브젝트의 물리. 공격 판정(속도, 무게)에서 읽을 예정
-        public float Speed => rb != null ? rb.linearVelocity.magnitude : 0f; // 끝 오브젝트 속도(유닛/초). 휘두르는 속도 배율용
+        private Vector2[] points; // 줄의 각 점 위치. 0번 = 낚싯대 끝, 마지막 = 끝 오브젝트
+        private Vector2[] prevPoints; // 직전 위치. 지금 위치와의 차이가 곧 속도(관성)가 된다
+        private float[] invMass; // 각 점의 1/무게. 0번은 낚싯대에 고정이라 0
+        private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 끝 오브젝트 충돌 검사 결과 재사용 배열
+        private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
+        private Vector2 lastTipPosition; // 지난 프레임 낚싯대 끝 위치. 이번 프레임 사이를 잘게 나눠 따라가려고 기억한다
+        private float accumulator; // 아직 계산하지 않고 남은 시간
+        private bool initialized; // 줄을 처음 늘어뜨렸는지
 
-        #region Awake - 줄 설정
+        public Rigidbody2D Body => rb; // 끝 오브젝트의 물리. 공격 판정에서 읽을 예정
+        public Vector2 WeightVelocity { get; private set; } // 끝 오브젝트 속도(유닛/초). 휘두르는 속도 배율용
+        public float Speed => WeightVelocity.magnitude; // 끝 오브젝트 속력. 공격력 계산에서 읽을 예정
+
+        #region Awake - 준비
         /// <summary>
-        /// 줄(DistanceJoint2D)과 그리기(LineRenderer)를 설정하고, 플레이어 충돌체와 부딪히지 않게 한다. 시작할 때 한 번 호출한다.
-        /// 이유: connectedBody를 비우면 connectedAnchor가 월드 좌표가 되어, 낚싯대 끝에 Rigidbody2D를 따로 달지 않아도 된다.
+        /// 컴포넌트를 찾고 충돌 무시와 그리기 설정을 한다. Unity가 시작할 때 한 번 호출한다.
+        /// 이유: 위치를 이 스크립트가 직접 계산하므로 Rigidbody2D는 Kinematic으로 두어 엔진 중력이나 충돌에 밀리지 않게 한다.
         /// </summary>
         private void Awake()
         {
             rb = GetComponent<Rigidbody2D>();
-            joint = GetComponent<DistanceJoint2D>();
+            weightCollider = GetComponent<CircleCollider2D>();
             line = GetComponent<LineRenderer>();
 
-            rb.interpolation = RigidbodyInterpolation2D.Interpolate;
-            rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            rb.interpolation = RigidbodyInterpolation2D.None; // 위치를 매 프레임 직접 넣으므로 보간이 필요 없다
 
-            joint.connectedBody = null;
-            joint.autoConfigureConnectedAnchor = false;
-            joint.autoConfigureDistance = false;
-            joint.distance = lineLength;
-            joint.maxDistanceOnly = true; // 줄은 당길 때만 팽팽하고, 가까워지면 늘어진다
-            joint.enableCollision = true;
-
-            line.positionCount = 2;
             line.useWorldSpace = true;
 
-            var myCols = GetComponents<Collider2D>();
-            if (ignoreColliders != null)
-                foreach (var other in ignoreColliders)
-                    if (other != null)
-                        foreach (var mine in myCols) Physics2D.IgnoreCollision(mine, other);
+            groundFilter = new ContactFilter2D { useTriggers = false };
+            groundFilter.SetLayerMask(groundMask);
 
             if (rodTip == null)
             {
                 Debug.LogError($"{name}: FishingLine에 rodTip(낚싯대 끝)이 연결되지 않았습니다.", this);
                 enabled = false;
-                return;
             }
-            rb.position = (Vector2)rodTip.position + Vector2.down * lineLength;
-            transform.position = rb.position;
         }
         #endregion
 
-        #region FixedUpdate - 줄 시작점 옮기기
+        #region ResetRope - 줄을 아래로 늘어뜨리기
         /// <summary>
-        /// 물리 틱마다 줄의 시작점을 낚싯대 끝 위치로 옮긴다. 팔은 PlayerArmAim이 돌린다.
-        /// 이유: 줄 길이 제한은 물리 엔진이 풀어야 다른 물체와 부딪힐 때도 자연스럽게 튕긴다.
+        /// 줄의 모든 점을 낚싯대 끝에서 아래로 곧게 늘어뜨리고 속도를 없앤다.
+        /// 처음 시작할 때와, 리스폰처럼 낚싯대 끝이 한 번에 멀리 순간이동했을 때 LateUpdate가 호출한다.
+        /// 이유: 순간이동 거리를 속도로 계산하면 줄이 엄청난 속도로 튕겨 나가므로 처음부터 다시 놓는다.
         /// </summary>
-        private void FixedUpdate()
+        private void ResetRope(Vector2 tip)
         {
-            joint.connectedAnchor = rodTip.position;
-            joint.distance = lineLength;
+            int count = segmentCount + 1;
+            points = new Vector2[count];
+            prevPoints = new Vector2[count];
+            invMass = new float[count];
+            float segment = lineLength / segmentCount;
+            for (int i = 0; i < count; i++)
+            {
+                points[i] = prevPoints[i] = tip + Vector2.down * (segment * i);
+                invMass[i] = i == 0 ? 0f : 1f / Mathf.Max(0.001f, i == count - 1 ? weightMass : linkMass);
+            }
+            line.positionCount = count;
+            lastTipPosition = tip;
+            accumulator = 0f;
+            WeightVelocity = Vector2.zero;
+            initialized = true;
         }
         #endregion
 
-        #region LateUpdate - 줄 그리기
+        #region LateUpdate - 줄 시뮬레이션과 그리기
         /// <summary>
-        /// 낚싯대 끝과 끝 오브젝트를 잇는 선을 그린다. 매 프레임 팔 회전(PlayerArmAim) 뒤에 호출된다.
-        /// 이유: 화면에 보이는 위치(보간된 transform)로 그려야 줄 끝이 오브젝트와 어긋나 보이지 않는다.
+        /// 이번 프레임 시간을 StepTime으로 잘게 나눠 Simulate를 여러 번 돌리고, 끝 오브젝트와 줄을 그 위치로 옮겨 그린다.
+        /// PlayerArmAim(1100)이 팔을 돌린 직후(1200) 매 프레임 호출된다.
+        /// 이유: 팔은 매 프레임 돌아가므로 같은 타이밍에 계산해야 줄 시작점이 낚싯대 끝과 어긋나지 않는다.
+        /// 프레임 사이의 낚싯대 끝 움직임을 단계마다 조금씩 나눠 주면, 빠르게 휘둘러도 그 속도가 줄에 그대로 전달된다.
         /// </summary>
         private void LateUpdate()
         {
-            line.SetPosition(0, rodTip.position);
-            line.SetPosition(1, transform.position);
+            Vector2 tip = rodTip.position;
+            if (!initialized || points.Length != segmentCount + 1 ||
+                (tip - lastTipPosition).sqrMagnitude > lineLength * lineLength * 4f)
+                ResetRope(tip);
+
+            accumulator += Time.deltaTime;
+            int steps = Mathf.Min(Mathf.FloorToInt(accumulator / StepTime), MaxStepsPerFrame);
+            accumulator = steps == MaxStepsPerFrame ? 0f : accumulator - steps * StepTime;
+
+            int last = points.Length - 1;
+            Vector2 weightBefore = points[last];
+            for (int s = 1; s <= steps; s++)
+                Simulate(Vector2.Lerp(lastTipPosition, tip, (float)s / steps));
+            points[0] = tip; // 남은 시간이 있어도 그리는 시작점은 지금 낚싯대 끝에 맞춘다
+            lastTipPosition = tip;
+
+            if (steps > 0) WeightVelocity = (points[last] - weightBefore) / (steps * StepTime);
+
+            rb.position = points[last];
+            transform.position = points[last];
+
+            for (int i = 0; i < points.Length; i++)
+                line.SetPosition(i, points[i]);
+        }
+        #endregion
+
+        #region Simulate - 한 단계 계산
+        /// <summary>
+        /// 한 단계(StepTime) 동안 각 점을 관성과 중력으로 움직이고, 마디 길이를 맞추고, 끝 오브젝트 충돌을 처리한다. LateUpdate가 여러 번 호출한다.
+        /// 이유: Verlet 방식은 속도를 따로 저장하지 않고 이전 위치와의 차이로 관성을 만들어, 마디 길이를 강제로 맞춰도 폭발하지 않고 안정적이다.
+        /// 길이를 맞출 때 무게 비율(invMass)로 나눠 움직이므로, 무거운 끝 오브젝트는 덜 끌려가고 가벼운 줄 마디가 더 많이 휜다.
+        /// </summary>
+        private void Simulate(Vector2 tip)
+        {
+            float dt = StepTime;
+            float keep = Mathf.Clamp01(1f - damping * dt);
+            Vector2 gravityStep = Vector2.down * (gravity * dt * dt);
+            int last = points.Length - 1;
+            Vector2 weightStart = points[last];
+
+            // 1) 관성 + 중력
+            for (int i = 1; i <= last; i++)
+            {
+                Vector2 velocity = (points[i] - prevPoints[i]) * keep;
+                prevPoints[i] = points[i];
+                points[i] += velocity + gravityStep;
+            }
+            prevPoints[0] = points[0];
+            points[0] = tip;
+
+            // 2) 마디 길이 맞추기
+            float segment = lineLength / segmentCount;
+            for (int iter = 0; iter < constraintIterations; iter++)
+            {
+                for (int i = 0; i < last; i++)
+                {
+                    Vector2 delta = points[i + 1] - points[i];
+                    float dist = delta.magnitude;
+                    if (dist < 0.0001f) continue;
+                    float wSum = invMass[i] + invMass[i + 1];
+                    if (wSum <= 0f) continue;
+                    Vector2 correction = delta * ((dist - segment) / (dist * wSum));
+                    points[i] += correction * invMass[i];
+                    points[i + 1] -= correction * invMass[i + 1];
+                }
+            }
+
+            // 2-1) 그래도 남은 늘어남은 낚싯대 쪽부터 차례로 당겨 없앤다.
+            //      무거운 끝과 가벼운 마디가 서로 당기면 반복만으로는 다 못 맞춰, 세게 휘두를 때 줄이 고무줄처럼 늘어나기 때문이다.
+            for (int i = 0; i < last; i++)
+            {
+                Vector2 delta = points[i + 1] - points[i];
+                float dist = delta.magnitude;
+                if (dist > segment) points[i + 1] = points[i] + delta * (segment / dist);
+            }
+
+            // 3) 끝 오브젝트 충돌
+            CollideWeight(weightStart, ref points[last], ref prevPoints[last]);
+        }
+        #endregion
+
+        #region CollideWeight - 끝 오브젝트 충돌
+        /// <summary>
+        /// 끝 오브젝트가 이번 단계에 움직인 경로를 원으로 훑어(CircleCast) 바닥이나 벽에 닿으면 그 앞에 멈추게 한다. Simulate가 호출한다.
+        /// 이유: 빠르게 휘두르면 한 단계에도 꽤 멀리 가므로 도착 위치만 보면 벽을 뚫는다. 경로를 훑어야 얇은 발판도 막힌다.
+        /// 닿은 면 쪽 속도는 없애고 미끄러지는 속도는 groundFriction만큼 줄여, 바닥에 끌릴 때 자연스럽게 멈춘다.
+        /// </summary>
+        private void CollideWeight(Vector2 from, ref Vector2 pos, ref Vector2 prev)
+        {
+            Vector2 move = pos - from;
+            float distance = move.magnitude;
+            if (distance < 0.00001f) return;
+
+            float radius = weightCollider.radius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
+            int count = Physics2D.CircleCast(from, radius, move / distance, groundFilter, hits, distance);
+            for (int i = 0; i < count; i++)
+            {
+                Collider2D other = hits[i].collider;
+                if (other == weightCollider || IsIgnored(other)) continue;
+
+                Vector2 normal = hits[i].normal;
+                Vector2 velocity = pos - prev;
+                pos = hits[i].centroid + normal * 0.005f;
+                float into = Vector2.Dot(velocity, normal);
+                if (into < 0f) velocity -= normal * into;
+                velocity *= 1f - groundFriction;
+                prev = pos - velocity;
+                return;
+            }
+        }
+        #endregion
+
+        #region IsIgnored - 무시할 충돌체인지
+        /// <summary>
+        /// ignoreColliders에 들어 있는 충돌체인지 확인한다. CollideWeight가 호출한다.
+        /// 이유: 플레이어와 같은 레이어를 써도 플레이어 몸에는 추가 걸리지 않게 하려고 목록으로 거른다.
+        /// </summary>
+        private bool IsIgnored(Collider2D other)
+        {
+            if (ignoreColliders == null) return false;
+            foreach (var c in ignoreColliders)
+                if (c == other) return true;
+            return false;
         }
         #endregion
 
         #region SetLineLength - 줄 길이 바꾸기
         /// <summary>
         /// 줄 길이를 바꾼다. 물고기를 낚아 무기가 바뀔 때 물고기 데이터에서 호출할 예정이다. (아직 호출하는 곳 없음)
+        /// 다음 Simulate부터 마디 길이에 반영된다.
         /// 이유: 값을 직접 열지 않고 함수로만 바꾸게 해 어디서 바꾸는지 찾기 쉽게 한다.
         /// </summary>
         public void SetLineLength(float length) => lineLength = Mathf.Max(0.1f, length);
