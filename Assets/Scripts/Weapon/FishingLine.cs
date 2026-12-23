@@ -11,6 +11,7 @@ namespace Fishwing.Weapon
     ///   살짝 움직이거나 걸을 때는 켜지지 않고, 켜져도 휘두른 것보다 빠르게 튀어 나가지 않는다.
     /// - 줄 길이(UpdateLength): 마우스 스크롤로 minLength~maxLength 사이에서 바꾼다. 스킬을 쓰는 동안에는 멈췄다가 끝나면 이어서 바뀐다.
     /// - 스킬(DriveWeight): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 자리로 찌를 끌고 간다. 이때 휘두르기와 순간 가속은 쉰다.
+    /// - 낚시(Pin): 낚시 힘겨루기 동안 FishingCatch가 찌를 물고기 자리에 붙잡아 둔다. 줄은 팽팽하게 떨린다.
     /// - 줄 그림: 낚싯대 끝과 찌 사이를 잇는 가벼운 점들이다. 출렁이기만 하고 찌에는 힘을 주지 않는다.
     /// - 바닥과 벽: 찌만 부딪힌다. 위에서 세게 떨어지면 메이스처럼 박힌다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
@@ -143,6 +144,9 @@ namespace Fishwing.Weapon
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private float groundedTimer; // 바닥에 닿은 뒤 남은 시간(초). 0보다 크면 바닥에 놓인 것으로 본다
         private bool initialized; // 줄을 처음 늘어뜨렸는지
+        private bool pinned; // 이번 프레임에 낚시가 찌를 붙잡아 두는지. Pin이 켜고 LateUpdate가 끈다
+        private Vector2 pinPosition; // 붙잡힌 찌 자리(월드)
+        private float pinShake; // 팽팽한 줄이 떨리는 폭(유닛)
 
         public event System.Action<Vector2> Landed; // 찌가 바닥에 세게 박힌 순간 위치와 함께 알림. MaceSkillSlots가 내려찍기에 쓴다
         public Fishwing.Player.PlayerArmAim Arm => armAim; // 이 찌를 휘두르는 팔. MaceSkillSlots가 읽는다
@@ -151,6 +155,7 @@ namespace Fishwing.Weapon
         public Rigidbody2D Body => rb; // 찌의 물리. 공격 판정에서 읽을 예정
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
         public float Speed => weightVelocity.magnitude; // 찌 속력. 공격력 계산에서 읽을 예정
+        public float FaceAngleOffset => faceAngleOffset; // 찌 그림의 앞 방향 보정(도). 낚은 물고기를 찌 앞 방향에 맞춰 붙일 때 FishingCatch가 읽는다
 
         #region Awake - 준비
         /// <summary>
@@ -178,6 +183,7 @@ namespace Fishwing.Weapon
                 return;
             }
             input = armAim.GetComponent<Fishwing.Player.PlayerInputReader>();
+            if (!TryGetComponent(out FishingCatch _)) gameObject.AddComponent<FishingCatch>(); // 씬에 아직 안 붙였어도 낚시가 되게. 값을 저장하려면 메뉴로 붙인다
             currentLength = Mathf.Clamp(ropeLength, minLength, maxLength);
             // 플레이어 몸, 팔, 낚싯대의 충돌체는 모두 통과하도록 자동으로 넣는다
             var list = new System.Collections.Generic.List<Collider2D>(armAim.GetComponentsInChildren<Collider2D>(true));
@@ -228,6 +234,14 @@ namespace Fishwing.Weapon
             Vector2 shoulder = armAim.ShoulderPosition;
             if (!initialized || points.Length != segmentCount + 1 || (shoulder - lastShoulder).sqrMagnitude > TeleportDistance * TeleportDistance)
                 ResetRope(shoulder);
+
+            if (pinned)
+            {
+                HoldPinned(shoulder);
+                pinned = false;
+                driven = false;
+                return;
+            }
 
             accumulator += Time.deltaTime;
             int steps = Mathf.Min(Mathf.FloorToInt(accumulator / StepTime), MaxStepsPerFrame);
@@ -280,6 +294,53 @@ namespace Fishwing.Weapon
             }
             if (!driven) extraRope = Mathf.MoveTowards(extraRope, 0f, PullBackSpeed * Time.deltaTime); // 찌르기가 끊겨도 줄은 원래 길이로
             driven = false;
+        }
+        #endregion
+
+        #region Pin - 낚시 중 찌 붙잡기
+        /// <summary>
+        /// 이번 프레임에 찌를 position에 붙잡아 두고 줄을 shake 폭으로 떨게 한다. FishingCatch가 힘겨루기 동안 매 프레임 호출한다.
+        /// 이유: 매 프레임 불러야만 유지되게 하면, 낚시가 어떻게 끝나든 다음 프레임에 저절로 원래 물리로 돌아온다.
+        /// </summary>
+        public void Pin(Vector2 position, float shake)
+        {
+            pinned = true;
+            pinPosition = position;
+            pinShake = shake;
+        }
+        #endregion
+
+        #region HoldPinned - 붙잡힌 찌와 팽팽한 줄
+        /// <summary>
+        /// 찌를 붙잡힌 자리에 두고, 낚싯대 끝에서 찌까지 줄을 곧게 긋되 가운데가 떨리게 그린다. Pin이 켜진 프레임에 LateUpdate가 호출한다.
+        /// 계산에 쓰는 지난 위치와 속도도 지금 값으로 맞춰 둔다. 이유: 풀려난 순간 쌓인 움직임이 한꺼번에 들어가 찌가 튀지 않게.
+        /// </summary>
+        private void HoldPinned(Vector2 shoulder)
+        {
+            armAim.CarryWeight = weight;
+            Vector2 tipNow = armAim.TipOffset;
+            Vector2 tip = shoulder + tipNow;
+            weightPosition = pinPosition;
+            weightVelocity = Vector2.zero;
+            lastShoulder = shoulder;
+            lastTip = tipOffset = tipNow;
+            accumulator = swingAmount = sweptAngle = smoothAround = 0f;
+            hasLastPlace = false;
+            extraRope = 0f;
+            rb.position = weightPosition;
+            transform.position = weightPosition;
+
+            Vector2 along = pinPosition - tip;
+            Vector2 side = along.sqrMagnitude > 0.0001f ? new Vector2(-along.y, along.x).normalized : Vector2.right; // 줄에 수직인 방향
+            float wave = Mathf.Sin(Time.time * 55f) * pinShake; // 팽팽한 줄이 빠르게 떨린다
+            int last = points.Length - 1;
+            for (int i = 0; i <= last; i++)
+            {
+                float t = (float)i / last;
+                points[i] = prevPoints[i] = Vector2.Lerp(tip, pinPosition, t) + side * (wave * Mathf.Sin(Mathf.PI * t));
+                line.SetPosition(i, points[i]);
+            }
+            if (trail != null) trail.emitting = false;
         }
         #endregion
 

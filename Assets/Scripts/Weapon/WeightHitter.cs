@@ -49,6 +49,14 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region OnEnable - 길 시작점 맞추기
+        /// <summary>
+        /// 다시 켜질 때 지금 위치부터 길을 잰다. FishingCatch가 물고기를 낚아 무기를 켤 때 불린다.
+        /// 이유: 꺼져 있던 동안 움직인 거리를 한 프레임에 지나간 길로 보면 엉뚱한 대상을 때린다.
+        /// </summary>
+        private void OnEnable() => lastPosition = transform.position;
+        #endregion
+
         #region LateUpdate - 지나간 길 검사
         /// <summary>
         /// 지난 프레임 위치에서 지금 위치까지 원으로 훑어 닿은 대상을 때린다. Unity가 매 프레임 호출한다.

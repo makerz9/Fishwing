@@ -8,13 +8,14 @@ namespace Fishwing.Enemy
     /// <summary>
     /// 괴물고기 청새치. 물속에서 플레이어와 먼 자리로 헤엄쳐 가 조준하고, 높이 튀어 올라 위에서 플레이어를 덮친 뒤 그대로 물로 들어간다.
     /// 튀어 오른 동안 찌에 맞으면 떨어져서 땅 위에서 퍼덕이며 플레이어 쪽으로 튀어 다닌다. 물에 빠지면 다시 물속으로 돌아간다.
+    /// 빈 찌에 닿으면 낚인다(IFishable): 힘겨루기 동안 그 자리에 멈춰 퍼덕이고, 실패하면 하던 움직임을 이어 가고, 성공하면 찌에 붙어 무기가 된다.
     /// 물속에서는 맞지 않는다. 몸이 닿으면 플레이어가 맞는다(PlayerHurt). 체력이 다 떨어지면 사라진다. 새 청새치는 SpawnManager가 만든다.
     /// 그림은 자식 Visual의 SpriteRenderer에 넣는다. 크기와 충돌체는 시작할 때 그림에 맞춰 정한다.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
-    public class MarlinEnemy : MonoBehaviour, IHittable
+    public class MarlinEnemy : MonoBehaviour, IHittable, IFishable
     {
-        private enum State { Swim, Aim, Leap, Ground, Dead }
+        private enum State { Swim, Aim, Leap, Ground, Dead, Hooked, Caught }
 
         [Header("그림")]
         [Tooltip("그림 속 청새치가 오른쪽을 보면 켠다. 반대로 보이면 끈다")]
@@ -66,6 +67,12 @@ namespace Fishwing.Enemy
         [SerializeField] private Vector2 groundKnock = new Vector2(8f, 6f);
         [SerializeField] private Color flashColor = new Color(1f, 0.55f, 0.55f); // 맞은 순간 색
 
+        [Header("낚시")]
+        [Tooltip("힘겨루기에서 빨간 바가 차오르는 빠르기 배율. 클수록 낚기 어렵다")]
+        [SerializeField] private float fightStrength = 1f; // 다른 물고기가 생기면 물고기마다 다르게
+        [Tooltip("낚여서 버둥거리는 각도(도)")]
+        [SerializeField] private float struggleAngle = 18f; // 걸려서 몸을 비트는 모습
+
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
         private const float DieTime = 0.35f; // 쓰러져 사라지는 시간(초)
         private const float GroundCheck = 0.08f; // 발밑으로 이만큼까지 땅을 찾는다(유닛)
@@ -98,6 +105,14 @@ namespace Fishwing.Enemy
         private Vector2 aimStart; // 조준을 시작한 자리
         private float swimTargetX; // 배회하며 지금 가는 x
         private float retargetLeft; // 방향을 바꾸기까지 남은 시간(초)
+        private State hookedFrom; // 낚이기 직전 상태. 풀려나면 돌아간다
+        private float hookedStateTime; // 낚이기 직전 상태가 된 뒤 지난 시간. 조준이 처음부터 다시 시작하지 않게
+        private Vector2 hookedVelocity; // 낚이기 직전 속도. 풀려나면 같은 궤도로 날아가게
+        private RigidbodyType2D hookedBodyType; // 낚이기 직전 물리 방식
+        private float hookedRotation; // 낚이기 직전 기울기(도)
+        private int hookedSorting; // 낚이기 직전 그리는 순서. 물속이었으면 물 뒤로 돌아간다
+        private Vector2 hookPosition; // 낚인 자리
+        private Vector2 struggleOffset; // 힘겨루기로 끌려온 거리. FishingCatch가 정한다
 
         private float SwimY => surfaceY - swimDepth;
         private bool CanBeHit => state == State.Leap || state == State.Ground;
@@ -198,6 +213,7 @@ namespace Fishwing.Enemy
                 case State.Leap: LeapStep(); break;
                 case State.Ground: GroundStep(dt); break;
                 case State.Dead: DeadStep(); break;
+                case State.Hooked: HookedStep(); break;
             }
             if (state == State.Leap || state == State.Ground) TouchPlayer();
         }
@@ -337,6 +353,99 @@ namespace Fishwing.Enemy
             if (visual != null) visual.localScale = visualScale * (1f - t);
             if (sprite != null) sprite.color = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * (1f - t));
             if (stateTime >= DieTime) Destroy(gameObject);
+        }
+        #endregion
+
+        #region IFishable - 낚이기
+        public bool CanBeHooked => state != State.Dead && state != State.Hooked && state != State.Caught;
+        public float FightStrength => fightStrength;
+        public string DisplayName => "청새치";
+
+        /// <summary>
+        /// 하던 상태와 속도, 기울기를 기억하고 그 자리에 멈춘다. FishingCatch가 빈 찌가 닿은 순간 호출한다.
+        /// 이유: 실패하면 "원래 궤도대로" 이어 가야 하므로 날던 속도까지 그대로 보관한다. 물속에 있었어도 힘겨루기가 보이게 물 앞에 그린다.
+        /// </summary>
+        public void Hook()
+        {
+            hookedFrom = state;
+            hookedStateTime = stateTime;
+            hookedVelocity = rb.linearVelocity;
+            hookedBodyType = rb.bodyType;
+            hookedRotation = rb.rotation;
+            hookedSorting = sprite != null ? sprite.sortingOrder : 0;
+            hookPosition = rb.position;
+            struggleOffset = Vector2.zero;
+            state = State.Hooked;
+            stateTime = 0f;
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            rb.linearVelocity = Vector2.zero;
+            if (sprite != null) sprite.sortingOrder = 6;
+        }
+
+        /// <summary>
+        /// 걸린 자리에서 offset만큼 옮겨진 곳에 있는다. FishingCatch가 힘겨루기 동안 매 프레임 호출한다.
+        /// </summary>
+        public void Struggle(Vector2 offset) => struggleOffset = offset;
+
+        /// <summary>
+        /// 걸린 자리로 돌아가 낚이기 직전 상태와 속도로 이어 간다. FishingCatch가 힘겨루기에 지면 호출한다.
+        /// 이유: Enter를 거치면 타이머와 속도가 처음부터 다시 정해져 궤도가 바뀐다. 그래서 기억한 값을 그대로 되돌린다.
+        /// </summary>
+        public void Escape()
+        {
+            if (state != State.Hooked) return;
+            state = hookedFrom;
+            stateTime = hookedStateTime;
+            rb.position = hookPosition;
+            transform.position = hookPosition;
+            rb.bodyType = hookedBodyType;
+            rb.linearVelocity = hookedVelocity;
+            rb.rotation = hookedRotation;
+            if (sprite != null) sprite.sortingOrder = hookedSorting;
+        }
+
+        /// <summary>
+        /// 몬스터로서의 동작(헤엄, 공격, 맞기, 물리)을 모두 멈추고 holder(찌)에 붙는다. 머리가 찌의 앞 방향을 보게 돌린다. FishingCatch가 낚시에 성공하면 호출한다.
+        /// 이유: 찌는 크기가 작게 줄어 있으므로 그만큼 키워서 붙여야 원래 크기로 보인다. 이 컴포넌트도 끄므로 SpawnManager는 이 청새치를 계속 센다(놓으면 사라진다).
+        /// </summary>
+        public void BecomeWeapon(Transform holder, float forwardAngle)
+        {
+            state = State.Caught;
+            rb.linearVelocity = Vector2.zero;
+            rb.simulated = false;
+            body.enabled = false;
+            transform.SetParent(holder, false);
+            Vector3 parentScale = holder.lossyScale;
+            transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.x)), 1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.y)), 1f);
+            transform.localPosition = Vector3.zero;
+            transform.localRotation = Quaternion.Euler(0f, 0f, -forwardAngle); // 찌는 앞 방향에 forwardAngle을 더해 돌므로 빼야 오른쪽(+X)이 앞이 된다
+            facing = 1;
+            if (visual != null)
+            {
+                float flip = spriteFacesRight ? 1f : -1f; // 머리가 오른쪽(+X)을 보게
+                visual.localScale = new Vector3(Mathf.Abs(visualScale.x) * flip, visualScale.y, 1f);
+                visual.localRotation = Quaternion.identity;
+            }
+            if (sprite != null)
+            {
+                sprite.color = baseColor;
+                var holderSprite = holder.GetComponent<SpriteRenderer>();
+                sprite.sortingOrder = holderSprite != null ? holderSprite.sortingOrder : 11;
+            }
+            enabled = false;
+        }
+        #endregion
+
+        #region HookedStep - 낚여서 버둥거리기
+        /// <summary>
+        /// 걸린 자리(+끌려온 거리)에 머물며 몸을 비튼다. FixedUpdate가 호출한다.
+        /// 이유: 멈춰 있기만 하면 힘겨루기처럼 보이지 않는다. 점점 빨리 비틀어 버티는 느낌을 낸다.
+        /// </summary>
+        private void HookedStep()
+        {
+            rb.MovePosition(hookPosition + struggleOffset);
+            float speed = 18f + Mathf.Min(stateTime, 3f) * 4f;
+            rb.rotation = hookedRotation + Mathf.Sin(stateTime * speed) * struggleAngle;
         }
         #endregion
 
