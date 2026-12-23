@@ -53,6 +53,13 @@ namespace Fishwing.Weapon
         [SerializeField] private float normalMaxWeightSpeed = 25f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 너무 빨라지는 것을 막는다
         [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 0 = 제한 없음")]
         [SerializeField] private float powerMaxWeightSpeed = 65f; // 공격할 때는 더 세게 날아가게
+        [Header("평소 모드 자연스러움")]
+        [Tooltip("평소 모드 중력. 빠른 스윙으로 갈수록 Gravity 값으로 바뀐다")]
+        [SerializeField] private float normalGravity = 20f; // 평소에는 덜 처져서 추가 천천히 넘어가도 줄이 늘어지지 않게
+        [Tooltip("줄이 느슨할 때 추에 거는 중력 배율. 작을수록 줄이 늘어진 채 툭 떨어지지 않는다 (평소 모드에서만)")]
+        [SerializeField, Range(0f, 1f)] private float slackGravityScale = 0.5f; // 줄이 느슨할 때 자유낙하를 줄인다
+        [Tooltip("줄이 느슨할 때 추에 더하는 공기 저항 (평소 모드에서만)")]
+        [SerializeField] private float slackDrag = 4f; // 느슨한 줄 끝에서 추가 툭 떨어졌다 줄이 팽팽해지며 덜컥하는 것을 줄인다
         [Tooltip("상한을 넘은 속도를 줄이는 데 걸리는 시간(초). 0이면 바로 자른다. 클수록 추가 툭 멈추지 않고 부드럽게 느려진다")]
         [SerializeField] private float speedCapSoftness = 0.15f; // 상한에서 뚝 끊겨 추가 수직으로 떨어지는 것을 막는다
         [Tooltip("우클릭을 뗀 뒤에도 이 시간(초) 동안은 빠른 스윙 상한을 유지한다. 내리찍다가 일찍 떼도 추가 힘을 잃지 않게")]
@@ -261,7 +268,12 @@ namespace Fishwing.Weapon
             float act = useSwingGuide ? guideAmount * blend : 0f; // 가이드 세기 x 섞는 비율
             float k = guideStrength * act;
             float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
-            Vector2 gravityStep = Vector2.down * (gravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
+            float baseGravity = Mathf.Lerp(normalGravity, gravity, capPower); // 평소엔 normalGravity, 빠른 스윙일수록 gravity
+            Vector2 gravityStep = Vector2.down * (baseGravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
+
+            // 줄이 느슨한 정도(0~1). 추가 낚싯대 끝에서 줄 길이의 97%보다 가까우면 느슨해지기 시작하고 85%면 1.
+            // 평소 모드에서 추가 천천히 넘어갈 때 줄이 늘어진 채 자유낙하하다 덜컥 멈추는 것을 막는 데 쓴다. 빠른 스윙에서는 쓰지 않는다.
+            float slack = Mathf.Clamp01((0.97f - Vector2.Distance(points[last], tip) / Mathf.Max(0.01f, lineLength)) / 0.12f) * (1f - capPower);
 
             invMass[0] = 0f; // 낚싯대 끝은 고정
             for (int i = 1; i <= last; i++)
@@ -270,7 +282,7 @@ namespace Fishwing.Weapon
             // 1) 관성 + 중력 (줄 마디와 끝 오브젝트의 공기 저항을 다르게)
             for (int i = 1; i <= last; i++)
             {
-                float drag = i == last ? weightDrag : linkDrag;
+                float drag = i == last ? weightDrag + slackDrag * slack : linkDrag;
                 Vector2 velocity = (points[i] - prevPoints[i]) * Mathf.Clamp01(1f - drag * dt);
                 if (act > 0f)
                 {
@@ -305,7 +317,7 @@ namespace Fishwing.Weapon
                     }
                 }
                 prevPoints[i] = points[i];
-                points[i] += velocity + gravityStep;
+                points[i] += velocity + (i == last ? gravityStep * (1f - (1f - slackGravityScale) * slack) : gravityStep);
             }
             prevPoints[0] = points[0];
             points[0] = tip;
