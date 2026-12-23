@@ -53,6 +53,10 @@ namespace Fishwing.Weapon
         [SerializeField] private float normalMaxWeightSpeed = 25f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 너무 빨라지는 것을 막는다
         [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 0 = 제한 없음")]
         [SerializeField] private float powerMaxWeightSpeed = 65f; // 공격할 때는 더 세게 날아가게
+        [Tooltip("우클릭을 뗀 뒤에도 이 시간(초) 동안은 빠른 스윙 상한을 유지한다. 내리찍다가 일찍 떼도 추가 힘을 잃지 않게")]
+        [SerializeField] private float powerHoldTime = 0.3f; // 날아가던 추가 버튼을 떼는 순간 갑자기 느려지지 않게
+        [Tooltip("우클릭 빠른 스윙 중 Guide Blend 값. 평소 Guide Blend에서 이 값으로 바뀐다")]
+        [SerializeField, Range(0f, 1f)] private float powerGuideBlend = 1f; // 공격할 때는 가이드를 세게 걸어 내리찍기를 힘 있게
         [SerializeField, Range(0f, 30f)] private float weightDrag = 0f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
@@ -93,6 +97,8 @@ namespace Fishwing.Weapon
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 끝 오브젝트 충돌 검사 결과 재사용 배열
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
         private Fishwing.Player.PlayerArmAim armAim; // 빠른 스윙 정도(PowerAmount)를 읽어 올 곳. 낚싯대 끝의 부모에서 찾는다
+        private float powerHoldTimer; // 빠른 스윙을 끝낸 뒤 상한을 유지할 남은 시간
+        private float capPower; // 추 속도 상한에 쓰는 빠른 스윙 정도(뗀 뒤 powerHoldTime 동안 유지)
         private TrailRenderer trail; // 추 잔상. showTrail이 켜져 있으면 Awake에서 만든다
         private bool appliedCollideWithPlayer; // 마지막으로 적용한 collideWithPlayer. Inspector에서 바꾸면 다시 적용하려고
         private Vector2[] guide; // 이번 단계 가이드 모양(각 점이 있어야 할 위치)
@@ -184,6 +190,10 @@ namespace Fishwing.Weapon
         {
             if (appliedCollideWithPlayer != collideWithPlayer) ApplyPlayerCollision(); // 플레이 중 Inspector에서 바꾼 경우
 
+            float power = armAim != null ? armAim.PowerAmount : 0f;
+            if (power >= capPower) { capPower = power; powerHoldTimer = powerHoldTime; }
+            else if ((powerHoldTimer -= Time.deltaTime) <= 0f) capPower = power;
+
             Vector2 tip = rodTip.position;
             if (!initialized || points.Length != segmentCount + 1 ||
                 (tip - lastTipPosition).sqrMagnitude > lineLength * lineLength * 4f)
@@ -245,7 +255,8 @@ namespace Fishwing.Weapon
             Vector2 weightStart = points[last];
 
             UpdateGuide(tip, rodAngle, omega, dt);
-            float act = useSwingGuide ? guideAmount * guideBlend : 0f; // 가이드 세기 x 섞는 비율
+            float blend = Mathf.Lerp(guideBlend, powerGuideBlend, armAim != null ? armAim.PowerAmount : 0f); // 빠른 스윙 중에는 가이드를 더 세게
+            float act = useSwingGuide ? guideAmount * blend : 0f; // 가이드 세기 x 섞는 비율
             float k = guideStrength * act;
             float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
             Vector2 gravityStep = Vector2.down * (gravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
@@ -276,9 +287,8 @@ namespace Fishwing.Weapon
                 }
                 if (i == last)
                 {
-                    float power = armAim != null ? armAim.PowerAmount : 0f;
-                    bool noLimit = (power < 0.5f ? normalMaxWeightSpeed : powerMaxWeightSpeed) <= 0f;
-                    float maxSpeed = Mathf.Lerp(normalMaxWeightSpeed, powerMaxWeightSpeed, power);
+                    bool noLimit = (capPower < 0.5f ? normalMaxWeightSpeed : powerMaxWeightSpeed) <= 0f;
+                    float maxSpeed = Mathf.Lerp(normalMaxWeightSpeed, powerMaxWeightSpeed, capPower);
                     if (!noLimit && maxSpeed > 0f)
                         velocity = Vector2.ClampMagnitude(velocity, maxSpeed * dt); // 추 최고 속도 제한 (중력은 아래에서 따로 더함)
                 }
