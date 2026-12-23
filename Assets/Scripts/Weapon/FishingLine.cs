@@ -78,12 +78,16 @@ namespace Fishwing.Weapon
         [Tooltip("휘두르기를 멈춘 뒤 펴 주는 힘이 사라지는 시간(초)")]
         [SerializeField] private float swingFadeTime = 0.12f; // 휘두른 끝에서 찌가 뚝 떨어지지 않고 마저 날아가게
 
-        [Tooltip("휘두르는 중 좌클릭했을 때 찌를 휘두르는 방향으로 더 미는 힘(유닛/초^2). 클수록 확 치고 나간다")]
-        [SerializeField] private float burstForce = 350f; // 팔만 빨라지면 찌는 늦게 반응하므로 누른 순간 찌도 직접 민다
+        [Header("순간 가속 (좌클릭)")]
+        [Tooltip("좌클릭한 순간 찌가 도달하는 속도(유닛/초). 무거우면 조금 느려진다. 이미 더 빠르면 그대로 둔다")]
+        [SerializeField] private float burstWeightSpeed = 65f; // 세게 휘두를 때(약 47)보다 확실히 빨라야 눌렀다는 티가 난다
+        [Tooltip("위 속도까지 올리는 힘(유닛/초^2). 클수록 누르자마자 튀어 나간다")]
+        [SerializeField] private float burstPush = 1500f; // 0.05초 안에 최고 속도가 되게. 350일 때는 스윙이 끝날 때까지도 다 빨라지지 못했다
+        [SerializeField] private Color burstTrailColor = new Color(1f, 0.85f, 0.2f, 0.95f); // 순간 가속 동안의 잔상 색. 터진 순간이 눈에 보이게
 
         private const float SwingFollow = 14f; // 찌가 펴진 위치로 다가가는 빠르기(1/초)
         private const float TurnSmoothTime = 0.03f; // 낚싯대가 도는 속도를 평균 내는 시간(초). 프레임이 높으면 한 프레임만 느려져도 휘두르기가 끊겨 보이는 것을 막는다
-        private const float BurstFullSwing = 0.3f; // 휘두르기 정도가 이만큼이면 순간 가속을 모두 쓴다
+        private const float BurstTrailWidth = 2.5f; // 순간 가속 동안 잔상이 굵어지는 배율
         private const float StepTime = 1f / 240f; // 계산 한 번의 시간(초). 잘게 나눠야 빠르게 휘둘러도 안정적이다
         private const int MaxStepsPerFrame = 16; // 프레임이 크게 끊겼을 때 계산이 몰리지 않게 막는 상한
         private const float PullBackSpeed = 40f; // 어딘가 걸려 멀어진 찌를 줄 길이까지 끌어오는 최고 속도(유닛/초). 한 번에 당기면 발사된다
@@ -227,7 +231,10 @@ namespace Fishwing.Weapon
                 trail.enabled = showTrail;
                 trail.emitting = showTrail && Speed > trailMinSpeed;
                 trail.time = trailTime;
-                trail.widthMultiplier = trailWidth * (1f + armAim.BurstAmount * swingAmount); // 순간 가속이 눈에 보이게 최대 두 배로 굵어진다
+                trail.widthMultiplier = trailWidth * Mathf.Lerp(1f, BurstTrailWidth, armAim.BurstAmount); // 순간 가속이 눈에 보이게 굵어진다
+                Color color = Color.Lerp(trailColor, burstTrailColor, armAim.BurstAmount); // 순간 가속 색으로 바꾼다
+                trail.startColor = color;
+                trail.endColor = new Color(color.r, color.g, color.b, 0f);
             }
         }
         #endregion
@@ -246,6 +253,7 @@ namespace Fishwing.Weapon
 
             // 1) 찌: 휘두르는 힘, 중력, 공기 저항
             ApplySwing(shoulder, shoulderVelocity);
+            ApplyBurst(shoulder, shoulderVelocity);
             weightVelocity += Vector2.down * (gravity * (1f - swingAmount) * dt); // 휘두르는 동안에는 처지지 않게
             weightVelocity *= Mathf.Clamp01(1f - swingDrag * dt);
 
@@ -258,7 +266,8 @@ namespace Fishwing.Weapon
                 float apart = Vector2.Dot(weightVelocity - shoulderVelocity - tipVelocity, ropeDir); // 멀어지는 속도
                 if (apart > 0f) weightVelocity -= ropeDir * Mathf.Min(apart, linePull * dt);
             }
-            float cap = attackMaxWeightSpeed * Mathf.Lerp(armAim.NormalSpeedRatio, 1f, armAim.PowerAmount) * armAim.BurstRatio;
+            float cap = attackMaxWeightSpeed * Mathf.Lerp(armAim.NormalSpeedRatio, 1f, armAim.PowerAmount);
+            cap = Mathf.Lerp(cap, Mathf.Max(cap, burstWeightSpeed), armAim.BurstAmount); // 순간 가속 동안에는 상한도 같이 올린다
             weightVelocity = Vector2.ClampMagnitude(weightVelocity, cap);
             MoveWeight(weightVelocity * dt);
 
@@ -283,7 +292,6 @@ namespace Fishwing.Weapon
         /// 휘두르는지는 낚싯대 끝 속도와 마우스 속도(PlayerArmAim.SwingSpeed) 중 작은 쪽으로 본다. 걸어서 조준점이 바뀐 것은 휘두르기가 아니다.
         /// 빠르더라도 조금만 돌았으면(sweptAngle) 약하게 건다. 살짝 튕긴 것과 크게 휘두른 것을 구분하기 위해서다.
         /// 휘두르는 방향으로는 밀기만 하고 붙잡지 않아서, 낚싯대가 멈춰도 찌는 관성으로 마저 날아간다.
-        /// 좌클릭 순간 가속(PlayerArmAim.BurstAmount)도 여기서 건다. 휘두르는 중(swingAmount)에만 걸려서 가만히 있을 때는 튀지 않는다.
         /// </summary>
         private void ApplySwing(Vector2 shoulder, Vector2 shoulderVelocity)
         {
@@ -314,8 +322,24 @@ namespace Fishwing.Weapon
             float along = Vector2.Dot(change, forward);
             if (along < 0f) change -= forward * along; // 앞서가는 찌를 붙잡지 않는다
             weightVelocity += Vector2.ClampMagnitude(change, swingForce * swingAmount * StepTime);
-            float burst = armAim.BurstAmount * Mathf.InverseLerp(0f, BurstFullSwing, swingAmount); // 좌클릭 순간 가속. 약한 스윙에서도 확 느껴지게 빨리 최대가 된다
-            weightVelocity += forward * (burstForce * burst * StepTime);
+        }
+        #endregion
+
+        #region ApplyBurst - 좌클릭 순간 가속
+        /// <summary>
+        /// 순간 가속이 켜져 있으면 찌를 휘두르는 방향으로 burstWeightSpeed까지 바로 끌어올린다. Simulate가 단계마다 호출한다.
+        /// 언제 터질지와 방향은 PlayerArmAim의 UpdateBurst가 정한다(BurstAmount, BurstTurn).
+        /// 이유: 팔만 빨라지면 찌는 뒤늦게 반응해 눌러도 티가 나지 않는다. ApplySwing과 달리 플레이어가 직접 누른 것이라 작게 휘둘러도 건다.
+        /// 목표 속도까지만 밀어서, 이미 빠르게 돌던 찌가 끝없이 빨라지지 않는다.
+        /// </summary>
+        private void ApplyBurst(Vector2 shoulder, Vector2 shoulderVelocity)
+        {
+            float amount = armAim.BurstAmount; // 순간 가속 정도(0~1)
+            if (amount <= 0f) return;
+            Vector2 fromShoulder = weightPosition - shoulder;
+            Vector2 forward = new Vector2(-fromShoulder.y, fromShoulder.x).normalized * armAim.BurstTurn; // 휘두르는 방향
+            float lacking = burstWeightSpeed * armAim.WeightSpeedRatio - Vector2.Dot(weightVelocity - shoulderVelocity, forward); // 모자란 속도
+            if (lacking > 0f) weightVelocity += forward * Mathf.Min(lacking, burstPush * amount * StepTime);
         }
         #endregion
 
