@@ -123,7 +123,8 @@ namespace Fishwing.Weapon
         private bool initialized; // 줄을 처음 늘어뜨렸는지
 
         public Rigidbody2D Body => rb; // 끝 오브젝트의 물리. 공격 판정에서 읽을 예정
-        private bool grounded; // 이번 프레임에 추가 바닥(위를 향한 면)에 닿았는지. 찌 방향을 고정할 때 쓴다
+        private float groundedTimer; // 추가 바닥(위를 향한 면)에 닿은 뒤 남은 시간(초). 0보다 크면 바닥에 놓인 것으로 본다. 찌 방향 고정용
+        private const float GroundedMemory = 0.1f; // 바닥에 놓인 추는 0.005 위에 떠 있다 몇 단계마다 한 번씩만 닿아서, 한 프레임만 기억하면 프레임이 높을 때 놓친다
         public Vector2 WeightVelocity { get; private set; } // 끝 오브젝트 속도(유닛/초). 휘두르는 속도 배율용
         public float Speed => WeightVelocity.magnitude; // 끝 오브젝트 속력. 공격력 계산에서 읽을 예정
 
@@ -228,7 +229,7 @@ namespace Fishwing.Weapon
 
             int last = points.Length - 1;
             Vector2 weightBefore = points[last];
-            grounded = false; // 이번 프레임 시뮬레이션 중 바닥에 닿으면 CollideWeight가 켠다
+            groundedTimer -= Time.deltaTime; // 바닥에 다시 닿으면 CollideWeight가 채운다
             float rodAngle = RodAngle();
             float rodTurn = Mathf.DeltaAngle(lastRodAngle, rodAngle);
             rodAngleTime += Time.deltaTime;
@@ -470,7 +471,7 @@ namespace Fishwing.Weapon
                 float into = Vector2.Dot(velocity, normal);
                 if (into < 0f) velocity -= normal * into;
                 // 위에서 바닥에 떨어진 경우(바닥 면이 위를 향함) 메이스처럼 그 자리에 박는다. 벽이나 비탈은 예전처럼 미끄러진다.
-                if (normal.y > 0.7f) grounded = true;
+                if (normal.y > 0.7f) groundedTimer = GroundedMemory;
                 if (plantOnLand && normal.y > 0.7f) velocity = Vector2.zero;
                 else velocity *= 1f - groundFriction;
                 prev = pos - velocity;
@@ -490,7 +491,7 @@ namespace Fishwing.Weapon
         {
             if (!faceMoveDirection || last < 1) return;
             // 바닥에 놓여 거의 멈춰 있으면 방향을 그대로 둔다. 줄 방향은 계속 바뀌어서, 따라가면 땅에 박힌 찌가 빙글빙글 돈다.
-            if (grounded && Speed <= faceMinSpeed) return;
+            if (groundedTimer > 0f && Speed <= faceMinSpeed) return;
             Vector2 dir = Speed > faceMinSpeed ? WeightVelocity : points[last] - points[last - 1];
             if (dir.sqrMagnitude < 0.000001f) return;
             float target = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + faceAngleOffset;
