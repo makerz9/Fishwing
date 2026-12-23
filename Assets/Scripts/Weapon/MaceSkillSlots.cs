@@ -23,8 +23,9 @@ namespace Fishwing.Weapon
         [Header("시험용")]
         [Tooltip("플레이 중 Z/X로 바꿔 볼 스킬 목록")]
         [SerializeField] private MaceSkill[] swapList = new MaceSkill[0]; // 씬을 고치지 않고 조합을 비교하려고
-        [SerializeField] private bool showLabel = true; // 화면 왼쪽 위에 지금 칸에 든 스킬을 보여줄지
+        [SerializeField] private bool showLabel = true; // 화면 왼쪽 위에 지금 칸에 든 스킬과 줄 길이를 보여줄지
 
+        private const float FullSpeedReach = 4.7f; // 찌가 도는 반경(낚싯대 끝까지 + 줄)이 이보다 길면 그만큼 스킬이 느려진다(유닛). 스킬 시간을 이 반경에서 맞췄다
         private const float InputMemory = 0.2f; // 다른 스킬 중에 누른 클릭을 기억하는 시간(초). 이어서 쓸 때 씹히지 않게
 
         private FishingLine line; // 찌. 자세를 전달하고 바닥에 박힌 알림을 받는다
@@ -87,6 +88,7 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 클릭을 기억하고, 쓸 수 있는 스킬을 시작하고, 진행 중인 스킬의 자세를 팔과 찌에 전달한다. Unity가 매 프레임 호출한다.
         /// 찌가 무거우면 WeightSpeedRatio만큼 시간이 천천히 흘러 스킬도 느려진다.
+        /// 줄이 길 때도 도는 반경만큼 느려진다. 느려지지 않으면 찌가 최고 속도로도 못 따라와 머리 위로 돌지 않고 지름길로 끌려온다.
         /// 이유: 멈칫하는 동안(HitFeedback)에는 시간이 0이므로 건너뛴다. 팔과 찌도 같이 멈춰 있다.
         /// </summary>
         private void LateUpdate()
@@ -101,7 +103,8 @@ namespace Fishwing.Weapon
             if (current == null) TryBegin();
             if (current == null) return;
 
-            context.Time += dt * arm.WeightSpeedRatio;
+            float lengthRatio = Mathf.Min(1f, FullSpeedReach / (context.Reach + context.Rope)); // 줄이 길어서 느려진 비율(짧으면 1)
+            context.Time += dt * arm.WeightSpeedRatio * lengthRatio;
             if (context.Time < current.StrikeStart) Aim();
             bool running = current.Evaluate(context, out SkillPose pose); // 아직 진행 중인지
             if (!running)
@@ -205,7 +208,7 @@ namespace Fishwing.Weapon
 
         #region OnGUI - 지금 스킬 안내
         /// <summary>
-        /// 화면 왼쪽 위에 두 칸의 스킬 이름과 바꾸는 키를 보여준다. showLabel이 켜져 있을 때 Unity가 호출한다.
+        /// 화면 왼쪽 위에 두 칸의 스킬 이름과 바꾸는 키, 지금 줄 길이를 보여준다. showLabel이 켜져 있을 때 Unity가 호출한다.
         /// 이유: 스킬 UI를 만들기 전에 시험하는 용도라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 간단히 그린다.
         /// </summary>
         private void OnGUI()
@@ -215,7 +218,7 @@ namespace Fishwing.Weapon
             style.normal.textColor = Color.black; // 배경이 밝은 하늘색이라 검정이 잘 보인다
             string left = leftSkill != null ? leftSkill.DisplayName : "순간 가속"; // 1번 칸 이름
             string right = rightSkill != null ? rightSkill.DisplayName : "빠른 스윙"; // 2번 칸 이름
-            GUI.Label(new Rect(16f, 12f, Screen.width, style.fontSize * 3f), $"좌클릭: {left}  (Z로 바꾸기)\n우클릭: {right}  (X로 바꾸기)", style);
+            GUI.Label(new Rect(16f, 12f, Screen.width, style.fontSize * 5f), $"좌클릭: {left}  (Z로 바꾸기)\n우클릭: {right}  (X로 바꾸기)\n줄 길이: {line.RopeLength:F1}  (스크롤로 조절)", style);
         }
         #endregion
     }
