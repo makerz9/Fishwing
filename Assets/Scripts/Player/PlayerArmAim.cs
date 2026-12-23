@@ -25,9 +25,9 @@ namespace Fishwing.Player
         [SerializeField] private Camera aimCamera; // 마우스 좌표를 월드 좌표로 바꿀 카메라. 비우면 Camera.main
         [Tooltip("팔이 1초에 돌 수 있는 최대 각도. 작을수록 무겁게 느껴진다")]
         [SerializeField] private float maxTurnSpeed = 1080f; // 휘두르기 손맛 조절용 (도/초)
-        [Tooltip("팔이 움직일 수 있는 범위(도). 바로 위를 가운데로 양쪽 절반씩. 180 = 수평까지, 200 = 수평보다 10도 아래까지, 360 = 제한 없음")]
         [Tooltip("켜면 팔이 swingArc 범위 안에서만 돈다. 끄면 360도 자유롭게 돈다")]
         [SerializeField] private bool limitSwingArc = false; // 원하는 방향으로 공격할 수 있게 기본은 제한 없음
+        [Tooltip("limitSwingArc가 켜져 있을 때 팔이 움직일 수 있는 범위(도). 바로 위를 가운데로 양쪽 절반씩. 180 = 수평까지, 200 = 수평보다 10도 아래까지")]
         [SerializeField, Range(90f, 360f)] private float swingArc = 200f; // 팔이 발밑을 지나가지 않게 막는 범위
         [SerializeField] private bool flipWhenAimingLeft = true; // 왼쪽을 볼 때 팔을 뒤집어 낚싯대가 뒤집혀 보이지 않게 한다
         [Tooltip("좌우로 뒤집는 속도. 1초에 scale이 바뀌는 양 (2 = 뒤집기 전체가 1초)")]
