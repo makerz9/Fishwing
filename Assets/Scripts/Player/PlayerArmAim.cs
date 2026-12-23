@@ -31,13 +31,13 @@ namespace Fishwing.Player
         [Tooltip("마우스를 멈췄을 때 낚싯대 끝이 남은 거리를 따라잡는 속도(유닛/초)")]
         [SerializeField] private float settleSpeed = 3f; // 걸어서 조준점이 바뀌었을 때도 천천히 맞춰 간다
         [Tooltip("우클릭 중 낚싯대 끝의 최고 속도(유닛/초). 평소에는 Normal Swing Ratio배")]
-        [SerializeField] private float maxTipSpeed = 55f; // 마우스를 아무리 빨리 휘둘러도 이보다 빨라지지 않는다
+        [SerializeField] private float tipTopSpeed = 16f; // 마우스를 아무리 빨리 휘둘러도 무거운 것을 든 것처럼 이보다 빨라지지 않는다
         [Tooltip("마우스가 멈춘 뒤 빠르기를 기억하는 시간(초). 크면 휘두른 뒤 끝까지 따라가고, 작으면 바로 느려진다")]
         [SerializeField] private float swingMemory = 0.15f; // 휘두르다 마우스를 멈춰도 스윙이 중간에 끊기지 않게
 
         [Header("팔 힘")]
         [Tooltip("우클릭을 누르고 있을 때 팔이 낼 수 있는 최대 힘(찌 무게 1 기준, 유닛/초^2). 작을수록 찌가 무겁게 느껴진다")]
-        [SerializeField] private float powerPull = 300f; // 중력이 30이므로 찌를 들고도 힘이 남는다
+        [SerializeField] private float armStrength = 80f; // 중력이 30이므로 찌를 들고 조금 남는 정도. 300일 때는 중력의 10배라 찌가 가볍게 확 딸려 나왔다
         [Tooltip("평소 힘과 낚싯대 끝, 찌의 최고 속도 = 우클릭 값 x 이 비율")]
         [SerializeField, Range(0.1f, 1f)] private float normalSwingRatio = 0.75f; // 평소에도 땅을 칠 만큼은 세게, 공격보다는 약하게
         [Tooltip("평소와 빠른 스윙 사이를 오가는 데 걸리는 시간(초)")]
@@ -72,7 +72,7 @@ namespace Fishwing.Player
         public float MaxReach => maxReach; // 낚싯대 끝이 있을 수 있는 최대 거리. FishingLine이 읽는다
         public float PowerAmount => powerAmount; // 빠른 스윙 정도(0~1). FishingLine이 찌 속도 상한을 고를 때 읽는다
         public float NormalSpeedRatio => normalSwingRatio; // 평소 비율. FishingLine이 찌 속도 상한에 곱한다
-        public float PullForce => powerPull * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 지금 팔이 낼 수 있는 최대 힘
+        public float PullForce => armStrength * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 지금 팔이 낼 수 있는 최대 힘
 
         #region Awake - 컴포넌트 준비
         /// <summary>
@@ -202,7 +202,7 @@ namespace Fishwing.Player
             Vector2 toMouse = (Vector2)aimCamera.ScreenToWorldPoint(point) - ShoulderPosition;
             if (toMouse.sqrMagnitude < 0.0001f) return; // 마우스가 어깨 위에 있으면 방향이 없으므로 그대로 둔다
 
-            float topSpeed = maxTipSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 평소에는 우클릭보다 느리게
+            float topSpeed = tipTopSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 평소에는 우클릭보다 느리게
             float step = Mathf.Min(topSpeed, Mathf.Max(settleSpeed, recentMouseSpeed * followGain)) * dt; // 이번 프레임에 움직일 수 있는 거리
             Vector2 desired = toMouse.normalized * Mathf.Clamp(toMouse.magnitude, minReach, maxReach); // 최종으로 가려는 곳
             Vector2 next = target + Vector2.ClampMagnitude(desired - target, step);

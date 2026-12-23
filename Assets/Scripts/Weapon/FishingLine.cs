@@ -50,7 +50,7 @@ namespace Fishwing.Weapon
         [Tooltip("우클릭 중 찌의 최고 속도(유닛/초). 평소에는 PlayerArmAim의 Normal Swing Ratio배")]
         [SerializeField] private float attackMaxWeightSpeed = 65f; // 눈으로 따라갈 수 없을 만큼 빨라지는 것을 막는다
         [Tooltip("찌의 공기 저항(1/초). 클수록 흔들림이 빨리 멈춘다")]
-        [SerializeField] private float airDrag = 0.6f; // 진자처럼 끝없이 흔들리지 않게
+        [SerializeField] private float swingDrag = 1.2f; // 진자처럼 오래 흔들리지 않고 묵직하게 가라앉게
         [Tooltip("낚싯대 끝의 무게(찌 = 1). 클수록 줄이 팽팽해지는 순간 찌가 툭 채인다")]
         [SerializeField, Range(0.05f, 1f)] private float tipMass = 0.2f; // 가벼워야 줄을 당기는 순간 찌가 튀지 않고 묵직하게 끌려온다
         [Tooltip("낚싯대 끝이 목표를 따라가는 단단함. 클수록 마우스에 바짝 붙는다")]
@@ -224,7 +224,7 @@ namespace Fishwing.Weapon
 
             // 2) 찌: 중력과 공기 저항, 최고 속도
             weightVelocity += Vector2.down * (gravity * dt);
-            weightVelocity *= Mathf.Clamp01(1f - airDrag * dt);
+            weightVelocity *= Mathf.Clamp01(1f - swingDrag * dt);
 
             // 3) 줄 길이와 팔이 닿는 거리 맞추기
             Vector2 toWeight = weightPosition - (shoulder + tipOffset);
