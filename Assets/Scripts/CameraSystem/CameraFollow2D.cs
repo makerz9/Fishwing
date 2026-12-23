@@ -6,6 +6,10 @@ namespace Fishwing.CameraSystem
     /// <summary>
     /// 플레이어를 천천히 따라가는 2D 카메라. 맵 경계(worldBounds) 밖은 보여주지 않는다.
     ///
+    /// 상하 스크롤: 마지막으로 서 있던 바닥 높이(anchorY)를 기준으로 한다.
+    /// 자체 점프(airUpMargin 이내)로는 움직이지 않고, 그보다 높이 올라가거나 아래로 떨어지거나
+    /// 다른 높이에 착지했을 때만 따라간다.
+    ///
     /// 떨림 방지:
     /// - 플레이어 Rigidbody2D는 Interpolate라서 transform이 매 프레임 부드럽게 움직인다.
     /// - 카메라는 LateUpdate에서(모든 이동이 끝난 뒤) 그 보간된 위치를 따라간다.
@@ -23,6 +27,12 @@ namespace Fishwing.CameraSystem
         [SerializeField] private float lookAhead = 1.5f;
         [SerializeField] private float lookAheadSmoothTime = 0.6f;
 
+        [Header("상하 스크롤 완화")]
+        [Tooltip("공중에서 기준 높이보다 이만큼(유닛) 넘게 올라가야 위로 따라간다. 최대 점프 높이(3.2)보다 커야 한다")]
+        [SerializeField] private float airUpMargin = 3.6f;
+        [Tooltip("공중에서 기준 높이보다 이만큼(유닛) 넘게 내려가면 아래로 따라간다")]
+        [SerializeField] private float airDownMargin = 0.5f;
+
         [Header("맵 경계")]
         [SerializeField] private bool clampToBounds = true;
         [SerializeField] private Rect worldBounds = new Rect(-19.2f, -6f, 38.4f, 21.6f);
@@ -31,6 +41,7 @@ namespace Fishwing.CameraSystem
         private PlayerController2D player;
         private float velX;
         private float velY;
+        private float anchorY;
         private float currentLookAhead;
         private float lookAheadVel;
 
@@ -73,13 +84,23 @@ namespace Fishwing.CameraSystem
                 currentLookAhead = Mathf.SmoothDamp(currentLookAhead, player.FacingDirection * lookAhead,
                     ref lookAheadVel, lookAheadSmoothTime, Mathf.Infinity, dt);
 
-            Vector2 desired = Clamp((Vector2)target.position + offset + new Vector2(currentLookAhead, 0f));
+            UpdateAnchorY();
+            Vector2 desired = Clamp(new Vector2(target.position.x + currentLookAhead, anchorY) + offset);
             Vector3 pos = transform.position;
             pos.x = Mathf.SmoothDamp(pos.x, desired.x, ref velX, smoothTime.x, Mathf.Infinity, dt);
             pos.y = Mathf.SmoothDamp(pos.y, desired.y, ref velY, smoothTime.y, Mathf.Infinity, dt);
 
             Vector2 clamped = Clamp(pos);
             transform.position = new Vector3(clamped.x, clamped.y, pos.z);
+        }
+
+        /// <summary>땅에서는 발 디딘 높이로, 공중에서는 여유 범위를 벗어난 만큼만 기준 높이를 옮긴다.</summary>
+        private void UpdateAnchorY()
+        {
+            float y = target.position.y;
+            anchorY = player == null || player.IsGrounded
+                ? y
+                : Mathf.Clamp(anchorY, y - airUpMargin, y + airDownMargin);
         }
 
         /// <summary>천천히 따라가지 않고 바로 대상 위치로 옮긴다 (시작, 리스폰).</summary>
@@ -90,7 +111,8 @@ namespace Fishwing.CameraSystem
 
             currentLookAhead = player != null ? player.FacingDirection * lookAhead : 0f;
             velX = velY = lookAheadVel = 0f;
-            Vector2 p = Clamp((Vector2)target.position + offset + new Vector2(currentLookAhead, 0f));
+            anchorY = target.position.y;
+            Vector2 p = Clamp(new Vector2(target.position.x + currentLookAhead, anchorY) + offset);
             transform.position = new Vector3(p.x, p.y, transform.position.z);
         }
 

@@ -512,7 +512,7 @@ Camera:
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
-  m_TargetEye: 0
+  m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 0
   m_AllowDynamicResolution: 0
@@ -552,6 +552,8 @@ MonoBehaviour:
   smoothTime: {x: 0.35, y: 0.45}
   lookAhead: 1.5
   lookAheadSmoothTime: 0.6
+  airUpMargin: 3.6
+  airDownMargin: 0.5
   clampToBounds: 1
   worldBounds:
     serializedVersion: 2
@@ -859,11 +861,11 @@ MonoBehaviour:
   airDeceleration: 30
   maxJumpHeight: 3.2
   maxHoldTime: 0.5
-  minJumpHeightRatio: 0.5
+  minJumpHeightRatio: 0.25
   coyoteTime: 0.2
   jumpBufferTime: 0.1
   maxFallSpeed: 12.5
-  fallGravityMultiplier: 0.5
+  fallGravityScale: 1
   groundMask:
     serializedVersion: 2
     m_Bits: 4294967295
