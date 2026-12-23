@@ -49,13 +49,9 @@ namespace Fishwing.Weapon
         [SerializeField] private float weightMass = 300f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
         [SerializeField] private float gravity = 30f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
         [SerializeField, Range(0f, 30f)] private float linkDrag = 2f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
-        [Tooltip("평소 추의 최고 속도(유닛/초). 팔이 빠르고 줄이 길어도 추가 눈에 보이는 속도로 날아가게 막는다. 0 = 제한 없음")]
-        [SerializeField] private float normalMaxWeightSpeed = 25f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 너무 빨라지는 것을 막는다
-        [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 0 = 제한 없음")]
-        [SerializeField] private float powerMaxWeightSpeed = 65f; // 공격할 때는 더 세게 날아가게
-        [Header("평소 모드 자연스러움")]
-        [Tooltip("평소 모드 중력. 빠른 스윙으로 갈수록 Gravity 값으로 바뀐다")]
-        [SerializeField] private float normalGravity = 20f; // 평소에는 덜 처져서 추가 천천히 넘어가도 줄이 늘어지지 않게
+        [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 평소에는 PlayerArmAim의 Normal Speed Ratio(70%)배. 0 = 제한 없음")]
+        [SerializeField] private float swingMaxWeightSpeed = 78f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 눈에 안 보일 만큼 빨라지는 것을 막는다
+        [Header("느슨한 줄 (평소 모드)")]
         [Tooltip("줄이 느슨할 때 추에 거는 중력 배율. 작을수록 줄이 늘어진 채 툭 떨어지지 않는다 (평소 모드에서만)")]
         [SerializeField, Range(0f, 1f)] private float slackGravityScale = 0.5f; // 줄이 느슨할 때 자유낙하를 줄인다
         [Tooltip("줄이 느슨할 때 추에 더하는 공기 저항 (평소 모드에서만)")]
@@ -64,12 +60,6 @@ namespace Fishwing.Weapon
         [SerializeField] private float speedCapSoftness = 0.15f; // 상한에서 뚝 끊겨 추가 수직으로 떨어지는 것을 막는다
         [Tooltip("우클릭을 뗀 뒤에도 이 시간(초) 동안은 빠른 스윙 상한을 유지한다. 내리찍다가 일찍 떼도 추가 힘을 잃지 않게")]
         [SerializeField] private float powerHoldTime = 0.3f; // 날아가던 추가 버튼을 떼는 순간 갑자기 느려지지 않게
-        [Tooltip("우클릭 빠른 스윙 중 Guide Blend 값. 평소 Guide Blend에서 이 값으로 바뀐다")]
-        [SerializeField, Range(0f, 1f)] private float powerGuideBlend = 1f; // 공격할 때는 가이드를 세게 걸어 내리찍기를 힘 있게
-        [Tooltip("빠른 스윙(우클릭) 중 가이드 스프링 세기. 평소 값(Guide Strength)에서 이 값으로 바뀐다")]
-        [SerializeField, Range(0f, 1500f)] private float powerGuideStrength = 200f; // 평소엔 부드럽게, 공격할 땐 줄을 단단히 잡아 내리찍기를 세게
-        [Tooltip("빠른 스윙(우클릭) 중 줄 휨 상한(도). 평소 값(Max Guide Curve)에서 이 값으로 바뀐다")]
-        [SerializeField, Range(0f, 180f)] private float powerMaxGuideCurve = 50f; // 공격할 땐 줄을 덜 휘게 해서 힘이 추로 바로 전달되게
         [SerializeField, Range(0f, 30f)] private float weightDrag = 0f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
@@ -82,15 +72,15 @@ namespace Fishwing.Weapon
         [Tooltip("켜면 휘두를 때 줄을 곡선 모양으로 억지로 잡아 준다. 끄면 낚싯대 탄성 + 줄 + 추 무게만으로 움직인다(현실 방식)")]
         [SerializeField] private bool useSwingGuide = true; // 현실 물리 위에 휘두를 때 모양만 살짝 거든다
         [Tooltip("가이드와 현실 물리를 섞는 비율. 0 = 현실 물리만(가이드 끈 것과 같음), 1 = 가이드 100%, 0.5 = 반반")]
-        [SerializeField, Range(0f, 1f)] private float guideBlend = 0.5f; // 손맛(가이드)과 섬세함(물리) 사이를 고르는 손잡이
+        [SerializeField, Range(0f, 1f)] private float swingGuideBlend = 1f; // 손맛(가이드)과 섬세함(물리) 사이를 고르는 손잡이. 평소/공격 같은 값이라 느낌이 같고 속도만 다르다
         [Tooltip("휘두를 때 줄을 곡선 모양으로 당기는 힘. 클수록 줄이 쭉 펴진 채 따라오고, 0이면 가이드 없음")]
-        [SerializeField, Range(0f, 1500f)] private float guideStrength = 56f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기
+        [SerializeField, Range(0f, 1500f)] private float swingGuideStrength = 200f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기. 단단히 잡아야 내리찍기가 세다
         [Tooltip("낚싯대가 이 회전 속도(도/초)보다 빨라야 가이드가 걸리기 시작한다. 마우스를 천천히 들거나 살짝 움직일 때 추가 혼자 솟구치지 않게")]
         [SerializeField] private float guideStartSpeed = 300f; // 이보다 느린 움직임은 순수 물리로 둔다
         [Tooltip("guideStartSpeed에서 이만큼(도/초) 더 빨라지면 가이드가 100%")]
         [SerializeField] private float guideSpeedRamp = 300f; // 가이드가 갑자기 켜지지 않고 속도에 따라 서서히 걸리게
         [Tooltip("휘두를 때 줄이 뒤로 휘는 최대 각도(도). 줄 전체에 걸쳐 나눠 휜다")]
-        [SerializeField, Range(0f, 180f)] private float maxGuideCurve = 180f; // 곡선 휨 정도의 상한
+        [SerializeField, Range(0f, 180f)] private float swingMaxGuideCurve = 50f; // 곡선 휨 정도의 상한. 덜 휘어야 힘이 추로 바로 전달된다
         [Tooltip("회전 속도에 곱해 휨 각도를 정한다(초). 클수록 빨리 휘두를 때 더 많이 휜다")]
         [SerializeField] private float curvePerSpeed = 0.25f; // 휨 = 회전 속도 x 이 값
         [Tooltip("휘두르기를 멈춘 뒤 가이드가 0이 되기까지 걸리는 시간(초)")]
@@ -268,14 +258,11 @@ namespace Fishwing.Weapon
             Vector2 weightStart = points[last];
 
             UpdateGuide(tip, rodAngle, omega, dt);
-            // 빠른 스윙 중에는 가이드를 더 세게. capPower를 써서 우클릭을 일찍 떼도 powerHoldTime 동안은 공격 가이드가 유지된다.
-            float blend = Mathf.Lerp(guideBlend, powerGuideBlend, capPower);
-            float strength = Mathf.Lerp(guideStrength, powerGuideStrength, capPower); // 평소/공격 가이드 세기를 따로 둬서 평소 모드가 거칠어지지 않게
-            float act = useSwingGuide ? guideAmount * blend : 0f; // 가이드 세기 x 섞는 비율
-            float k = strength * act;
-            float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(strength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
-            float baseGravity = Mathf.Lerp(normalGravity, gravity, capPower); // 평소엔 normalGravity, 빠른 스윙일수록 gravity
-            Vector2 gravityStep = Vector2.down * (baseGravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
+            // 가이드는 평소와 공격이 같은 값을 쓴다. 차이는 팔 속도와 추 최고 속도(normalSpeedRatio)뿐이라, 평소도 공격의 70% 느낌이 난다.
+            float act = useSwingGuide ? guideAmount * swingGuideBlend : 0f; // 가이드 세기 x 섞는 비율
+            float k = swingGuideStrength * act;
+            float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(swingGuideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
+            Vector2 gravityStep = Vector2.down * (gravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
 
             // 줄이 느슨한 정도(0~1). 추가 낚싯대 끝에서 줄 길이의 97%보다 가까우면 느슨해지기 시작하고 85%면 1.
             // 평소 모드에서 추가 천천히 넘어갈 때 줄이 늘어진 채 자유낙하하다 덜컥 멈추는 것을 막는 데 쓴다. 빠른 스윙에서는 쓰지 않는다.
@@ -307,8 +294,9 @@ namespace Fishwing.Weapon
                 }
                 if (i == last)
                 {
-                    bool noLimit = (capPower < 0.5f ? normalMaxWeightSpeed : powerMaxWeightSpeed) <= 0f;
-                    float maxSpeed = Mathf.Lerp(normalMaxWeightSpeed, powerMaxWeightSpeed, capPower);
+                    bool noLimit = swingMaxWeightSpeed <= 0f;
+                    float ratio = armAim != null ? armAim.NormalSpeedRatio : 1f; // 평소 = 공격 x 비율 (팔 속도와 같은 비율)
+                    float maxSpeed = swingMaxWeightSpeed * Mathf.Lerp(ratio, 1f, capPower);
                     if (!noLimit && maxSpeed > 0f)
                     {
                         // 추 최고 속도 제한 (중력은 아래에서 따로 더함). 넘친 만큼만 speedCapSoftness에 걸쳐 줄여서,
@@ -375,13 +363,12 @@ namespace Fishwing.Weapon
             // 빠르게 휘두를 때만 가이드를 건다. 속도만 보면(예전) 살짝 든 것도 휘두르기로 쳤고,
             // 휘두른 각도로 거르면 큰 스윙에서 가이드가 늦게 켜져 추가 너무 빨라졌다.
             float want = Mathf.Clamp01((Mathf.Abs(omega) - guideStartSpeed) / Mathf.Max(1f, guideSpeedRamp));
-            if (Mathf.Lerp(guideStrength, powerGuideStrength, capPower) <= 0f) want = 0f;
+            if (swingGuideStrength <= 0f) want = 0f;
             guideAmount = want >= guideAmount
                 ? want
                 : Mathf.Max(want, guideAmount - dt / Mathf.Max(0.01f, guideFadeTime));
 
-            float curveLimit = Mathf.Lerp(maxGuideCurve, powerMaxGuideCurve, capPower); // 공격할 땐 덜 휘게
-            float targetCurve = Mathf.Clamp(omega * curvePerSpeed, -curveLimit, curveLimit);
+            float targetCurve = Mathf.Clamp(omega * curvePerSpeed, -swingMaxGuideCurve, swingMaxGuideCurve);
             guideCurve += (targetCurve - guideCurve) * Mathf.Min(1f, dt / CurveFollowTime);
 
             if (guidePrev != null && guidePrev.Length == guide.Length)
