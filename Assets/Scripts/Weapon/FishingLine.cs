@@ -26,7 +26,9 @@ namespace Fishwing.Weapon
     {
         [Header("연결")]
         [SerializeField] private Transform rodTip; // 줄이 시작하는 낚싯대 끝. 플레이어 팔 아래의 RodTip
-        [SerializeField] private Collider2D[] ignoreColliders; // 부딪히지 않을 충돌체. 플레이어 몸에 걸려 추가 멈추지 않게 한다
+        [SerializeField] private Collider2D[] ignoreColliders; // 플레이어 몸 충돌체. collideWithPlayer가 꺼져 있으면 추가 이것들과 부딪히지 않는다
+        [Tooltip("켜면 추가 플레이어 몸과 부딪힌다(밀거나 막힌다). 끄면 그냥 통과한다")]
+        [SerializeField] private bool collideWithPlayer = false; // 기본은 통과. 나중에 자기 피격 기능에서 켤 수 있다
 
         [Header("줄")]
         [SerializeField] private float lineLength = 3.6f; // 줄 전체 길이(유닛). 물고기 데이터가 생기면 물고기마다 바꾼다
@@ -77,6 +79,7 @@ namespace Fishwing.Weapon
         private float[] invMass; // 각 점의 1/무게. 0번은 낚싯대에 고정이라 0. 플레이 중 Inspector 값 변경을 반영하려고 매 단계 다시 채운다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 끝 오브젝트 충돌 검사 결과 재사용 배열
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
+        private bool appliedCollideWithPlayer; // 마지막으로 적용한 collideWithPlayer. Inspector에서 바꾸면 다시 적용하려고
         private Vector2[] guide; // 이번 단계 가이드 모양(각 점이 있어야 할 위치)
         private Vector2[] guidePrev; // 직전 단계 가이드 모양. 차이가 곧 가이드가 움직이는 속도가 된다
         private float lastRodAngle; // 지난 프레임 낚싯대 방향(도). 회전 속도 계산용
@@ -110,6 +113,7 @@ namespace Fishwing.Weapon
 
             groundFilter = new ContactFilter2D { useTriggers = false };
             groundFilter.SetLayerMask(groundMask);
+            ApplyPlayerCollision();
 
             if (rodTip == null)
             {
@@ -160,6 +164,8 @@ namespace Fishwing.Weapon
         /// </summary>
         private void LateUpdate()
         {
+            if (appliedCollideWithPlayer != collideWithPlayer) ApplyPlayerCollision(); // 플레이 중 Inspector에서 바꾼 경우
+
             Vector2 tip = rodTip.position;
             if (!initialized || points.Length != segmentCount + 1 ||
                 (tip - lastTipPosition).sqrMagnitude > lineLength * lineLength * 4f)
@@ -375,7 +381,7 @@ namespace Fishwing.Weapon
             for (int i = 0; i < count; i++)
             {
                 Collider2D other = hits[i].collider;
-                if (other == weightCollider || IsIgnored(other)) continue;
+                if (other == weightCollider || (!collideWithPlayer && IsIgnored(other))) continue;
 
                 Vector2 normal = hits[i].normal;
                 Vector2 velocity = pos - prev;
@@ -386,6 +392,21 @@ namespace Fishwing.Weapon
                 prev = pos - velocity;
                 return;
             }
+        }
+        #endregion
+
+        #region ApplyPlayerCollision - 플레이어 충돌 켜고 끄기
+        /// <summary>
+        /// collideWithPlayer 값에 맞춰 추 충돌체와 플레이어 충돌체 사이 물리 충돌을 켜거나 끈다. Awake와, 값이 바뀌었을 때 LateUpdate가 호출한다.
+        /// 이유: 추는 Kinematic이라 위치를 옮기기만 해도 플레이어(Dynamic)를 밀어낸다. 휘두를 때 추가 몸을 지나가며 플레이어가 튕기는 것을 막는다.
+        /// CollideWeight의 CircleCast도 같은 값으로 플레이어를 무시할지 정한다.
+        /// </summary>
+        private void ApplyPlayerCollision()
+        {
+            appliedCollideWithPlayer = collideWithPlayer;
+            if (ignoreColliders == null || weightCollider == null) return;
+            foreach (var other in ignoreColliders)
+                if (other != null) Physics2D.IgnoreCollision(weightCollider, other, !collideWithPlayer);
         }
         #endregion
 

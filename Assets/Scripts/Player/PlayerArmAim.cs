@@ -6,7 +6,8 @@ namespace Fishwing.Player
     /// 몸통과 따로 달린 팔(armPivot)을 마우스 쪽으로 돌린다. 낚싯대는 팔의 자식이라 팔과 함께 돈다.
     /// - 어깨(armPivot)를 축으로 마우스를 향해 회전한다.
     /// - maxTurnSpeed로 한 번에 돌 수 있는 속도를 막아, 마우스를 확 움직여도 팔이 무게감 있게 따라온다.
-    /// - 팔은 머리 위쪽 swingArc(기본 200도) 안에서만 돈다. 발밑으로 지나가지 않고, 왼쪽과 오른쪽 사이는 항상 머리 위로 넘어간다.
+    /// - 기본은 팔이 360도 자유롭게 돈다(마우스 쪽으로 가까운 방향으로). limitSwingArc를 켜면 머리 위쪽 swingArc 안에서만 돌고,
+    ///   발밑으로 지나가지 않으며 왼쪽과 오른쪽 사이는 항상 머리 위로 넘어간다.
     /// - 낚싯대(rod)는 탄성 있는 막대처럼 스프링으로 팔을 따라온다. 휘두르면 뒤로 휘었다가, 팔이 멈추면 앞으로 튕겨 나가며 줄에 힘을 싣는다.
     /// - 마우스가 몸 왼쪽에 있으면 팔을 위아래로 뒤집어 낚싯대가 거꾸로 보이지 않게 한다. 낚싯대 끝이 순간이동하지 않게 짧은 시간에 걸쳐 뒤집는다.
     /// - 지금 회전 속도(AngularSpeed)를 공개해 나중에 휘두르는 속도 기반 공격력 배율에 쓴다.
@@ -25,6 +26,8 @@ namespace Fishwing.Player
         [Tooltip("팔이 1초에 돌 수 있는 최대 각도. 작을수록 무겁게 느껴진다")]
         [SerializeField] private float maxTurnSpeed = 1080f; // 휘두르기 손맛 조절용 (도/초)
         [Tooltip("팔이 움직일 수 있는 범위(도). 바로 위를 가운데로 양쪽 절반씩. 180 = 수평까지, 200 = 수평보다 10도 아래까지, 360 = 제한 없음")]
+        [Tooltip("켜면 팔이 swingArc 범위 안에서만 돈다. 끄면 360도 자유롭게 돈다")]
+        [SerializeField] private bool limitSwingArc = false; // 원하는 방향으로 공격할 수 있게 기본은 제한 없음
         [SerializeField, Range(90f, 360f)] private float swingArc = 200f; // 팔이 발밑을 지나가지 않게 막는 범위
         [SerializeField] private bool flipWhenAimingLeft = true; // 왼쪽을 볼 때 팔을 뒤집어 낚싯대가 뒤집혀 보이지 않게 한다
         [Tooltip("좌우로 뒤집는 속도. 1초에 scale이 바뀌는 양 (2 = 뒤집기 전체가 1초)")]
@@ -58,7 +61,8 @@ namespace Fishwing.Player
                 enabled = false;
                 return;
             }
-            currentFromUp = Mathf.Clamp(Mathf.DeltaAngle(90f, armPivot.eulerAngles.z), -swingArc * 0.5f, swingArc * 0.5f);
+            currentFromUp = Mathf.DeltaAngle(90f, armPivot.eulerAngles.z);
+            if (limitSwingArc) currentFromUp = Mathf.Clamp(currentFromUp, -swingArc * 0.5f, swingArc * 0.5f);
             currentAngle = 90f + currentFromUp;
             rodFromUp = currentFromUp;
             if (rod != null) rodBaseTilt = rod.localEulerAngles.z;
@@ -85,15 +89,22 @@ namespace Fishwing.Player
             if (toMouse.sqrMagnitude < 0.0001f) return; // 마우스가 어깨 위에 있으면 방향이 없으므로 그대로 둔다
 
             float targetAngle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
-            float half = swingArc * 0.5f;
-            float targetFromUp = Mathf.DeltaAngle(90f, targetAngle);
-            if (Mathf.Abs(targetFromUp) > half)
-                targetFromUp = currentFromUp >= 0f ? half : -half; // 발밑이면 지금 쪽 끝에 머문다
-
             float previous = currentFromUp;
-            currentFromUp = Mathf.MoveTowards(currentFromUp, targetFromUp, maxTurnSpeed * Time.deltaTime);
+            float targetFromUp = Mathf.DeltaAngle(90f, targetAngle);
+            if (limitSwingArc)
+            {
+                float half = swingArc * 0.5f;
+                if (Mathf.Abs(targetFromUp) > half)
+                    targetFromUp = currentFromUp >= 0f ? half : -half; // 발밑이면 지금 쪽 끝에 머문다
+                currentFromUp = Mathf.MoveTowards(currentFromUp, targetFromUp, maxTurnSpeed * Time.deltaTime);
+            }
+            else
+            {
+                // 제한 없음: 마우스 쪽으로 가까운 방향으로 돈다. -180/180 경계(발밑)를 넘을 수 있어 각도를 다시 감싼다.
+                currentFromUp = Mathf.DeltaAngle(0f, Mathf.MoveTowardsAngle(currentFromUp, targetFromUp, maxTurnSpeed * Time.deltaTime));
+            }
             currentAngle = 90f + currentFromUp;
-            AngularSpeed = Time.deltaTime > 0f ? Mathf.Abs(currentFromUp - previous) / Time.deltaTime : 0f;
+            AngularSpeed = Time.deltaTime > 0f ? Mathf.Abs(Mathf.DeltaAngle(previous, currentFromUp)) / Time.deltaTime : 0f;
 
             armPivot.rotation = Quaternion.Euler(0f, 0f, currentAngle);
 
@@ -126,11 +137,12 @@ namespace Fishwing.Player
             float h = Time.deltaTime / SubSteps;
             for (int i = 0; i < SubSteps; i++)
             {
-                float accel = rodStiffness * (currentFromUp - rodFromUp) - rodDamping * rodVelocity;
+                // DeltaAngle: 팔이 발밑(-180/180 경계)을 지나도 낚싯대가 반대로 한 바퀴 돌지 않게 짧은 쪽 차이를 쓴다
+                float accel = rodStiffness * Mathf.DeltaAngle(rodFromUp, currentFromUp) - rodDamping * rodVelocity;
                 rodVelocity += accel * h;
-                rodFromUp += rodVelocity * h;
+                rodFromUp = Mathf.DeltaAngle(0f, rodFromUp + rodVelocity * h);
             }
-            float lag = rodFromUp - currentFromUp; // 팔보다 뒤처진 각도
+            float lag = Mathf.DeltaAngle(currentFromUp, rodFromUp); // 팔보다 뒤처진 각도
             rod.localRotation = Quaternion.Euler(0f, 0f, rodBaseTilt * flip + lag);
         }
         #endregion

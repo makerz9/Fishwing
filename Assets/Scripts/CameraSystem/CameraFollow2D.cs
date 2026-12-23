@@ -22,9 +22,9 @@ namespace Fishwing.CameraSystem
         [SerializeField] private Transform target; // 따라갈 대상(플레이어). PlayerTestSceneBuilder가 연결한다
         [SerializeField] private Vector2 offset = new Vector2(0f, 1.5f); // 대상에서 이만큼 옮긴 곳을 화면 중심으로 삼는다
         [Tooltip("클수록 천천히 따라간다 (초)")]
-        [SerializeField] private Vector2 smoothTime = new Vector2(0.14f, 0.18f); // 좌우(x)/상하(y) 따라가는 빠르기
+        [SerializeField] private Vector2 smoothTime = new Vector2(0.03f, 0.05f); // 좌우(x)/상하(y) 따라가는 빠르기
         [Tooltip("바라보는 방향으로 조금 더 앞을 보여준다")]
-        [SerializeField] private float lookAhead = 1.5f; // 앞쪽을 미리 보여주는 거리(유닛). 0이면 쏠림 없음
+        [SerializeField] private float lookAhead = 0f; // 앞쪽을 미리 보여주는 거리(유닛). 0이면 쏠림 없음. 카메라가 움직이면 마우스 조준점도 같이 움직여서 기본은 끔
         [SerializeField] private float lookAheadSmoothTime = 0.24f; // 방향을 바꿀 때 앞쪽으로 옮겨 가는 시간(초)
 
         [Header("상하 스크롤 완화")]
