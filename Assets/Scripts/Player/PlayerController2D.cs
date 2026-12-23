@@ -54,6 +54,7 @@ namespace Fishwing.Player
         private float jumpBufferTimer; // 미리 누른 점프가 유효한 남은 시간
         private float jumpHoldTimer; // 이번 점프에서 키를 누르고 있던 시간
         private bool isJumping; // 키를 누른 채 올라가는 중인지 (약한 중력을 쓸지 결정)
+        private float knockbackTimer; // 맞고 밀려나는 남은 시간(초). 이 동안은 좌우 입력과 점프를 받지 않는다
 
         // 점프 공식 (H = 최대 높이, T = maxHoldTime, r = minJumpHeightRatio)
         // 누르는 동안 중력 gH = 2H/T^2, 초기 속도 v0 = 2H/T  -> T초에 꼭대기 H 도달
@@ -146,10 +147,12 @@ namespace Fishwing.Player
             float accel = IsGrounded
                 ? (accelerating ? groundAcceleration : groundDeceleration)
                 : (accelerating ? airAcceleration : airDeceleration);
-            v.x = Mathf.MoveTowards(v.x, targetX, accel * dt);
+            bool knocked = knockbackTimer > 0f; // 맞고 밀려나는 중
+            knockbackTimer -= dt;
+            if (!knocked) v.x = Mathf.MoveTowards(v.x, targetX, accel * dt);
 
             // 점프 시작 (코요테 타임 + 입력 버퍼)
-            if (jumpBufferTimer > 0f && coyoteTimer > 0f)
+            if (!knocked && jumpBufferTimer > 0f && coyoteTimer > 0f)
             {
                 v.y = JumpVelocity;
                 isJumping = true;
@@ -170,7 +173,7 @@ namespace Fishwing.Player
             else
             {
                 isJumping = false;
-                gravity = v.y > 0f ? ReleaseGravity : FallGravity;
+                gravity = v.y > 0f && !knocked ? ReleaseGravity : FallGravity; // 밀려 뜰 때는 낙하 중력으로 해야 떠 보인다
             }
 
             v.y = Mathf.Max(v.y - gravity * dt, -maxFallSpeed);
@@ -217,9 +220,25 @@ namespace Fishwing.Player
             transform.position = spawnPosition;
             rb.linearVelocity = Vector2.zero;
             isJumping = false;
+            knockbackTimer = 0f;
             coyoteTimer = 0f;
             jumpBufferTimer = 0f;
             Respawned?.Invoke();
+        }
+        #endregion
+
+        #region Knockback - 맞고 밀려나기
+        /// <summary>
+        /// velocity로 튕겨 나가고 time초 동안 좌우 입력과 점프를 받지 않는다. 괴물고기에게 맞으면 PlayerHurt가 호출한다.
+        /// 이유: 속도만 바꾸면 다음 물리 틱에 이동 입력이 바로 되돌려 밀려난 것이 보이지 않는다.
+        /// </summary>
+        public void Knockback(Vector2 velocity, float time)
+        {
+            rb.linearVelocity = velocity;
+            knockbackTimer = time;
+            isJumping = false;
+            IsGrounded = false;
+            coyoteTimer = 0f;
         }
         #endregion
 
