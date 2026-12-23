@@ -12,6 +12,9 @@ namespace Fishwing.Player
     ///   발밑으로 지나가지 않으며 왼쪽과 오른쪽 사이는 항상 머리 위로 넘어간다.
     /// - 낚싯대(rod)는 탄성 있는 막대처럼 스프링으로 팔을 따라온다. 휘두르면 뒤로 휘었다가, 팔이 멈추면 앞으로 튕겨 나가며 줄에 힘을 싣는다.
     /// - 마우스가 몸 왼쪽에 있으면 팔을 위아래로 뒤집어 낚싯대가 거꾸로 보이지 않게 한다. 낚싯대 끝이 순간이동하지 않게 짧은 시간에 걸쳐 뒤집는다.
+    /// - 팔은 위팔(어깨~팔꿈치)과 아래팔(팔꿈치~손) 두 마디다(useElbow). 마우스가 어깨에서 가까우면 팔꿈치가 최대 maxElbowBend(90도)까지 접히고,
+    ///   멀면 쭉 펴진다. 팔꿈치는 elbowSpeed로만 움직여서, 어깨만 휙 도는 것보다 정교하게(짧게 끊어 치기, 앞으로 뻗어 찌르기) 다룰 수 있다.
+    ///   씬에 팔꿈치(elbow)가 없으면 시작할 때 기존 팔 그림을 반으로 나눠 자동으로 만든다(씬을 다시 만들 필요 없음).
     /// - 지금 회전 속도(AngularSpeed)를 공개해 나중에 휘두르는 속도 기반 공격력 배율에 쓴다.
     /// </summary>
     [RequireComponent(typeof(PlayerInputReader))]
@@ -35,6 +38,21 @@ namespace Fishwing.Player
         [SerializeField] private bool limitSwingArc = false; // 원하는 방향으로 공격할 수 있게 기본은 제한 없음
         [Tooltip("limitSwingArc가 켜져 있을 때 팔이 움직일 수 있는 범위(도). 바로 위를 가운데로 양쪽 절반씩. 180 = 수평까지, 200 = 수평보다 10도 아래까지")]
         [SerializeField, Range(90f, 360f)] private float swingArc = 200f; // 팔이 발밑을 지나가지 않게 막는 범위
+        [Header("팔꿈치")]
+        [Tooltip("켜면 팔이 팔꿈치에서 접힌다. 끄면 예전처럼 한 마디 팔")]
+        [SerializeField] private bool useElbow = true; // 어깨 회전만으로는 너무 단순해서, 접고 펴는 동작으로 섬세하게 다루려고
+        [Tooltip("팔꿈치 관절. 비우면 시작할 때 팔 그림을 나눠 자동으로 만든다")]
+        [SerializeField] private Transform elbow; // 아래팔과 낚싯대가 이 아래에 붙는다
+        [Tooltip("어깨에서 팔꿈치까지 길이(유닛). 팔꿈치를 자동으로 만들 때만 쓴다")]
+        [SerializeField] private float upperArmLength = 0.35f; // 위팔 길이
+        [Tooltip("팔꿈치가 접히는 최대 각도(도). 0 = 접히지 않음")]
+        [SerializeField, Range(0f, 150f)] private float maxElbowBend = 90f; // 펴짐(0)과 직각(90) 사이만 움직이게
+        [Tooltip("마우스가 어깨에서 이 거리(유닛)보다 가까우면 팔꿈치가 끝까지 접힌다")]
+        [SerializeField] private float foldNearDistance = 1f; // 마우스를 몸 가까이 당기면 팔을 접는다
+        [Tooltip("마우스가 어깨에서 이 거리(유닛)보다 멀면 팔이 쭉 펴진다")]
+        [SerializeField] private float foldFarDistance = 3f; // 마우스를 멀리 밀면 팔을 뻗는다(찌르기)
+        [Tooltip("팔꿈치가 1초에 접히거나 펴지는 최대 각도. 작을수록 묵직하다")]
+        [SerializeField] private float elbowSpeed = 400f; // 팔꿈치가 순식간에 펴지면 다시 가벼워지므로 속도를 제한한다
         [SerializeField] private bool flipWhenAimingLeft = true; // 왼쪽을 볼 때 팔을 뒤집어 낚싯대가 뒤집혀 보이지 않게 한다
         [Tooltip("좌우로 뒤집는 속도. 1초에 scale이 바뀌는 양 (2 = 뒤집기 전체가 1초)")]
         [SerializeField] private float flipSpeed = 12f; // 한 번에 뒤집으면 낚싯대 끝이 순간이동해 줄 끝 추가 튕기므로 천천히 뒤집는다
@@ -47,10 +65,12 @@ namespace Fishwing.Player
         private float currentFromUp; // 바로 위(90도)를 0으로 잰 지금 팔 각도. +는 왼쪽, -는 오른쪽. 범위 제한을 이 값으로 계산한다
         private float rodFromUp; // 낚싯대가 실제로 향하는 각도(currentFromUp과 같은 기준). 팔 각도를 늦게 따라간다
         private float rodVelocity; // 낚싯대가 휘는 속도(도/초). 스프링 계산에 쓴다
+        private float elbowBend; // 지금 팔꿈치가 접힌 각도(도, 0 = 쭉 폄). 실제 회전 방향은 flip을 곱한다
         private float rodBaseTilt; // 낚싯대가 팔에서 원래 꺾여 있는 각도(씬에 놓인 그대로). 늦춤은 이 각도에 더한다
 
         public float NormalSpeedRatio => normalSwingRatio; // FishingLine이 평소 추 최고 속도를 정할 때 읽는다
         public float PowerAmount => powerAmount; // 빠른 스윙 정도(0~1). FishingLine이 추 속도 상한을 고를 때 읽는다
+        public float ElbowBend => elbowBend; // 지금 팔꿈치 접힘(도). 나중에 찌르기 판정 등에 쓸 수 있다
         public float AimAngle => currentAngle; // 지금 팔 각도. 낚시(찌 던지기) 방향 등에 쓸 수 있다
         public float AngularSpeed { get; private set; } // 이번 프레임 팔 회전 속도(도/초, 부호 없음). 공격력 속도 배율에 쓸 예정
         public Vector2 AimDirection => new Vector2(Mathf.Cos(currentAngle * Mathf.Deg2Rad), Mathf.Sin(currentAngle * Mathf.Deg2Rad)); // 팔이 가리키는 방향(길이 1)
@@ -75,6 +95,43 @@ namespace Fishwing.Player
             currentAngle = 90f + currentFromUp;
             rodFromUp = currentFromUp;
             if (rod != null) rodBaseTilt = rod.localEulerAngles.z;
+            if (useElbow && elbow == null) BuildElbow();
+        }
+        #endregion
+
+        #region BuildElbow - 팔꿈치 자동 만들기
+        /// <summary>
+        /// 씬에 팔꿈치가 없을 때, 어깨 아래의 팔 그림(Arm)을 위팔과 아래팔로 나누고 그 사이에 Elbow를 만든다. Awake가 한 번 호출한다.
+        /// 낚싯대(rod)는 Elbow 아래로 옮기고, 손 위치(어깨에서의 거리)는 그대로 둔다.
+        /// 이유: 씬을 메뉴로 다시 만들면 저장해 둔 Inspector 값이 초기화되므로, 지금 씬 그대로 두 마디 팔을 쓸 수 있게 했다.
+        /// 새로 만드는 씬은 PlayerTestSceneBuilder가 처음부터 Elbow를 만든다.
+        /// </summary>
+        private void BuildElbow()
+        {
+            elbow = new GameObject("Elbow").transform;
+            elbow.SetParent(armPivot, false);
+            elbow.localPosition = new Vector3(upperArmLength, 0f, 0f);
+
+            Transform arm = armPivot.Find("Arm");
+            if (arm != null)
+            {
+                float fullLength = arm.localScale.x; // 팔 그림은 크기 1 사각형을 scale로 늘린 것
+                var forearm = Instantiate(arm.gameObject, elbow).transform;
+                forearm.name = "Forearm";
+                float foreLength = Mathf.Max(0.05f, fullLength - upperArmLength);
+                forearm.localScale = new Vector3(foreLength, arm.localScale.y, arm.localScale.z);
+                forearm.localPosition = new Vector3(foreLength * 0.5f, 0f, 0f);
+                forearm.localRotation = Quaternion.identity;
+                arm.localScale = new Vector3(upperArmLength, arm.localScale.y, arm.localScale.z);
+                arm.localPosition = new Vector3(upperArmLength * 0.5f, 0f, 0f);
+            }
+
+            if (rod != null && rod.parent == armPivot)
+            {
+                Vector3 local = rod.localPosition;
+                rod.SetParent(elbow, false);
+                rod.localPosition = new Vector3(local.x - upperArmLength, local.y, local.z);
+            }
         }
         #endregion
 
@@ -98,6 +155,15 @@ namespace Fishwing.Player
             if (toMouse.sqrMagnitude < 0.0001f) return; // 마우스가 어깨 위에 있으면 방향이 없으므로 그대로 둔다
 
             float targetAngle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
+            if (useElbow && elbow != null)
+            {
+                // 마우스 거리로 팔꿈치를 접고 편다. 가까우면 maxElbowBend, 멀면 0.
+                float extend = Mathf.InverseLerp(foldNearDistance, foldFarDistance, toMouse.magnitude);
+                elbowBend = Mathf.MoveTowards(elbowBend, maxElbowBend * (1f - extend), elbowSpeed * Time.deltaTime);
+                // 팔꿈치가 접힌 만큼 어깨를 반대로 반만 돌려서, 팔 전체(어깨~손)가 여전히 마우스 쪽을 향하게 한다.
+                targetAngle -= elbowBend * 0.5f * flip;
+            }
+            else elbowBend = 0f;
             float blendStep = powerBlendTime > 0f ? Time.deltaTime / powerBlendTime : 1f;
             powerAmount = Mathf.MoveTowards(powerAmount, input.PowerSwingHeld ? 1f : 0f, blendStep);
             float maxTurnSpeed = attackTurnSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 이번 프레임 팔 최고 속도
@@ -120,6 +186,7 @@ namespace Fishwing.Player
             AngularSpeed = Time.deltaTime > 0f ? Mathf.Abs(Mathf.DeltaAngle(previous, currentFromUp)) / Time.deltaTime : 0f;
 
             armPivot.rotation = Quaternion.Euler(0f, 0f, currentAngle);
+            if (elbow != null) elbow.localRotation = Quaternion.Euler(0f, 0f, elbowBend * flip); // 오른쪽을 볼 땐 위로, 왼쪽을 볼 땐 거울처럼 접힌다
 
             if (flipWhenAimingLeft)
             {
@@ -146,16 +213,19 @@ namespace Fishwing.Player
         private void UpdateRodLag()
         {
             if (rod == null) return; // rod가 없으면 좌우 뒤집기도 하지 않는다
+            // 낚싯대가 따라갈 각도 = 손(아래팔) 방향. 팔꿈치가 있으면 어깨 각도에 접힌 각도를 더한다.
+            bool onElbow = elbow != null && rod.parent == elbow;
+            float handFromUp = onElbow ? Mathf.DeltaAngle(0f, currentFromUp + elbowBend * flip) : currentFromUp;
             const int SubSteps = 4;
             float h = Time.deltaTime / SubSteps;
             for (int i = 0; i < SubSteps; i++)
             {
                 // DeltaAngle: 팔이 발밑(-180/180 경계)을 지나도 낚싯대가 반대로 한 바퀴 돌지 않게 짧은 쪽 차이를 쓴다
-                float accel = rodStiffness * Mathf.DeltaAngle(rodFromUp, currentFromUp) - rodDamping * rodVelocity;
+                float accel = rodStiffness * Mathf.DeltaAngle(rodFromUp, handFromUp) - rodDamping * rodVelocity;
                 rodVelocity += accel * h;
                 rodFromUp = Mathf.DeltaAngle(0f, rodFromUp + rodVelocity * h);
             }
-            float lag = Mathf.DeltaAngle(currentFromUp, rodFromUp); // 팔보다 뒤처진 각도
+            float lag = Mathf.DeltaAngle(handFromUp, rodFromUp); // 손보다 뒤처진 각도
             rod.localRotation = Quaternion.Euler(0f, 0f, rodBaseTilt * flip + lag);
         }
         #endregion
