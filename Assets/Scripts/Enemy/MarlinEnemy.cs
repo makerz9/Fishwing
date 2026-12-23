@@ -29,13 +29,12 @@ namespace Fishwing.Enemy
         [SerializeField] private float swimDepth = 0.8f; // 물 그림이 반투명이라 어렴풋이 보이는 깊이
         [Tooltip("헤엄칠 수 있는 x 범위 (최소, 최대)")]
         [SerializeField] private Vector2 swimRangeX = new Vector2(-18f, 18f);
-        [SerializeField] private float swimSpeed = 7f; // 걷는 플레이어(9.6)보다 조금 느리게. 따돌릴 수도 있게
+        [Tooltip("물속을 배회하는 속도(유닛/초)")]
+        [SerializeField] private float wanderSpeed = 3.5f; // 느긋하게. 어디로 갈지 보이게
+        [Tooltip("배회하다 방향을 바꾸는 간격(초) (최소, 최대)")]
+        [SerializeField] private Vector2 wanderTurnTime = new Vector2(1.5f, 3f);
 
         [Header("조준과 도약")]
-        [Tooltip("쉬는 동안 헤엄쳐 갈 자리의, 플레이어와의 최소 가로 거리(유닛). 공격은 자리와 상관없이 주기마다 한다")]
-        [SerializeField] private float pounceMinDistance = 2f; // 가까이 있어도 바로 덮치게. 0이면 발밑에서 솟아 머리 위로 떨어진다
-        [Tooltip("켜면 위에 발판이 없는 물에서만 솟아오른다. 끄면 발판 밑에서도 뚫고 나온다")]
-        [SerializeField] private bool launchOutsidePlatform = true;
         [Tooltip("물 표면에 올라와 떨면서 조준하는 시간(초). 플레이어가 피할 신호")]
         [SerializeField] private float aimTime = 0.55f;
         [Tooltip("공격 주기(초) (최소, 최대). 물에 들어간 뒤 이 시간이 지나면 어디에 있든 바로 조준한다")]
@@ -73,7 +72,7 @@ namespace Fishwing.Enemy
         private const float DieTime = 0.35f; // 쓰러져 사라지는 시간(초)
         private const float GroundCheck = 0.08f; // 발밑으로 이만큼까지 땅을 찾는다(유닛)
         private const float TouchDistance = 0.05f; // 플레이어와 이보다 가까우면 닿은 것(유닛)
-        private const float RetargetTime = 1f; // 헤엄칠 자리를 다시 고르는 간격(초)
+        private const float MinWander = 4f; // 배회할 때 한 번에 가는 최소 거리(유닛)
         private const float BottomY = -6f; // 이보다 아래로 떨어지면 물속으로 돌려보낸다(맵 바닥)
 
         private Rigidbody2D rb; // 헤엄, 도약, 퍼덕임 물리
@@ -96,12 +95,11 @@ namespace Fishwing.Enemy
         private float nextFlop; // 다음 퍼덕임까지 남은 시간(초)
         private float sinceHit = 100f; // 마지막으로 맞은 뒤 지난 시간(초)
         private int hp; // 남은 체력
-        private int side = 1; // 플레이어의 어느 쪽에서 도약할지(1 오른쪽, -1 왼쪽)
         private int facing = 1; // 그림이 보는 쪽(1 오른쪽, -1 왼쪽)
         private bool ignoringTerrain; // 지형을 뚫고 지나가는 중인지
         private Vector2 aimStart; // 조준을 시작한 자리
-        private float swimTargetX; // 지금 헤엄쳐 가는 자리
-        private float retargetLeft; // 자리를 다시 고르기까지 남은 시간(초)
+        private float swimTargetX; // 배회하며 지금 가는 x
+        private float retargetLeft; // 방향을 바꾸기까지 남은 시간(초)
 
         private float SwimY => surfaceY - swimDepth;
         private bool CanBeHit => state == State.Leap || state == State.Ground;
@@ -206,72 +204,29 @@ namespace Fishwing.Enemy
         }
         #endregion
 
-        #region SwimStep - 물속에서 자리 잡기
+        #region SwimStep - 물속 배회
         /// <summary>
-        /// 가까운 솟아오를 자리(LaunchX)로 헤엄쳐 가고, 쉬는 시간이 끝났으면 조준을 시작한다. FixedUpdate가 호출한다.
-        /// 이유: 헤엄(7)이 플레이어(9.6)보다 느려서 정해진 자리를 맞추게 하면 플레이어가 움직이는 동안 영영 공격하지 못한다.
-        /// 그래서 자리는 쉬는 동안 가 보는 곳일 뿐이고, 공격은 주기(attackInterval)로만 정한다.
-        /// 자리는 RetargetTime마다만 다시 고른다. 매 틱 고르면 플레이어가 조금만 움직여도 목표가 좌우로 바뀌어 우왕좌왕한다.
+        /// 물속을 이리저리 배회하다가 공격 주기(attackInterval)가 되면 그 자리에서 조준을 시작한다. FixedUpdate가 호출한다.
+        /// 이유: 공격 자리를 찾아 쫓아다니게 하면 헤엄이 플레이어보다 느려 공격을 못 하거나 목표가 흔들려 우왕좌왕한다.
+        /// 어디서 솟든 Launch가 플레이어를 향해 날아가므로 자리는 상관없다.
         /// </summary>
         private void SwimStep(float dt)
         {
             cooldown -= dt;
-            if (player == null) return;
             retargetLeft -= dt;
-            if (retargetLeft <= 0f) // 자리는 가끔만 다시 고른다
+            if (retargetLeft <= 0f || Mathf.Abs(swimTargetX - rb.position.x) < 0.3f) // 다 왔거나 때가 되면 새 방향
             {
-                retargetLeft = RetargetTime;
-                swimTargetX = LaunchX(player.position.x);
+                retargetLeft = Random.Range(wanderTurnTime.x, wanderTurnTime.y);
+                float x = rb.position.x;
+                float dir = Random.value < 0.5f ? -1f : 1f;
+                if (x + dir * MinWander > swimRangeX.y || x + dir * MinWander < swimRangeX.x) dir = -dir; // 벽 쪽이면 반대로
+                swimTargetX = Mathf.Clamp(x + dir * Random.Range(MinWander, MinWander * 2.5f), swimRangeX.x, swimRangeX.y); // 가까우면 제자리에서 떠는 것처럼 보인다
             }
-            Vector2 next = Vector2.MoveTowards(rb.position, new Vector2(swimTargetX, SwimY), swimSpeed * dt);
-            bool traveling = Mathf.Abs(swimTargetX - rb.position.x) > 0.5f; // 자리에 거의 왔으면 멈춰서 플레이어를 본다
-            facing = traveling ? (swimTargetX > rb.position.x ? 1 : -1) : (player.position.x >= rb.position.x ? 1 : -1);
+            Vector2 next = Vector2.MoveTowards(rb.position, new Vector2(swimTargetX, SwimY), wanderSpeed * dt);
+            if (Mathf.Abs(swimTargetX - rb.position.x) > 0.3f) facing = swimTargetX > rb.position.x ? 1 : -1;
             rb.MovePosition(next);
             SetPose(0f);
-
-            if (cooldown <= 0f) Enter(State.Aim); // 공격 주기가 되면 자리와 상관없이 바로
-        }
-        #endregion
-
-        #region LaunchX - 솟아오를 자리 고르기
-        /// <summary>
-        /// 플레이어 양옆에서 pounceMinDistance 이상 떨어지고 위에 발판이 없는 물 위 x를 하나씩 찾아, 지금 청새치와 가까운 쪽을 고른다. SwimStep이 호출한다.
-        /// 이유: 멀리 헤엄쳐 간 뒤에야 공격하면 어색하다. 가까운 물에서 바로 솟아야 쉬지 않고 덤빈다.
-        /// 발판 밑에서 뚫고 나오면 어디서 올지 안 보이므로 발판 끝 바깥까지는 간다(launchOutsidePlatform).
-        /// </summary>
-        private float LaunchX(float px)
-        {
-            float best = Mathf.Clamp(px, swimRangeX.x, swimRangeX.y); // 양쪽 다 없으면 발판 밑에서라도
-            float bestGap = float.MaxValue;
-            for (int dir = -1; dir <= 1; dir += 2)
-            {
-                float x = px + dir * pounceMinDistance;
-                while (launchOutsidePlatform && IsCovered(x) && x >= swimRangeX.x && x <= swimRangeX.y)
-                    x += dir * 0.5f; // 발판 끝을 지날 때까지 바깥으로
-                if (x < swimRangeX.x || x > swimRangeX.y) continue; // 이쪽은 벽까지 빈 물이 없다
-                float gap = Mathf.Abs(x - rb.position.x);
-                if (gap < bestGap)
-                {
-                    bestGap = gap;
-                    best = x;
-                }
-            }
-            return best;
-        }
-
-        /// <summary>
-        /// x 바로 위(물 표면에서 5유닛 안)에 지형이 덮여 있는지. LaunchX가 호출한다.
-        /// </summary>
-        private bool IsCovered(float x)
-        {
-            foreach (var c in terrain)
-            {
-                if (c == null) continue;
-                Bounds b = c.bounds;
-                bool above = b.min.y > surfaceY - 0.5f && b.min.y < surfaceY + 5f; // 물에 닿거나 물 바로 위에 있는 것만
-                if (above && x > b.min.x - 0.5f && x < b.max.x + 0.5f) return true; // 몸 반쯤 여유
-            }
-            return false;
+            if (cooldown <= 0f && player != null) Enter(State.Aim);
         }
         #endregion
 
@@ -457,13 +412,12 @@ namespace Fishwing.Enemy
         #region BackToWater - 물로 돌아가기
         /// <summary>
         /// 물속 헤엄으로 돌아가고 다음 도약까지 쉰다. 도약이 끝나거나 땅에서 물로 떨어지면 호출한다.
-        /// 이유: 들어간 쪽에서 다음 도약을 해야 계속 같은 방향에서만 오지 않는다.
+        /// 이유: 덮친 뒤 바로 다시 덮치면 피할 틈이 없다.
         /// </summary>
         private void BackToWater()
         {
-            if (player != null) side = rb.position.x >= player.position.x ? 1 : -1;
             cooldown = Random.Range(attackInterval.x, attackInterval.y);
-            retargetLeft = 0f; // 물에 들어가자마자 자리를 새로 고른다
+            retargetLeft = 0f; // 물에 들어가자마자 새 방향을 고른다
             Enter(State.Swim);
         }
         #endregion
