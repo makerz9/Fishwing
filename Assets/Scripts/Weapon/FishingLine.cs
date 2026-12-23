@@ -164,6 +164,7 @@ namespace Fishwing.Weapon
 
             accumulator = 0f;
             WeightVelocity = Vector2.zero;
+            if (trail != null) trail.Clear(); // 순간이동한 자국이 잔상으로 남지 않게
             initialized = true;
         }
         #endregion
