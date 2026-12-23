@@ -49,6 +49,8 @@ namespace Fishwing.Weapon
         [Header("스윙 가이드 (휘두를 때 줄 모양)")]
         [Tooltip("켜면 휘두를 때 줄을 곡선 모양으로 억지로 잡아 준다. 끄면 낚싯대 탄성 + 줄 + 추 무게만으로 움직인다(현실 방식)")]
         [SerializeField] private bool useSwingGuide = true; // 현실 물리 위에 휘두를 때 모양만 살짝 거든다
+        [Tooltip("가이드와 현실 물리를 섞는 비율. 0 = 현실 물리만(가이드 끈 것과 같음), 1 = 가이드 100%, 0.5 = 반반")]
+        [SerializeField, Range(0f, 1f)] private float guideBlend = 0.5f; // 손맛(가이드)과 섬세함(물리) 사이를 고르는 손잡이
         [Tooltip("휘두를 때 줄을 곡선 모양으로 당기는 힘. 클수록 줄이 쭉 펴진 채 따라오고, 0이면 가이드 없음")]
         [SerializeField, Range(0f, 1500f)] private float guideStrength = 56f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기
         [Tooltip("낚싯대가 이 회전 속도(도/초)보다 빨라야 가이드가 걸리기 시작한다. 마우스를 천천히 들거나 살짝 움직일 때 추가 혼자 솟구치지 않게")]
@@ -211,7 +213,7 @@ namespace Fishwing.Weapon
             Vector2 weightStart = points[last];
 
             UpdateGuide(tip, rodAngle, omega, dt);
-            float act = useSwingGuide ? guideAmount : 0f;
+            float act = useSwingGuide ? guideAmount * guideBlend : 0f; // 가이드 세기 x 섞는 비율
             float k = guideStrength * act;
             float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
             Vector2 gravityStep = Vector2.down * (gravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
