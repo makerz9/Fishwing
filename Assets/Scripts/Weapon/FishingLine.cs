@@ -29,7 +29,7 @@ namespace Fishwing.Weapon
         [SerializeField] private float linkMass = 0.3f; // 줄 마디 하나의 무게. 가벼울수록 줄이 잘 휘고 채찍처럼 움직인다
         [SerializeField] private float weightMass = 4.5f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
         [SerializeField] private float gravity = 30f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 아래로 처져 덜 빙빙 돈다
-        [SerializeField, Range(0f, 10f)] private float damping = 9f; // 공기 저항. 클수록 출렁임이 빨리 멈춘다
+        [SerializeField, Range(0f, 60f)] private float damping = 27f; // 공기 저항. 클수록 출렁임이 빨리 멈춘다
         [SerializeField, Range(0f, 1f)] private float groundFriction = 0.5f; // 끝 오브젝트가 바닥에 닿았을 때 미끄러지는 속도를 줄이는 비율
         [SerializeField] private LayerMask groundMask = ~0; // 끝 오브젝트가 부딪힐 레이어
 
