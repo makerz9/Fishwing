@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Fishwing.Enemy
 {
     /// <summary>
-    /// 괴물고기 청새치. 물속에서 플레이어 옆으로 헤엄쳐 와 조준하고, 물 위로 튀어 올라 플레이어를 꿰뚫고 다시 물로 들어간다.
+    /// 괴물고기 청새치. 물속에서 플레이어와 먼 자리로 헤엄쳐 가 조준하고, 높이 튀어 올라 위에서 플레이어를 덮친 뒤 그대로 물로 들어간다.
     /// 튀어 오른 동안 찌에 맞으면 떨어져서 땅 위에서 퍼덕이며 플레이어 쪽으로 튀어 다닌다. 물에 빠지면 다시 물속으로 돌아간다.
     /// 물속에서는 맞지 않는다. 몸이 닿으면 플레이어가 맞는다(PlayerHurt). 체력이 다 떨어지면 사라졌다가 물속에서 다시 나온다.
     /// 그림은 자식 Visual의 SpriteRenderer에 넣는다. 크기와 충돌체는 시작할 때 그림에 맞춰 정한다.
@@ -32,18 +32,16 @@ namespace Fishwing.Enemy
         [SerializeField] private float swimSpeed = 7f; // 걷는 플레이어(9.6)보다 조금 느리게. 따돌릴 수도 있게
 
         [Header("조준과 도약")]
-        [Tooltip("도약을 시작하는, 플레이어와의 가로 거리(유닛)")]
-        [SerializeField] private float leapDistance = 5f;
+        [Tooltip("도약을 시작하는, 플레이어와의 가로 거리(유닛). 멀수록 오래 날아 보고 대비할 시간이 길다")]
+        [SerializeField] private float pounceDistance = 10f; // 화면 가로(19.2)의 절반쯤. 화면 끝에서 솟아오르게
         [Tooltip("물 표면에 올라와 떨면서 조준하는 시간(초). 플레이어가 피할 신호")]
         [SerializeField] private float aimTime = 0.55f;
         [Tooltip("도약 사이 쉬는 시간(초) (최소, 최대)")]
         [SerializeField] private Vector2 leapCooldown = new Vector2(1.2f, 2.4f);
         [Tooltip("도약 중 중력(유닛/초²). 클수록 빠르고 날카롭게 솟았다 떨어진다")]
         [SerializeField] private float leapGravity = 30f;
-        [Tooltip("물 표면에서 도약 꼭대기까지 최소, 최대 높이(유닛)")]
-        [SerializeField] private Vector2 leapHeight = new Vector2(2.5f, 9f);
-        [Tooltip("꼭대기를 플레이어 중심보다 이만큼 위로(유닛)")]
-        [SerializeField] private float aimAbove = 0.2f; // 0이면 꼭대기에서 몸을 가로로 꿰뚫는다
+        [Tooltip("꼭대기가 플레이어보다 높은 거리(유닛). 높을수록 가파르게 내리꽂는다")]
+        [SerializeField] private float pounceHeight = 4f; // 플레이어 키(1.4)의 3배쯤. 위에서 덮치는 각도(약 60도)가 나온다
 
         [Header("땅에서")]
         [Tooltip("땅에서 퍼덕이는 중력(유닛/초²)")]
@@ -205,7 +203,7 @@ namespace Fishwing.Enemy
 
         #region SwimStep - 물속에서 자리 잡기
         /// <summary>
-        /// 플레이어 옆 leapDistance 자리로 헤엄쳐 가고, 쉬는 시간이 끝났으면 조준을 시작한다. FixedUpdate가 호출한다.
+        /// 플레이어 옆 pounceDistance 자리로 헤엄쳐 가고, 쉬는 시간이 끝났으면 조준을 시작한다. FixedUpdate가 호출한다.
         /// 이유: 지금 있는 쪽에서 도약해야 플레이어가 물속 그림자를 보고 어느 쪽에서 올지 알 수 있다.
         /// </summary>
         private void SwimStep(float dt)
@@ -213,11 +211,11 @@ namespace Fishwing.Enemy
             cooldown -= dt;
             if (player == null) return;
             float px = player.position.x;
-            float targetX = px + side * leapDistance;
+            float targetX = px + side * pounceDistance;
             if (targetX < swimRangeX.x || targetX > swimRangeX.y) // 벽 쪽이라 못 가면 반대쪽에서 노린다
             {
                 side = -side;
-                targetX = px + side * leapDistance;
+                targetX = px + side * pounceDistance;
             }
             targetX = Mathf.Clamp(targetX, swimRangeX.x, swimRangeX.y);
             Vector2 next = Vector2.MoveTowards(rb.position, new Vector2(targetX, SwimY), swimSpeed * dt);
@@ -249,16 +247,20 @@ namespace Fishwing.Enemy
 
         #region Launch - 도약
         /// <summary>
-        /// 꼭대기가 플레이어 위치에 오도록 속도를 정해 물 밖으로 튀어 오른다. AimStep이 호출한다.
-        /// 이유: 꼭대기에서 몸이 가로로 누워 있어 플레이어를 창처럼 꿰뚫는다. 높이 h에 닿는 속도 = √(2gh), 거기까지 시간 = 속도 / g.
+        /// 멀리서 높이 솟아올라, 꼭대기를 지나 내려오는 길에 플레이어를 덮치도록 속도를 정한다. AimStep이 호출한다.
+        /// 이유: 위에서 내리꽂아야 극적이고, 오래 날아서 맞받아치기 쉽다. 덮친 뒤에는 그대로 발판을 뚫고 물로 들어간다.
+        /// 계산: 꼭대기 높이 = 플레이어 + pounceHeight. 올라가는 속도 = √(2g x 올라갈 높이), 올라가는 시간 = 속도 / g,
+        /// 내려오는 시간 = √(2 x 내려올 높이 / g). 가로 속도 = 가로 거리 / (두 시간의 합).
         /// </summary>
         private void Launch()
         {
             Vector2 from = rb.position;
-            Vector2 target = player != null ? (Vector2)player.position + Vector2.up * aimAbove : from + Vector2.up * leapHeight.x;
-            float h = Mathf.Clamp(target.y - from.y, leapHeight.x, leapHeight.y);
-            float vy = Mathf.Sqrt(2f * leapGravity * h);
-            float vx = (target.x - from.x) / (vy / leapGravity);
+            Vector2 target = player != null ? (Vector2)player.position : from + new Vector2(facing * pounceDistance, 2f);
+            float apexY = Mathf.Max(target.y, from.y + 1f) + pounceHeight;
+            float vy = Mathf.Sqrt(2f * leapGravity * (apexY - from.y));
+            float riseTime = vy / leapGravity;
+            float fallTime = Mathf.Sqrt(2f * (apexY - target.y) / leapGravity);
+            float vx = (target.x - from.x) / (riseTime + fallTime);
             Enter(State.Leap);
             rb.linearVelocity = new Vector2(vx, vy);
         }
