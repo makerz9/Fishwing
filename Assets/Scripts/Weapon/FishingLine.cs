@@ -125,6 +125,9 @@ namespace Fishwing.Weapon
         {
             rb = GetComponent<Rigidbody2D>();
             weightCollider = GetComponent<CircleCollider2D>();
+            // 추의 바닥 충돌은 CollideWeight가 직접 계산하므로, 물리 충돌체는 트리거로 둔다.
+            // 트리거가 아니면 플레이어의 바닥 검사(rb.Cast)가 추를 발판으로 보고 그 위에 서거나 밀려서, IgnoreCollision만으로는 막을 수 없었다.
+            weightCollider.isTrigger = true;
             line = GetComponent<LineRenderer>();
 
             rb.bodyType = RigidbodyType2D.Kinematic;
@@ -134,9 +137,18 @@ namespace Fishwing.Weapon
 
             groundFilter = new ContactFilter2D { useTriggers = false };
             groundFilter.SetLayerMask(groundMask);
-            ApplyPlayerCollision();
             SetupTrail();
             if (rodTip != null) armAim = rodTip.GetComponentInParent<Fishwing.Player.PlayerArmAim>();
+            // 씬에 ignoreColliders가 비어 있어도 플레이어(팔, 낚싯대 포함) 몸의 충돌체는 모두 통과하도록 자동으로 넣는다.
+            if (armAim != null)
+            {
+                var list = new System.Collections.Generic.List<Collider2D>(armAim.GetComponentsInChildren<Collider2D>(true));
+                if (ignoreColliders != null)
+                    foreach (var c in ignoreColliders) if (c != null && !list.Contains(c)) list.Add(c);
+                list.Remove(weightCollider); // 추가 플레이어 아래에 있어도 자기 자신은 빼기
+                ignoreColliders = list.ToArray();
+            }
+            ApplyPlayerCollision();
 
             if (rodTip == null)
             {
