@@ -74,13 +74,17 @@ namespace Fishwing.Weapon
         [SerializeField] private float swingStartSpeed = 6f; // 천천히 들거나 당길 때는 순수한 무게만 느껴지게
         [Tooltip("낚싯대 끝이 이 속도(유닛/초)보다 빠르면 펴 주는 힘을 모두 쓴다")]
         [SerializeField] private float swingFullSpeed = 13f; // 그 사이는 서서히 켜진다
+        [Tooltip("낚싯대가 한 방향으로 이만큼(도) 돌기 전에는 휘두르기로 보지 않는다")]
+        [SerializeField] private float swingStartAngle = 25f; // 빠르더라도 살짝 튕긴 것으로는 찌가 솟구치지 않게
+        [Tooltip("낚싯대가 한 방향으로 이만큼(도) 돌면 펴 주는 힘을 모두 쓴다")]
+        [SerializeField] private float swingFullAngle = 65f; // 크게 휘두를수록 세게
         [Tooltip("휘두르기를 멈춘 뒤 펴 주는 힘이 사라지는 시간(초)")]
         [SerializeField] private float swingFadeTime = 0.12f; // 휘두른 끝에서 찌가 뚝 떨어지지 않고 마저 날아가게
 
         private const float SwingFollow = 14f; // 찌가 펴진 위치로 다가가는 빠르기(1/초)
         private const float StepTime = 1f / 240f; // 계산 한 번의 시간(초). 잘게 나눠야 빠르게 휘둘러도 안정적이다
         private const int MaxStepsPerFrame = 16; // 프레임이 크게 끊겼을 때 계산이 몰리지 않게 막는 상한
-        private const int SolverIterations = 6; // 줄 길이와 팔 길이 제한을 번갈아 맞추는 횟수
+        private const int SolverIterations = 6; // 줄 길이와 낚싯대가 도는 원을 번갈아 맞추는 횟수
         private const float PullBackSpeed = 25f; // 어딘가 걸려 멀어진 찌를 줄 길이까지 끌어오는 최고 속도(유닛/초). 한 번에 당기면 발사된다
         private const float PlantSpeed = 4f; // 이보다 빠르게 떨어지면 박힌다(유닛/초). 살짝 닿은 것은 끌 수 있어야 한다
         private const float SkinWidth = 0.005f; // 찌를 면에서 띄우는 거리(유닛). 다음 검사가 면 속에서 시작하지 않게
@@ -105,6 +109,7 @@ namespace Fishwing.Weapon
         private Vector2 lastShoulder; // 지난 계산 때 어깨 위치. 사이를 잘게 나눠 따라가려고 기억한다
         private Vector2 lastTarget; // 지난 계산 때 목표 위치. 같은 이유로 기억한다
         private float swingAmount; // 지금 휘두르기 정도(0~1)
+        private float sweptAngle; // 한 방향으로 빠르게 돈 각도(라디안, 부호 있음). 방향이 바뀌거나 느려지면 0부터 다시 잰다
         private float swingTurn; // 마지막으로 휘두를 때 낚싯대가 돈 속도(라디안/초, 반시계 +)
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private float groundedTimer; // 바닥에 닿은 뒤 남은 시간(초). 0보다 크면 바닥에 놓인 것으로 본다
@@ -159,7 +164,7 @@ namespace Fishwing.Weapon
             tipOffset = lastTarget = armAim.TargetOffset;
             tipVelocity = weightVelocity = Vector2.zero;
             lastShoulder = shoulder;
-            accumulator = swingAmount = swingTurn = 0f;
+            accumulator = swingAmount = swingTurn = sweptAngle = 0f;
 
             points = new Vector2[segmentCount + 1];
             prevPoints = new Vector2[segmentCount + 1];
@@ -198,7 +203,7 @@ namespace Fishwing.Weapon
             {
                 float t = (float)s / steps;
                 Vector2 shoulderStep = (shoulder - lastShoulder) / steps; // 한 단계에 어깨가 움직인 거리
-                Simulate(lastShoulder + shoulderStep * s, shoulderStep / StepTime, Vector2.Lerp(lastTarget, target, t));
+                Simulate(lastShoulder + shoulderStep * s, shoulderStep / StepTime, Vector2.Lerp(lastTarget, target, t), (target - lastTarget) / (steps * StepTime));
             }
             if (steps > 0)
             {
@@ -232,11 +237,12 @@ namespace Fishwing.Weapon
         /// 끝에도 무게를 주고 팔 힘에 한계를 두면, 찌가 무거운 만큼 끝이 버티지 못하고 늦게 따라온다.
         /// 줄은 당기기만 하고 밀지 않으므로, 두 물체가 멀어지는 속도만 없앤다(무게 비율대로 나눠서).
         /// </summary>
-        private void Simulate(Vector2 shoulder, Vector2 shoulderVelocity, Vector2 target)
+        private void Simulate(Vector2 shoulder, Vector2 shoulderVelocity, Vector2 target, Vector2 targetVelocity)
         {
             float dt = StepTime;
             // 1) 팔이 당기는 힘 (스프링 + 감쇠, 최대 힘 제한)
-            Vector2 pull = (target - tipOffset) * tipStiffness - tipVelocity * tipDamping;
+            //    감쇠는 목표와의 속도 차이에 건다. 그냥 속도에 걸면 빨리 휘두를수록 브레이크가 되어 낚싯대가 마우스를 못 따라온다.
+            Vector2 pull = (target - tipOffset) * tipStiffness + (targetVelocity - tipVelocity) * tipDamping;
             tipVelocity += Vector2.ClampMagnitude(pull, armAim.PullForce) * (dt / tipMass);
 
             // 2) 찌: 중력과 공기 저항, 최고 속도
@@ -244,14 +250,14 @@ namespace Fishwing.Weapon
             weightVelocity += Vector2.down * (gravity * (1f - swingAmount) * dt); // 휘두르는 동안에는 처지지 않게
             weightVelocity *= Mathf.Clamp01(1f - swingDrag * dt);
 
-            // 3) 줄 길이와 팔이 닿는 거리 맞추기
+            // 3) 줄 길이와 낚싯대가 도는 원 맞추기
             Vector2 toWeight = weightPosition - (shoulder + tipOffset);
             float distance = toWeight.magnitude;
             Vector2 ropeDir = distance > 0.0001f ? toWeight / distance : Vector2.down; // 끝에서 찌로 향하는 방향
             bool taut = distance >= ropeLength - 0.001f;
             for (int i = 0; i < SolverIterations; i++)
             {
-                LimitReachVelocity();
+                KeepOnCircle();
                 if (!taut) break;
                 float apart = Vector2.Dot(weightVelocity - shoulderVelocity - tipVelocity, ropeDir); // 멀어지는 속도
                 if (apart <= 0f) break;
@@ -264,8 +270,7 @@ namespace Fishwing.Weapon
 
             // 4) 위치 옮기기
             tipOffset += tipVelocity * dt;
-            float reach = Mathf.Clamp(tipOffset.magnitude, armAim.MinReach, armAim.MaxReach);
-            tipOffset = tipOffset.sqrMagnitude > 0.0001f ? tipOffset.normalized * reach : target;
+            tipOffset = tipOffset.sqrMagnitude > 0.0001f ? tipOffset.normalized * armAim.Reach : target; // 항상 어깨를 도는 원 위에 둔다
             MoveWeight(weightVelocity * dt);
 
             // 5) 남은 어긋남은 위치만 끌어온다. 속도에 더하지 않아야 걸렸다 풀릴 때 발사되지 않는다
@@ -287,6 +292,7 @@ namespace Fishwing.Weapon
         /// 찌의 목표 속도는 그 자리가 원을 그리며 도는 속도다. 낚싯대보다 앞서 나갈 만큼 밀지 않으므로 살짝 움직였을 때 발사되지 않는다.
         /// 이유: 줄은 당기기만 할 수 있어서, 낚싯대 끝만 빨리 움직이면 찌는 지름길로 축 처져 끌려온다. 실제로는 낚싯대가 휘었다 펴지며 이 힘을 준다.
         /// 휘두르는지는 낚싯대 끝 속도와 마우스 속도(PlayerArmAim.SwingSpeed) 중 작은 쪽으로 본다. 찌에 끌려 끝이 움직인 것은 휘두르기가 아니다.
+        /// 빠르더라도 조금만 돌았으면(sweptAngle) 약하게 건다. 살짝 튕긴 것과 크게 휘두른 것을 구분하기 위해서다.
         /// 휘두르는 방향으로는 밀기만 하고 붙잡지 않아서, 낚싯대가 멈춰도 찌는 관성으로 마저 날아간다.
         /// </summary>
         private void ApplySwing(Vector2 shoulder, Vector2 shoulderVelocity)
@@ -295,6 +301,9 @@ namespace Fishwing.Weapon
             Vector2 outward = tipOffset / reach; // 낚싯대가 뻗은 방향
             float around = outward.x * tipVelocity.y - outward.y * tipVelocity.x; // 어깨를 도는 속도(유닛/초, 반시계 +)
             float want = Mathf.InverseLerp(swingStartSpeed, swingFullSpeed, Mathf.Min(Mathf.Abs(around), armAim.SwingSpeed));
+            if (want <= 0f || around * sweptAngle < 0f) sweptAngle = 0f;
+            else sweptAngle += around / reach * StepTime;
+            want *= Mathf.InverseLerp(swingStartAngle, swingFullAngle, Mathf.Abs(sweptAngle) * Mathf.Rad2Deg);
             if (want > 0f) swingTurn = around / reach;
             swingAmount = Mathf.Max(want, swingAmount - StepTime / Mathf.Max(0.01f, swingFadeTime));
             if (swingAmount <= 0f) return;
@@ -316,19 +325,16 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region LimitReachVelocity - 팔 길이 밖으로 나가는 속도 없애기
+        #region KeepOnCircle - 낚싯대 끝을 원 위에 두기
         /// <summary>
-        /// 낚싯대 끝이 닿을 수 있는 범위의 가장자리에 있으면 밖으로 나가려는 속도를 없앤다. Simulate가 줄을 맞출 때마다 호출한다.
-        /// 이유: 팔을 다 뻗은 상태에서 찌가 당기면 몸이 버텨야 한다. 속도를 남겨 두면 찌가 줄 길이보다 멀어진다.
+        /// 낚싯대 끝의 속도에서 어깨 쪽이나 바깥쪽 성분을 없앤다. Simulate가 줄을 맞출 때마다 호출한다.
+        /// 이유: 팔과 낚싯대가 한 덩어리라 끝은 어깨를 도는 방향으로만 움직일 수 있다. 바깥으로 당기는 찌의 힘은 몸이 버틴다.
         /// </summary>
-        private void LimitReachVelocity()
+        private void KeepOnCircle()
         {
-            float distance = tipOffset.magnitude;
-            if (distance < 0.0001f) return;
-            Vector2 outward = tipOffset / distance; // 어깨에서 멀어지는 방향
-            float speed = Vector2.Dot(tipVelocity, outward);
-            if ((distance >= armAim.MaxReach - 0.001f && speed > 0f) || (distance <= armAim.MinReach + 0.001f && speed < 0f))
-                tipVelocity -= outward * speed;
+            if (tipOffset.sqrMagnitude < 0.0001f) return;
+            Vector2 outward = tipOffset.normalized; // 어깨에서 멀어지는 방향
+            tipVelocity -= outward * Vector2.Dot(tipVelocity, outward);
         }
         #endregion
 

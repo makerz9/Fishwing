@@ -43,7 +43,6 @@ namespace Fishwing.EditorTools
         private static readonly Vector2 BodySize = new Vector2(0.9f, 1.4f); // 몸통 크기(유닛). 충돌체도 같은 크기
         private static readonly Vector2 ShoulderOffset = new Vector2(0f, 0.3f); // 몸 중심에서 어깨(팔 회전축)까지
         private const float ArmLength = 1.05f; // 팔 길이(유닛). 낚싯대가 이 끝에 붙는다
-        private const float UpperArmLength = 0.525f; // 어깨~팔꿈치 길이. 나머지가 아래팔
         private const float RodLength = 1.8f; // 낚싯대 길이(유닛). 끝에 RodTip이 있다
         private const float RodTiltAngle = 35f; // 팔 방향에서 낚싯대가 위로 꺾인 각도 (그림처럼 비스듬히 들게)
 
@@ -190,7 +189,6 @@ namespace Fishwing.EditorTools
             var aso = new SerializedObject(aim);
             aso.FindProperty("armPivot").objectReferenceValue = armPivot;
             aso.FindProperty("rod").objectReferenceValue = rodTip.parent; // RodTip의 부모가 Rod
-            aso.FindProperty("elbow").objectReferenceValue = rodTip.parent.parent; // Rod의 부모가 Elbow
             aso.ApplyModifiedPropertiesWithoutUndo();
             return go;
         }
@@ -198,7 +196,7 @@ namespace Fishwing.EditorTools
 
         #region BuildArmAndRod - 팔과 낚싯대 만들기
         /// <summary>
-        /// 어깨(ArmPivot) 아래에 위팔, 팔꿈치(Elbow) 아래에 아래팔과 낚싯대, 낚싯대 끝에 RodTip을 만든다. BuildPlayer가 호출한다.
+        /// 어깨(ArmPivot) 아래에 팔과 낚싯대를, 낚싯대 끝에 RodTip을 만든다. BuildPlayer가 호출한다.
         /// ArmPivot은 PlayerArmAim이 마우스 쪽으로 돌리고, RodTip은 FishingLine이 줄 시작점으로 쓴다.
         /// 이유: 회전축(어깨)과 그림을 나눠야 그림 scale이 회전에 섞이지 않고, 낚싯대를 팔 자식으로 두면 따로 계산하지 않아도 같이 돈다.
         /// </summary>
@@ -208,20 +206,12 @@ namespace Fishwing.EditorTools
             pivot.SetParent(player, false);
             pivot.localPosition = ShoulderOffset;
 
-            var arm = Block(pivot, "Arm", square, Vector2.zero, new Vector2(UpperArmLength, 0.18f), ArmColor, false, 12);
-            arm.transform.localPosition = new Vector3(UpperArmLength * 0.5f, 0f, 0f);
-
-            // 팔꿈치: PlayerArmAim이 마우스 거리에 따라 접고 편다. 아래팔과 낚싯대가 이 아래에 붙는다.
-            var elbow = new GameObject("Elbow").transform;
-            elbow.SetParent(pivot, false);
-            elbow.localPosition = new Vector3(UpperArmLength, 0f, 0f);
-            float foreLength = ArmLength - UpperArmLength;
-            var forearm = Block(elbow, "Forearm", square, Vector2.zero, new Vector2(foreLength, 0.18f), ArmColor, false, 12);
-            forearm.transform.localPosition = new Vector3(foreLength * 0.5f, 0f, 0f);
+            var arm = Block(pivot, "Arm", square, Vector2.zero, new Vector2(ArmLength, 0.18f), ArmColor, false, 12);
+            arm.transform.localPosition = new Vector3(ArmLength * 0.5f, 0f, 0f);
 
             var rod = new GameObject("Rod").transform;
-            rod.SetParent(elbow, false);
-            rod.localPosition = new Vector3(foreLength - 0.05f, 0f, 0f); // 손 위치
+            rod.SetParent(pivot, false);
+            rod.localPosition = new Vector3(ArmLength - 0.05f, 0f, 0f); // 손 위치
             rod.localRotation = Quaternion.Euler(0f, 0f, RodTiltAngle);
 
             var rodSprite = Block(rod, "RodSprite", square, Vector2.zero, new Vector2(RodLength, 0.08f), RodColor, false, 11);

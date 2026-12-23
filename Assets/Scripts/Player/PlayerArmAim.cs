@@ -3,13 +3,13 @@ using UnityEngine;
 namespace Fishwing.Player
 {
     /// <summary>
-    /// 마우스 움직임을 "낚싯대 끝이 가야 할 곳"으로 바꾸고, 정해진 낚싯대 끝 위치에 맞춰 팔 그림을 접고 편다.
-    /// - 조준(UpdateTarget): 낚싯대 끝은 마우스가 있는 곳으로 간다. 손이 닿는 거리(minReach~maxReach) 밖이면 그 방향의 끝까지만 간다.
-    ///   예전에는 마우스 "방향"으로 팔을 돌려서, 어깨 근처에서는 마우스를 살짝만 움직여도 팔이 반 바퀴 돌아 찌가 발사됐다.
-    ///   지금은 낚싯대 끝의 속도가 마우스 속도의 followGain배를 넘지 못한다. 살짝 움직이면 살짝만 움직인다.
+    /// 마우스 쪽으로 낚싯대를 돌릴 목표를 정하고, 정해진 낚싯대 끝 위치에 맞춰 팔 그림을 돌린다.
+    /// - 팔은 한 마디이고 낚싯대와 한 덩어리로 어깨에서만 돈다. 그래서 낚싯대 끝은 어깨를 중심으로 한 원(Reach) 위에서만 움직인다.
+    ///   팔꿈치가 있을 때는 마우스 거리에 따라 낚싯대가 접혀 휘두르는 궤도가 계속 달라졌다.
+    /// - 조준(UpdateTarget): 낚싯대 끝의 속도가 마우스 속도의 followGain배를 넘지 못한다. 살짝 움직이면 살짝만 돈다.
+    ///   이 제한이 없으면 마우스가 어깨 근처를 지날 때 방향이 순식간에 바뀌어 찌가 발사된다.
     /// - 힘(PullForce): 팔 힘에는 한계가 있다. 실제로 끝을 움직이고 무거운 찌를 끄는 계산은 FishingLine이 한다.
-    /// - 자세(PoseTo): FishingLine이 계산한 낚싯대 끝 위치를 받아 어깨, 팔꿈치, 낚싯대 각도를 정한다. 그림만 바꾸므로
-    ///   A/D로 팔이 좌우로 뒤집혀도 낚싯대 끝과 찌는 움직이지 않는다.
+    /// - 자세(PoseTo): FishingLine이 계산한 낚싯대 끝 위치에 팔을 맞춘다. 그림만 바꾸므로 A/D로 뒤집혀도 찌는 움직이지 않는다.
     /// </summary>
     [RequireComponent(typeof(PlayerInputReader))]
     [DefaultExecutionOrder(1100)] // CameraFollow2D(1000)가 카메라를 옮긴 뒤에 마우스 월드 좌표를 계산하려고
@@ -18,14 +18,9 @@ namespace Fishwing.Player
         [Header("연결")]
         [SerializeField] private Transform armPivot; // 어깨 위치의 회전축. 팔 그림과 낚싯대가 이 아래에 붙는다
         [SerializeField] private Transform rod; // 손에 쥔 낚싯대. 아래에 RodTip(낚싯대 끝)이 있다
-        [SerializeField] private Transform elbow; // 팔꿈치 관절. 비우면 시작할 때 팔 그림을 나눠 자동으로 만든다
         [SerializeField] private Camera aimCamera; // 마우스 좌표를 월드 좌표로 바꿀 카메라. 비우면 Camera.main
 
         [Header("조준")]
-        [Tooltip("낚싯대 끝이 어깨에서 멀어질 수 있는 최대 거리(유닛). 팔과 낚싯대를 다 편 길이보다 조금 짧게")]
-        [SerializeField] private float maxReach = 2.75f; // 팔(1.0) + 낚싯대(1.8)가 닿는 거리
-        [Tooltip("낚싯대 끝이 어깨에 가까워질 수 있는 최소 거리(유닛)")]
-        [SerializeField] private float minReach = 1f; // 이보다 가까우면 팔과 낚싯대를 접어도 닿을 수 없다
         [Tooltip("낚싯대 끝의 최고 속도 = 마우스 속도 x 이 값. 1이면 마우스와 똑같이 움직인다")]
         [SerializeField] private float followGain = 1.2f; // 살짝 움직였을 때 튀어 나가지 않게 하는 핵심 값
         [Tooltip("마우스를 멈췄을 때 낚싯대 끝이 남은 거리를 따라잡는 속도(유닛/초)")]
@@ -44,16 +39,12 @@ namespace Fishwing.Player
         [SerializeField] private float powerBlendTime = 0.1f; // 버튼을 누르고 떼는 순간 힘이 툭 튀지 않게
 
         [Header("팔 그림")]
-        [Tooltip("어깨에서 팔꿈치까지 길이(유닛)")]
-        [SerializeField] private float upperArmLen = 0.525f; // 위팔 길이
-        [Tooltip("팔꿈치에서 손까지 길이(유닛)")]
-        [SerializeField] private float forearmLen = 0.525f; // 아래팔 길이. 낚싯대가 이 끝에 붙는다
-        [Tooltip("낚싯대 끝이 가장 가까울 때 팔꿈치가 접히는 각도(도)")]
-        [SerializeField, Range(0f, 90f)] private float foldedElbow = 60f; // 가까이 당기면 팔을 접는다
-        [Tooltip("낚싯대 끝이 가장 멀 때 팔꿈치가 접히는 각도(도)")]
-        [SerializeField, Range(0f, 45f)] private float straightElbow = 10f; // 다 뻗어도 살짝 굽혀 자연스럽게
+        [Tooltip("어깨에서 손까지 길이(유닛). 시작할 때 팔 그림을 이 길이로 맞춘다")]
+        [SerializeField] private float armLength = 1.05f; // 두 마디였을 때 위팔과 아래팔을 합친 길이
+        [Tooltip("팔 방향에서 낚싯대가 위로 꺾인 각도(도)")]
+        [SerializeField, Range(0f, 90f)] private float rodTilt = 35f; // 낚싯대를 비스듬히 든 모습. 휘두르는 동안 변하지 않는다
 
-        private const float GripInset = 0.05f; // 낚싯대를 아래팔 끝에서 이만큼 안쪽에 쥔다(유닛)
+        private const float GripInset = 0.05f; // 낚싯대를 팔 끝에서 이만큼 안쪽에 쥔다(유닛)
         private const float MouseSmoothTime = 0.02f; // 마우스 속도를 평균 내는 시간(초). 프레임이 마우스 신호보다 잦을 때 속도가 튀는 것을 막는다
 
         private PlayerInputReader input; // 마우스 좌표, 우클릭, A/D를 읽어 오는 곳
@@ -64,12 +55,13 @@ namespace Fishwing.Player
         private float recentMouseSpeed; // 최근 마우스 속도의 최고값. swingMemory에 걸쳐 줄어든다
         private float powerAmount; // 지금 빠른 스윙 정도(0 = 평소, 1 = 우클릭)
         private float rodLength = 1.8f; // 손에서 낚싯대 끝까지 길이. 시작할 때 RodTip 위치로 잰다
+        private float reach = 2.7f; // 어깨에서 낚싯대 끝까지 거리. 시작할 때 팔 길이, 낚싯대 길이, 꺾인 각도로 계산한다
+        private float tipLead; // 팔 방향과 낚싯대 끝 방향 사이 각도(도). 낚싯대가 꺾여 있어서 생긴다
         private float facing = 1f; // 바라보는 방향(1 = 오른쪽, -1 = 왼쪽). A/D를 누를 때만 바뀐다
 
         public Vector2 ShoulderPosition => armPivot.position; // 어깨 월드 위치. FishingLine이 낚싯대 끝 계산의 기준으로 쓴다
         public Vector2 TargetOffset => target; // 낚싯대 끝이 가려는 곳(어깨 기준). FishingLine이 읽는다
-        public float MinReach => minReach; // 낚싯대 끝이 있을 수 있는 최소 거리. FishingLine이 읽는다
-        public float MaxReach => maxReach; // 낚싯대 끝이 있을 수 있는 최대 거리. FishingLine이 읽는다
+        public float Reach => reach; // 어깨에서 낚싯대 끝까지 거리. FishingLine이 끝을 이 원 위에 둔다
         public float SwingSpeed => Mathf.Min(TopSpeed, recentMouseSpeed * followGain); // 마우스가 요구하는 낚싯대 끝 속도(유닛/초). FishingLine이 휘두르는 중인지 판단할 때 읽는다
         private float TopSpeed => tipTopSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 지금 낚싯대 끝 최고 속도. 평소에는 우클릭보다 느리다
         public float PowerAmount => powerAmount; // 빠른 스윙 정도(0~1). FishingLine이 찌 속도 상한을 고를 때 읽는다
@@ -91,62 +83,35 @@ namespace Fishwing.Player
                 enabled = false;
                 return;
             }
-            if (elbow == null) BuildElbow();
-            ApplyArmLengths();
+            BuildSingleArm();
             Transform tip = rod.Find("RodTip");
             if (tip != null) rodLength = tip.localPosition.x;
-            target = new Vector2(1f, 1f).normalized * maxReach;
+            float tilt = rodTilt * Mathf.Deg2Rad;
+            Vector2 straightTip = new Vector2(armLength - GripInset + rodLength * Mathf.Cos(tilt), rodLength * Mathf.Sin(tilt)); // 팔이 0도일 때 낚싯대 끝
+            reach = straightTip.magnitude;
+            tipLead = Mathf.Atan2(straightTip.y, straightTip.x) * Mathf.Rad2Deg;
+            target = new Vector2(1f, 1f).normalized * reach;
             PoseTo(target);
         }
         #endregion
 
-        #region BuildElbow - 팔꿈치 자동 만들기
+        #region BuildSingleArm - 팔을 한 마디로 맞추기
         /// <summary>
-        /// 씬에 팔꿈치가 없을 때, 어깨 아래의 팔 그림(Arm)을 위팔과 아래팔로 나누고 그 사이에 Elbow를 만든다. Awake가 한 번 호출한다.
-        /// 낚싯대(rod)는 Elbow 아래로 옮기고, 손 위치(어깨에서의 거리)는 그대로 둔다.
-        /// 이유: 씬을 메뉴로 다시 만들면 저장해 둔 Inspector 값이 초기화되므로, 지금 씬 그대로 두 마디 팔을 쓸 수 있게 했다.
-        /// 새로 만드는 씬은 PlayerTestSceneBuilder가 처음부터 Elbow를 만든다.
+        /// 낚싯대를 어깨(armPivot) 바로 아래로 옮기고, 팔 그림을 armLength 길이의 한 마디로 맞춘다. Awake가 한 번 호출한다.
+        /// 이유: 저장된 씬에 예전 팔꿈치(Elbow)와 아래팔이 남아 있을 수 있다. 시작할 때 정리하면 씬을 다시 만들지 않아도 되고 맞춰 둔 값도 남는다.
+        /// 팔 그림은 크기 1 사각형을 scale로 늘린 것이라 scale.x가 곧 길이다.
         /// </summary>
-        private void BuildElbow()
+        private void BuildSingleArm()
         {
-            elbow = new GameObject("Elbow").transform;
-            elbow.SetParent(armPivot, false);
+            rod.SetParent(armPivot, false);
+            rod.localPosition = new Vector3(armLength - GripInset, 0f, 0f);
+            Transform oldElbow = armPivot.Find("Elbow"); // 예전 두 마디 팔의 팔꿈치. 아래팔 그림이 붙어 있다
+            if (oldElbow != null) oldElbow.gameObject.SetActive(false);
 
             Transform arm = armPivot.Find("Arm");
-            if (arm != null)
-            {
-                var forearm = Instantiate(arm.gameObject, elbow).transform; // 같은 그림을 복사해 아래팔로 쓴다
-                forearm.name = "Forearm";
-                forearm.localRotation = Quaternion.identity;
-            }
-
-            if (rod != null && rod.parent == armPivot) rod.SetParent(elbow, false); // 위치는 ApplyArmLengths가 맞춘다
-        }
-        #endregion
-
-        #region ApplyArmLengths - 팔 길이 맞추기
-        /// <summary>
-        /// 위팔(Arm), 팔꿈치(Elbow), 아래팔(Forearm), 낚싯대(Rod) 위치와 그림 길이를 upperArmLen, forearmLen에 맞춘다. Awake가 한 번 호출한다.
-        /// 이유: 팔 길이를 씬을 다시 만들지 않고 Inspector 값만으로 바꿀 수 있게 하려고. 팔 그림은 크기 1 사각형을 scale로 늘린 것이라 scale.x가 곧 길이다.
-        /// 낚싯대는 손(아래팔 끝)에서 0.05 안쪽에 잡는다. 길이에 맞는 각도는 PoseTo가 계산한다.
-        /// </summary>
-        private void ApplyArmLengths()
-        {
-            elbow.localPosition = new Vector3(upperArmLen, 0f, 0f);
-            Transform arm = armPivot.Find("Arm");
-            if (arm != null)
-            {
-                arm.localScale = new Vector3(upperArmLen, arm.localScale.y, arm.localScale.z);
-                arm.localPosition = new Vector3(upperArmLen * 0.5f, 0f, 0f);
-            }
-            Transform forearm = elbow.Find("Forearm");
-            if (forearm != null)
-            {
-                forearm.localScale = new Vector3(forearmLen, forearm.localScale.y, forearm.localScale.z);
-                forearm.localPosition = new Vector3(forearmLen * 0.5f, 0f, 0f);
-            }
-            if (rod != null && rod.parent == elbow)
-                rod.localPosition = new Vector3(Mathf.Max(0f, forearmLen - GripInset), rod.localPosition.y, rod.localPosition.z);
+            if (arm == null) return;
+            arm.localScale = new Vector3(armLength, arm.localScale.y, arm.localScale.z);
+            arm.localPosition = new Vector3(armLength * 0.5f, 0f, 0f);
         }
         #endregion
 
@@ -190,12 +155,12 @@ namespace Fishwing.Player
         }
         #endregion
 
-        #region UpdateTarget - 낚싯대 끝 목표 옮기기
+        #region UpdateTarget - 낚싯대 끝 목표 돌리기
         /// <summary>
-        /// 낚싯대 끝의 목표를 마우스 쪽으로 옮긴다. LateUpdate가 호출하고 FishingLine이 TargetOffset으로 읽는다.
-        /// 한 프레임에 움직이는 거리를 마우스가 움직인 거리(x followGain)까지로 제한한다.
-        /// 이유: 마우스가 어깨 바로 옆을 지나면 방향은 순식간에 반대로 바뀐다. 거리를 제한하면 그때도 끝이 어깨를 돌아 천천히 넘어간다.
-        /// 어깨 가까이(minReach 안)에는 끝이 갈 수 없으므로, 직선이 아니라 거리와 각도를 따로 옮겨 어깨 둘레로 돌아가게 한다.
+        /// 낚싯대 끝의 목표를 마우스 방향으로 돌린다. LateUpdate가 호출하고 FishingLine이 TargetOffset으로 읽는다.
+        /// 원 위에서 한 프레임에 움직이는 거리를 마우스가 움직인 거리(x followGain)까지로 제한한다.
+        /// 이유: 마우스가 어깨 바로 옆을 지나면 방향은 순식간에 반대로 바뀐다. 거리로 제한하면 그때도 낚싯대가 천천히 넘어간다.
+        /// 항상 가까운 쪽으로 돌고, 발밑도 지나갈 수 있다.
         /// </summary>
         private void UpdateTarget(Vector2 screen, float dt)
         {
@@ -205,48 +170,24 @@ namespace Fishwing.Player
             if (toMouse.sqrMagnitude < 0.0001f) return; // 마우스가 어깨 위에 있으면 방향이 없으므로 그대로 둔다
 
             float step = Mathf.Max(Mathf.Min(settleSpeed, TopSpeed), SwingSpeed) * dt; // 이번 프레임에 움직일 수 있는 거리
-            Vector2 desired = toMouse.normalized * Mathf.Clamp(toMouse.magnitude, minReach, maxReach); // 최종으로 가려는 곳
-            Vector2 next = target + Vector2.ClampMagnitude(desired - target, step);
-            if (next.magnitude < minReach)
-            {
-                // 어깨를 가로지르는 길이면 가까운 쪽으로 둘레를 따라 돈다
-                float angle = Mathf.Atan2(target.y, target.x) * Mathf.Rad2Deg;
-                float goal = Mathf.Atan2(desired.y, desired.x) * Mathf.Rad2Deg;
-                float turned = Mathf.MoveTowardsAngle(angle, goal, step / minReach * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-                next = new Vector2(Mathf.Cos(turned), Mathf.Sin(turned)) * minReach;
-            }
-            target = next;
+            float angle = Mathf.Atan2(target.y, target.x) * Mathf.Rad2Deg; // 지금 목표 각도
+            float goal = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg; // 마우스 각도
+            float next = Mathf.MoveTowardsAngle(angle, goal, step / reach * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+            target = new Vector2(Mathf.Cos(next), Mathf.Sin(next)) * reach;
         }
         #endregion
 
         #region PoseTo - 팔 그림 맞추기
         /// <summary>
-        /// 낚싯대 끝이 tipOffset(어깨 기준)에 오도록 어깨, 팔꿈치, 낚싯대를 돌린다. FishingLine이 끝 위치를 계산한 뒤 매 프레임 호출한다.
-        /// 팔꿈치는 끝이 가까울수록 접고, 어깨~손~낚싯대 끝 삼각형의 각도를 코사인 법칙으로 구한다.
-        /// 이유: 예전에는 팔 각도가 낚싯대 끝을 정해서 팔꿈치나 좌우 뒤집기가 찌를 채찍처럼 휘둘렀다. 순서를 거꾸로 해서 그림이 물리에 영향을 주지 않게 했다.
+        /// 낚싯대 끝이 tipOffset(어깨 기준) 방향에 오도록 팔을 돌린다. FishingLine이 끝 위치를 계산한 뒤 매 프레임 호출한다.
+        /// 낚싯대가 팔에서 꺾여 있으므로(tipLead) 그만큼 팔을 되돌려 놓고, 왼쪽을 볼 때는 거울처럼 반대로 꺾는다.
+        /// 이유: 팔이 낚싯대 끝을 움직이는 게 아니라 끝에 팔을 맞춰야, 좌우로 뒤집혀도 찌가 채찍처럼 휘둘리지 않는다.
         /// </summary>
         public void PoseTo(Vector2 tipOffset)
         {
-            float distance = Mathf.Max(0.01f, tipOffset.magnitude); // 어깨에서 낚싯대 끝까지
-            float fore = Mathf.Max(0.01f, forearmLen - GripInset); // 팔꿈치에서 낚싯대를 쥔 곳까지
-            float bend = Mathf.Lerp(foldedElbow, straightElbow, Mathf.InverseLerp(minReach, maxReach, distance)); // 팔꿈치 접힘(도)
-            float bendRad = bend * Mathf.Deg2Rad;
-            float handX = upperArmLen + fore * Mathf.Cos(bendRad); // 위팔 방향을 기준으로 잰 손 위치
-            float handY = fore * Mathf.Sin(bendRad);
-            float handDistance = Mathf.Sqrt(handX * handX + handY * handY); // 어깨에서 손까지
-
-            float cos = (handDistance * handDistance + distance * distance - rodLength * rodLength) / (2f * handDistance * distance);
-            float spread = Mathf.Acos(Mathf.Clamp(cos, -1f, 1f)) * Mathf.Rad2Deg; // 손 방향과 낚싯대 끝 방향 사이 각도
             float tipAngle = Mathf.Atan2(tipOffset.y, tipOffset.x) * Mathf.Rad2Deg;
-            float handAngle = tipAngle - facing * spread; // 오른쪽을 볼 때 손은 낚싯대 끝보다 아래쪽(시계 방향)에 둔다
-            float upperAngle = handAngle - facing * Mathf.Atan2(handY, handX) * Mathf.Rad2Deg;
-
-            float handRad = handAngle * Mathf.Deg2Rad;
-            Vector2 hand = new Vector2(Mathf.Cos(handRad), Mathf.Sin(handRad)) * handDistance;
-            Vector2 rodDir = tipOffset - hand; // 손에서 낚싯대 끝을 향하는 방향
-            armPivot.rotation = Quaternion.Euler(0f, 0f, upperAngle);
-            elbow.localRotation = Quaternion.Euler(0f, 0f, bend * facing);
-            rod.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(rodDir.y, rodDir.x) * Mathf.Rad2Deg);
+            armPivot.rotation = Quaternion.Euler(0f, 0f, tipAngle - facing * tipLead);
+            rod.localRotation = Quaternion.Euler(0f, 0f, facing * rodTilt);
         }
         #endregion
     }
