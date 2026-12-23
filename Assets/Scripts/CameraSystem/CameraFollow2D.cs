@@ -22,10 +22,10 @@ namespace Fishwing.CameraSystem
         [SerializeField] private Transform target;
         [SerializeField] private Vector2 offset = new Vector2(0f, 1.5f);
         [Tooltip("클수록 천천히 따라간다 (초)")]
-        [SerializeField] private Vector2 smoothTime = new Vector2(0.175f, 0.225f);
+        [SerializeField] private Vector2 smoothTime = new Vector2(0.14f, 0.18f);
         [Tooltip("바라보는 방향으로 조금 더 앞을 보여준다")]
         [SerializeField] private float lookAhead = 1.5f;
-        [SerializeField] private float lookAheadSmoothTime = 0.3f;
+        [SerializeField] private float lookAheadSmoothTime = 0.24f;
 
         [Header("상하 스크롤 완화")]
         [Tooltip("공중에서 기준 높이보다 이만큼(유닛) 넘게 올라가야 위로 따라간다. 최대 점프 높이(3.2)보다 커야 한다")]

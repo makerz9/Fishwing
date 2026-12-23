@@ -7,7 +7,7 @@ namespace Fishwing.Player
     /// 좌우 이동과 가변 높이 점프.
     /// - 점프 키를 짧게 누르면 최대 높이의 1/4, 0.5초(maxHoldTime) 누르면 최대 높이.
     /// - 내려올 때는 약한 중력(fallGravityScale)을 써서 천천히 떨어진다. 최소 점프 높이와는 따로 조절된다.
-    /// - 발판에서 떨어진 뒤 coyoteTime(0.2초) 동안은 점프 가능.
+    /// - 발판에서 떨어진 뒤 coyoteTime(0.05초) 동안은 점프 가능.
     /// - 땅에 닿기 직전 jumpBufferTime 안에 누른 점프도 착지하면 바로 나간다.
     /// 물리는 FixedUpdate, 입력은 이벤트로 받고, Rigidbody2D 보간(Interpolate)으로 화면 떨림을 막는다.
     /// </summary>
@@ -15,11 +15,11 @@ namespace Fishwing.Player
     public class PlayerController2D : MonoBehaviour
     {
         [Header("이동")]
-        [SerializeField] private float moveSpeed = 12f;
-        [SerializeField] private float groundAcceleration = 120f;
-        [SerializeField] private float groundDeceleration = 150f;
-        [SerializeField] private float airAcceleration = 75f;
-        [SerializeField] private float airDeceleration = 45f;
+        [SerializeField] private float moveSpeed = 9.6f;
+        [SerializeField] private float groundAcceleration = 96f;
+        [SerializeField] private float groundDeceleration = 120f;
+        [SerializeField] private float airAcceleration = 60f;
+        [SerializeField] private float airDeceleration = 36f;
 
         [Header("점프")]
         [Tooltip("키를 maxHoldTime 이상 눌렀을 때의 점프 높이(유닛)")]
@@ -28,7 +28,7 @@ namespace Fishwing.Player
         [SerializeField] private float maxHoldTime = 0.5f;
         [Tooltip("짧게 눌렀을 때 높이 = 최대 높이 x 이 값 (0.25 = 1/4)")]
         [SerializeField, Range(0.1f, 1f)] private float minJumpHeightRatio = 0.25f;
-        [SerializeField] private float coyoteTime = 0.2f;
+        [SerializeField] private float coyoteTime = 0.05f;
         [SerializeField] private float jumpBufferTime = 0.1f;
         [SerializeField] private float maxFallSpeed = 12.5f;
         [Tooltip("내려올 때 중력 배율 (1 = 키를 누르고 올라갈 때와 같은 중력). 작을수록 천천히 떨어진다")]
