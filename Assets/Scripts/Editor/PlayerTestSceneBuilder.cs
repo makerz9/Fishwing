@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Fishwing.CameraSystem;
 using Fishwing.Player;
+using Fishwing.Weapon;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -13,7 +14,7 @@ namespace Fishwing.EditorTools
 {
     /// <summary>
     /// 메뉴 Fishwing > 플레이어 테스트 씬 만들기.
-    /// 사각형 플레이어, 화면 2배 크기 테스트 지형, 추적 카메라가 들어간 씬을 새로 만든다.
+    /// 사각형 플레이어(몸통 + 마우스를 따라 도는 팔 + 낚싯대 + 줄 끝 추), 화면 2배 크기 테스트 지형, 추적 카메라가 들어간 씬을 새로 만든다.
     /// 지형/카메라 범위는 기본 맵 이슈에서 실제 맵으로 바뀔 임시 배치다.
     /// </summary>
     public static class PlayerTestSceneBuilder
@@ -34,6 +35,17 @@ namespace Fishwing.EditorTools
         private static readonly Color WallColor = new Color(0.3f, 0.25f, 0.22f); // 좌우 벽 색
         private static readonly Color WaterColor = new Color(0.45f, 0.78f, 0.92f, 0.85f); // 물 색 (반투명)
         private static readonly Color PlayerColor = new Color(0.95f, 0.45f, 0.2f); // 플레이어 색
+        private static readonly Color ArmColor = new Color(0.25f, 0.6f, 0.95f); // 팔 색 (몸통과 구분되게)
+        private static readonly Color RodColor = new Color(0.55f, 0.38f, 0.22f); // 낚싯대 색
+        private static readonly Color LineColor = new Color(0.1f, 0.1f, 0.1f); // 낚싯줄 색
+        private static readonly Color WeightColor = new Color(0.35f, 0.35f, 0.4f); // 줄 끝 추 색 (물고기 대신 임시)
+
+        private static readonly Vector2 BodySize = new Vector2(0.9f, 1.4f); // 몸통 크기(유닛). 충돌체도 같은 크기
+        private static readonly Vector2 ShoulderOffset = new Vector2(0f, 0.3f); // 몸 중심에서 어깨(팔 회전축)까지
+        private const float ArmLength = 1.05f; // 팔 길이(유닛). 낚싯대가 이 끝에 붙는다
+        private const float UpperArmLength = 0.525f; // 어깨~팔꿈치 길이. 나머지가 아래팔
+        private const float RodLength = 1.8f; // 낚싯대 길이(유닛). 끝에 RodTip이 있다
+        private const float RodTiltAngle = 35f; // 팔 방향에서 낚싯대가 위로 꺾인 각도 (그림처럼 비스듬히 들게)
 
         #region Build - 메뉴 실행과 덮어쓰기 확인
         /// <summary>
@@ -87,7 +99,8 @@ namespace Fishwing.EditorTools
             var level = new GameObject("Level").transform;
             BuildLevel(level, square);
 
-            GameObject player = BuildPlayer(square, noFriction, actions, new Vector2(-12f, -1.2f));
+            GameObject player = BuildPlayer(square, noFriction, actions, new Vector2(-12f, -1.2f), out Transform rodTip);
+            BuildLineWeight(square, rodTip, player);
 
             Camera cam = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
             cam.orthographic = true;
@@ -142,16 +155,14 @@ namespace Fishwing.EditorTools
         /// PlayerInputReader에 입력 설정을, PlayerController2D에 낙사 높이를 넣고, 만든 오브젝트는 카메라 대상이 된다.
         /// 이유: private 필드는 코드에서 직접 넣을 수 없어 SerializedObject로 값을 넣는다. 이렇게 하면 필드를 public으로 열지 않아도 된다.
         /// </summary>
-        private static GameObject BuildPlayer(Sprite square, PhysicsMaterial2D material, InputActionAsset actions, Vector2 position)
+        private static GameObject BuildPlayer(Sprite square, PhysicsMaterial2D material, InputActionAsset actions, Vector2 position,
+            out Transform rodTip)
         {
             var go = new GameObject("Player");
             go.transform.position = position;
 
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = square;
-            sr.color = PlayerColor;
-            sr.sortingOrder = 10;
-            go.transform.localScale = new Vector3(0.9f, 1.4f, 1f);
+            // 몸통 그림은 자식에 둔다. 루트 scale을 1로 둬야 팔이 회전할 때 찌그러지지 않는다.
+            Block(go.transform, "Body", square, position, BodySize, PlayerColor, false, 10);
 
             var rb = go.AddComponent<Rigidbody2D>();
             rb.gravityScale = 0f;
@@ -160,6 +171,7 @@ namespace Fishwing.EditorTools
             rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
             var col = go.AddComponent<BoxCollider2D>();
+            col.size = BodySize;
             col.sharedMaterial = material;
 
             var reader = go.AddComponent<PlayerInputReader>();
@@ -172,7 +184,85 @@ namespace Fishwing.EditorTools
             cso.FindProperty("fallLimitY").floatValue = WorldBounds.yMin + 1f; // 물에 빠지면 리스폰
             cso.ApplyModifiedPropertiesWithoutUndo();
             go.AddComponent<PlayerActionSlots>();
+
+            Transform armPivot = BuildArmAndRod(go.transform, square, out rodTip);
+            var aim = go.AddComponent<PlayerArmAim>();
+            var aso = new SerializedObject(aim);
+            aso.FindProperty("armPivot").objectReferenceValue = armPivot;
+            aso.FindProperty("rod").objectReferenceValue = rodTip.parent; // RodTip의 부모가 Rod
+            aso.FindProperty("elbow").objectReferenceValue = rodTip.parent.parent; // Rod의 부모가 Elbow
+            aso.ApplyModifiedPropertiesWithoutUndo();
             return go;
+        }
+        #endregion
+
+        #region BuildArmAndRod - 팔과 낚싯대 만들기
+        /// <summary>
+        /// 어깨(ArmPivot) 아래에 위팔, 팔꿈치(Elbow) 아래에 아래팔과 낚싯대, 낚싯대 끝에 RodTip을 만든다. BuildPlayer가 호출한다.
+        /// ArmPivot은 PlayerArmAim이 마우스 쪽으로 돌리고, RodTip은 FishingLine이 줄 시작점으로 쓴다.
+        /// 이유: 회전축(어깨)과 그림을 나눠야 그림 scale이 회전에 섞이지 않고, 낚싯대를 팔 자식으로 두면 따로 계산하지 않아도 같이 돈다.
+        /// </summary>
+        private static Transform BuildArmAndRod(Transform player, Sprite square, out Transform rodTip)
+        {
+            var pivot = new GameObject("ArmPivot").transform;
+            pivot.SetParent(player, false);
+            pivot.localPosition = ShoulderOffset;
+
+            var arm = Block(pivot, "Arm", square, Vector2.zero, new Vector2(UpperArmLength, 0.18f), ArmColor, false, 12);
+            arm.transform.localPosition = new Vector3(UpperArmLength * 0.5f, 0f, 0f);
+
+            // 팔꿈치: PlayerArmAim이 마우스 거리에 따라 접고 편다. 아래팔과 낚싯대가 이 아래에 붙는다.
+            var elbow = new GameObject("Elbow").transform;
+            elbow.SetParent(pivot, false);
+            elbow.localPosition = new Vector3(UpperArmLength, 0f, 0f);
+            float foreLength = ArmLength - UpperArmLength;
+            var forearm = Block(elbow, "Forearm", square, Vector2.zero, new Vector2(foreLength, 0.18f), ArmColor, false, 12);
+            forearm.transform.localPosition = new Vector3(foreLength * 0.5f, 0f, 0f);
+
+            var rod = new GameObject("Rod").transform;
+            rod.SetParent(elbow, false);
+            rod.localPosition = new Vector3(foreLength - 0.05f, 0f, 0f); // 손 위치
+            rod.localRotation = Quaternion.Euler(0f, 0f, RodTiltAngle);
+
+            var rodSprite = Block(rod, "RodSprite", square, Vector2.zero, new Vector2(RodLength, 0.08f), RodColor, false, 11);
+            rodSprite.transform.localPosition = new Vector3(RodLength * 0.5f, 0f, 0f);
+
+            rodTip = new GameObject("RodTip").transform;
+            rodTip.SetParent(rod, false);
+            rodTip.localPosition = new Vector3(RodLength, 0f, 0f);
+            return pivot;
+        }
+        #endregion
+
+        #region BuildLineWeight - 줄 끝 추 만들기
+        /// <summary>
+        /// 낚싯대 끝에 줄로 매달린 추(나중에 물고기로 바뀜)를 씬 최상위에 만든다. BuildScene이 플레이어를 만든 뒤 호출한다.
+        /// FishingLine에 RodTip과 플레이어 충돌체를 넣어, 줄이 낚싯대 끝을 따라가고 플레이어 몸에는 걸리지 않게 한다.
+        /// 이유: 추 위치는 FishingLine이 줄 시뮬레이션으로 직접 정하므로, 플레이어 자식으로 두면 플레이어 이동이 한 번 더 더해져 어긋난다.
+        /// 줄 재질은 몸통 SpriteRenderer의 기본 재질을 빌려 써서, 렌더 파이프라인이 달라도 분홍색으로 깨지지 않는다.
+        /// </summary>
+        private static void BuildLineWeight(Sprite square, Transform rodTip, GameObject player)
+        {
+            var go = Block(null, "LineWeight", square, (Vector2)rodTip.position + Vector2.down, new Vector2(0.4f, 0.4f), WeightColor, false, 11);
+            go.AddComponent<CircleCollider2D>();
+
+            var rb = go.AddComponent<Rigidbody2D>();
+            rb.bodyType = RigidbodyType2D.Kinematic; // 위치는 FishingLine이 줄 시뮬레이션으로 직접 정한다
+
+            var line = go.AddComponent<LineRenderer>();
+            line.sharedMaterial = player.GetComponentInChildren<SpriteRenderer>().sharedMaterial;
+            line.startColor = line.endColor = LineColor;
+            line.startWidth = line.endWidth = 0.04f;
+            line.numCornerVertices = 2; // 마디가 꺾이는 곳을 둥글게 그린다
+            line.sortingOrder = 9;
+
+            var fishing = go.AddComponent<FishingLine>();
+            var so = new SerializedObject(fishing);
+            so.FindProperty("rodTip").objectReferenceValue = rodTip;
+            var ignore = so.FindProperty("ignoreColliders");
+            ignore.arraySize = 1;
+            ignore.GetArrayElementAtIndex(0).objectReferenceValue = player.GetComponent<Collider2D>();
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
         #endregion
 

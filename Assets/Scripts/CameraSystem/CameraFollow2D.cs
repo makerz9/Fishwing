@@ -20,6 +20,8 @@ namespace Fishwing.CameraSystem
     public class CameraFollow2D : MonoBehaviour
     {
         [SerializeField] private Transform target; // 따라갈 대상(플레이어). PlayerTestSceneBuilder가 연결한다
+        [Tooltip("켜면 카메라가 플레이어에 딱 붙어 같이 움직인다(부드럽게 따라가기, 앞쪽 보기, 점프 때 높이 고정을 모두 끔). 카메라가 늦게 따라오면 마우스 조준점이 움직여 팔이 돌아가기 때문")]
+        [SerializeField] private bool followTight = true; // 낚싯대 조준이 흔들리지 않게 기본은 딱 붙어 따라가기
         [SerializeField] private Vector2 offset = new Vector2(0f, 1.5f); // 대상에서 이만큼 옮긴 곳을 화면 중심으로 삼는다
         [Tooltip("클수록 천천히 따라간다 (초)")]
         [SerializeField] private Vector2 smoothTime = new Vector2(0.14f, 0.18f); // 좌우(x)/상하(y) 따라가는 빠르기
@@ -105,6 +107,16 @@ namespace Fishwing.CameraSystem
 
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+
+            if (followTight)
+            {
+                // 딱 붙어 따라가기: 플레이어 위치 그대로(맵 경계만 지킴). 화면이 플레이어와 같이 움직여 마우스 조준이 흔들리지 않는다.
+                Vector2 tight = Clamp((Vector2)target.position + offset);
+                transform.position = new Vector3(tight.x, tight.y, transform.position.z);
+                velX = velY = 0f;
+                anchorY = target.position.y; // 끄고 다시 켤 때 튀지 않게 기준 높이도 맞춰 둔다
+                return;
+            }
 
             if (player != null)
                 currentLookAhead = Mathf.SmoothDamp(currentLookAhead, player.FacingDirection * lookAhead,
