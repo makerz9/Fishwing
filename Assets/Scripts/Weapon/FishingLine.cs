@@ -6,8 +6,10 @@ namespace Fishwing.Weapon
     /// 낚싯대 끝, 줄, 줄 끝에 매달린 무거운 찌(나중에 물고기)의 물리. 모든 물고기 무기가 같이 쓴다.
     /// - 낚싯대 끝: 팔이 정해진 힘(PlayerArmAim.PullForce) 안에서 목표로 당긴다. 줄이 팽팽하면 찌의 무게가 끝을 되당겨서,
     ///   세게 휘두르면 찌가 버티며 천천히 끌려오고 살짝 움직이면 찌도 살짝만 움직인다.
-    /// - 찌: 중력과 관성으로 움직이고 줄 길이보다 멀어지지 못한다. 휘두를 때 찌를 따로 밀어 주는 힘은 없다.
-    ///   예전에는 스윙 가이드가 찌를 밀고 여러 제한이 그것을 다시 막아서, 조금만 움직여도 찌가 튀어 나갔다.
+    /// - 찌: 중력과 관성으로 움직이고 줄 길이보다 멀어지지 못한다.
+    /// - 휘두르기(ApplySwing): 마우스로 빠르게 휘두를 때만, 줄이 낚싯대 방향으로 펴져 살짝 뒤처지며 함께 돌게 돕는다.
+    ///   이 힘이 없으면 찌가 축 처져 끌려오기만 한다. 목표 속도가 낚싯대가 도는 속도에 맞춰져 있고 힘에도 한계가 있어서,
+    ///   살짝 움직이거나 걸을 때는 켜지지 않고, 켜져도 휘두른 것보다 빠르게 튀어 나가지 않는다.
     /// - 줄 그림: 낚싯대 끝과 찌 사이를 잇는 가벼운 점들이다. 출렁이기만 하고 찌에는 힘을 주지 않는다.
     /// - 바닥과 벽: 찌만 부딪힌다. 위에서 세게 떨어지면 메이스처럼 박힌다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
@@ -63,6 +65,19 @@ namespace Fishwing.Weapon
         [SerializeField] private float dragFriction = 0.6f; // 끌고 다닐 때 무게가 느껴지게
         [SerializeField] private LayerMask groundMask = ~0; // 찌가 부딪힐 레이어
 
+        [Header("휘두르기")]
+        [Tooltip("휘두를 때 줄을 낚싯대 방향으로 펴 주는 최대 힘(유닛/초^2). 클수록 쭉 펴져 세게 돌고, 0이면 축 처져 끌려온다")]
+        [SerializeField] private float swingForce = 180f; // 무거운 찌를 원으로 돌리려면 중력(30)보다 훨씬 커야 한다
+        [Tooltip("휘두를 때 찌가 낚싯대보다 뒤처지는 각도(도). 클수록 묵직하게 늦게 따라온다")]
+        [SerializeField, Range(0f, 90f)] private float swingLag = 30f; // 막대기처럼 뻣뻣하지 않게
+        [Tooltip("낚싯대 끝이 이 속도(유닛/초)보다 느리면 휘두르기로 보지 않는다")]
+        [SerializeField] private float swingStartSpeed = 6f; // 천천히 들거나 당길 때는 순수한 무게만 느껴지게
+        [Tooltip("낚싯대 끝이 이 속도(유닛/초)보다 빠르면 펴 주는 힘을 모두 쓴다")]
+        [SerializeField] private float swingFullSpeed = 13f; // 그 사이는 서서히 켜진다
+        [Tooltip("휘두르기를 멈춘 뒤 펴 주는 힘이 사라지는 시간(초)")]
+        [SerializeField] private float swingFadeTime = 0.12f; // 휘두른 끝에서 찌가 뚝 떨어지지 않고 마저 날아가게
+
+        private const float SwingFollow = 14f; // 찌가 펴진 위치로 다가가는 빠르기(1/초)
         private const float StepTime = 1f / 240f; // 계산 한 번의 시간(초). 잘게 나눠야 빠르게 휘둘러도 안정적이다
         private const int MaxStepsPerFrame = 16; // 프레임이 크게 끊겼을 때 계산이 몰리지 않게 막는 상한
         private const int SolverIterations = 6; // 줄 길이와 팔 길이 제한을 번갈아 맞추는 횟수
@@ -89,6 +104,8 @@ namespace Fishwing.Weapon
         private Vector2 weightVelocity; // 찌 속도(유닛/초)
         private Vector2 lastShoulder; // 지난 계산 때 어깨 위치. 사이를 잘게 나눠 따라가려고 기억한다
         private Vector2 lastTarget; // 지난 계산 때 목표 위치. 같은 이유로 기억한다
+        private float swingAmount; // 지금 휘두르기 정도(0~1)
+        private float swingTurn; // 마지막으로 휘두를 때 낚싯대가 돈 속도(라디안/초, 반시계 +)
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private float groundedTimer; // 바닥에 닿은 뒤 남은 시간(초). 0보다 크면 바닥에 놓인 것으로 본다
         private bool initialized; // 줄을 처음 늘어뜨렸는지
@@ -142,7 +159,7 @@ namespace Fishwing.Weapon
             tipOffset = lastTarget = armAim.TargetOffset;
             tipVelocity = weightVelocity = Vector2.zero;
             lastShoulder = shoulder;
-            accumulator = 0f;
+            accumulator = swingAmount = swingTurn = 0f;
 
             points = new Vector2[segmentCount + 1];
             prevPoints = new Vector2[segmentCount + 1];
@@ -223,7 +240,8 @@ namespace Fishwing.Weapon
             tipVelocity += Vector2.ClampMagnitude(pull, armAim.PullForce) * (dt / tipMass);
 
             // 2) 찌: 중력과 공기 저항, 최고 속도
-            weightVelocity += Vector2.down * (gravity * dt);
+            ApplySwing(shoulder, shoulderVelocity);
+            weightVelocity += Vector2.down * (gravity * (1f - swingAmount) * dt); // 휘두르는 동안에는 처지지 않게
             weightVelocity *= Mathf.Clamp01(1f - swingDrag * dt);
 
             // 3) 줄 길이와 팔이 닿는 거리 맞추기
@@ -260,6 +278,41 @@ namespace Fishwing.Weapon
                 weightVelocity = kept;
             }
             SimulateRope(shoulder + tipOffset);
+        }
+        #endregion
+
+        #region ApplySwing - 휘두를 때 줄 펴기
+        /// <summary>
+        /// 낚싯대 끝이 어깨를 중심으로 빠르게 돌면, 찌를 낚싯대 방향으로 펴진 자리(swingLag만큼 뒤)로 밀어 함께 돌게 한다. Simulate가 단계마다 호출한다.
+        /// 찌의 목표 속도는 그 자리가 원을 그리며 도는 속도다. 낚싯대보다 앞서 나갈 만큼 밀지 않으므로 살짝 움직였을 때 발사되지 않는다.
+        /// 이유: 줄은 당기기만 할 수 있어서, 낚싯대 끝만 빨리 움직이면 찌는 지름길로 축 처져 끌려온다. 실제로는 낚싯대가 휘었다 펴지며 이 힘을 준다.
+        /// 휘두르는지는 낚싯대 끝 속도와 마우스 속도(PlayerArmAim.SwingSpeed) 중 작은 쪽으로 본다. 찌에 끌려 끝이 움직인 것은 휘두르기가 아니다.
+        /// 휘두르는 방향으로는 밀기만 하고 붙잡지 않아서, 낚싯대가 멈춰도 찌는 관성으로 마저 날아간다.
+        /// </summary>
+        private void ApplySwing(Vector2 shoulder, Vector2 shoulderVelocity)
+        {
+            float reach = Mathf.Max(0.1f, tipOffset.magnitude); // 어깨에서 낚싯대 끝까지
+            Vector2 outward = tipOffset / reach; // 낚싯대가 뻗은 방향
+            float around = outward.x * tipVelocity.y - outward.y * tipVelocity.x; // 어깨를 도는 속도(유닛/초, 반시계 +)
+            float want = Mathf.InverseLerp(swingStartSpeed, swingFullSpeed, Mathf.Min(Mathf.Abs(around), armAim.SwingSpeed));
+            if (want > 0f) swingTurn = around / reach;
+            swingAmount = Mathf.Max(want, swingAmount - StepTime / Mathf.Max(0.01f, swingFadeTime));
+            if (swingAmount <= 0f) return;
+
+            float turnSign = Mathf.Sign(swingTurn);
+            float lag = -turnSign * swingLag * Mathf.Deg2Rad; // 도는 방향의 반대쪽으로 뒤처진다
+            Vector2 lineDir = new Vector2(outward.x * Mathf.Cos(lag) - outward.y * Mathf.Sin(lag),
+                                          outward.x * Mathf.Sin(lag) + outward.y * Mathf.Cos(lag));
+            Vector2 place = tipOffset + lineDir * ropeLength; // 찌가 있어야 할 자리(어깨 기준)
+            Vector2 placeVelocity = new Vector2(-place.y, place.x) * swingTurn; // 그 자리가 원을 그리는 속도
+            Vector2 toPlace = place - (weightPosition - shoulder);
+            Vector2 change = placeVelocity + toPlace * SwingFollow - (weightVelocity - shoulderVelocity); // 바꿔야 할 속도
+
+            Vector2 fromShoulder = weightPosition - shoulder;
+            Vector2 forward = new Vector2(-fromShoulder.y, fromShoulder.x).normalized * turnSign; // 휘두르는 방향
+            float along = Vector2.Dot(change, forward);
+            if (along < 0f) change -= forward * along; // 앞서가는 찌를 붙잡지 않는다
+            weightVelocity += Vector2.ClampMagnitude(change, swingForce * swingAmount * StepTime);
         }
         #endregion
 

@@ -37,7 +37,7 @@ namespace Fishwing.Player
 
         [Header("팔 힘")]
         [Tooltip("우클릭을 누르고 있을 때 팔이 낼 수 있는 최대 힘(찌 무게 1 기준, 유닛/초^2). 작을수록 찌가 무겁게 느껴진다")]
-        [SerializeField] private float armStrength = 80f; // 중력이 30이므로 찌를 들고 조금 남는 정도. 300일 때는 중력의 10배라 찌가 가볍게 확 딸려 나왔다
+        [SerializeField] private float armStrength = 120f; // 중력이 30이므로 찌를 들고 휘두를 만큼만. 300일 때는 찌가 가볍게 확 딸려 나오고, 80일 때는 휘두르다 팔이 버티지 못했다
         [Tooltip("평소 힘과 낚싯대 끝, 찌의 최고 속도 = 우클릭 값 x 이 비율")]
         [SerializeField, Range(0.1f, 1f)] private float normalSwingRatio = 0.75f; // 평소에도 땅을 칠 만큼은 세게, 공격보다는 약하게
         [Tooltip("평소와 빠른 스윙 사이를 오가는 데 걸리는 시간(초)")]
@@ -70,6 +70,8 @@ namespace Fishwing.Player
         public Vector2 TargetOffset => target; // 낚싯대 끝이 가려는 곳(어깨 기준). FishingLine이 읽는다
         public float MinReach => minReach; // 낚싯대 끝이 있을 수 있는 최소 거리. FishingLine이 읽는다
         public float MaxReach => maxReach; // 낚싯대 끝이 있을 수 있는 최대 거리. FishingLine이 읽는다
+        public float SwingSpeed => Mathf.Min(TopSpeed, recentMouseSpeed * followGain); // 마우스가 요구하는 낚싯대 끝 속도(유닛/초). FishingLine이 휘두르는 중인지 판단할 때 읽는다
+        private float TopSpeed => tipTopSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 지금 낚싯대 끝 최고 속도. 평소에는 우클릭보다 느리다
         public float PowerAmount => powerAmount; // 빠른 스윙 정도(0~1). FishingLine이 찌 속도 상한을 고를 때 읽는다
         public float NormalSpeedRatio => normalSwingRatio; // 평소 비율. FishingLine이 찌 속도 상한에 곱한다
         public float PullForce => armStrength * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 지금 팔이 낼 수 있는 최대 힘
@@ -202,8 +204,7 @@ namespace Fishwing.Player
             Vector2 toMouse = (Vector2)aimCamera.ScreenToWorldPoint(point) - ShoulderPosition;
             if (toMouse.sqrMagnitude < 0.0001f) return; // 마우스가 어깨 위에 있으면 방향이 없으므로 그대로 둔다
 
-            float topSpeed = tipTopSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 평소에는 우클릭보다 느리게
-            float step = Mathf.Min(topSpeed, Mathf.Max(settleSpeed, recentMouseSpeed * followGain)) * dt; // 이번 프레임에 움직일 수 있는 거리
+            float step = Mathf.Max(Mathf.Min(settleSpeed, TopSpeed), SwingSpeed) * dt; // 이번 프레임에 움직일 수 있는 거리
             Vector2 desired = toMouse.normalized * Mathf.Clamp(toMouse.magnitude, minReach, maxReach); // 최종으로 가려는 곳
             Vector2 next = target + Vector2.ClampMagnitude(desired - target, step);
             if (next.magnitude < minReach)
