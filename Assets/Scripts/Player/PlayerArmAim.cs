@@ -41,6 +41,18 @@ namespace Fishwing.Player
         [SerializeField] private bool limitSwingArc = false; // 원하는 방향으로 공격할 수 있게 기본은 제한 없음
         [Tooltip("limitSwingArc가 켜져 있을 때 팔이 움직일 수 있는 범위(도). 바로 위를 가운데로 양쪽 절반씩. 180 = 수평까지, 200 = 수평보다 10도 아래까지")]
         [SerializeField, Range(90f, 360f)] private float swingArc = 200f; // 팔이 발밑을 지나가지 않게 막는 범위
+        [Header("마우스 속도 제한")]
+        [Tooltip("켜면 팔이 마우스가 움직이는 속도보다 많이 빨리 돌지 않는다. 마우스가 어깨 가까이를 천천히 지나갈 때 팔이 반 바퀴 휙 돌아 찌가 미친 듯이 도는 것을 막는다")]
+        [SerializeField] private bool limitByMouseSpeed = true; // 마우스를 천천히 움직이면 팔도 천천히 돌게
+        [Tooltip("마우스가 거의 안 움직여도 팔이 돌 수 있는 최소 속도(도/초)")]
+        [SerializeField] private float minTurnSpeed = 120f; // 조준을 맞출 때는 이 속도로 천천히 따라간다
+        [Tooltip("마우스 속도 1(유닛/초)마다 팔 최고 속도가 늘어나는 양(도/초)")]
+        [SerializeField] private float turnPerMouseSpeed = 40f; // 마우스를 빨리 휘두를수록 팔도 빨라진다
+        [Tooltip("이보다 느린 마우스 움직임(유닛/초)은 팔 속도를 올리지 않는다")]
+        [SerializeField] private float mouseSpeedDeadband = 3f; // 살짝 움직이는 것은 휘두르기로 치지 않는다
+        [Tooltip("마우스가 멈춘 뒤에도 빠르기를 기억하는 시간(초). 짧으면 휘두르다 마우스를 멈출 때 팔도 바로 느려져 내리찍기가 약해진다")]
+        [SerializeField] private float mouseSpeedMemory = 0.3f; // 0.15면 내리찍기가 57.5 -> 54로 약해졌다
+
         [Header("팔꿈치")]
         [Tooltip("켜면 팔이 팔꿈치에서 접힌다. 끄면 예전처럼 한 마디 팔")]
         [SerializeField] private bool useElbow = true; // 어깨 회전만으로는 너무 단순해서, 접고 펴는 동작으로 섬세하게 다루려고
@@ -75,6 +87,9 @@ namespace Fishwing.Player
         private float currentFromUp; // 바로 위(90도)를 0으로 잰 지금 팔 각도. +는 왼쪽, -는 오른쪽. 범위 제한을 이 값으로 계산한다
         private float rodFromUp; // 낚싯대가 실제로 향하는 각도(currentFromUp과 같은 기준). 팔 각도를 늦게 따라간다
         private float rodVelocity; // 낚싯대가 휘는 속도(도/초). 스프링 계산에 쓴다
+        private Vector2 lastMouseScreen; // 지난 프레임 마우스 화면 좌표(픽셀)
+        private bool hasLastMouse; // 첫 프레임에는 이전 좌표가 없어서 속도를 0으로 본다
+        private float recentMouseSpeed; // 최근 마우스 속도(유닛/초). 빠르게 올라가고 mouseSpeedMemory에 걸쳐 천천히 줄어든다
         private float armSpeed; // 지금 팔이 도는 속도(도/초). 가속을 쓸 때 0에서 swingTopSpeed까지 올라간다
         private float lastTurnSign; // 지난 프레임 팔이 돈 방향(+1/-1). 방향이 바뀌면 속도를 0부터 다시 올린다
         private float elbowBend; // 지금 팔꿈치가 접힌 각도(도, 0 = 쭉 폄). 실제 회전 방향은 flip을 곱한다
@@ -197,6 +212,7 @@ namespace Fishwing.Player
 
             float previous = currentFromUp;
             float targetFromUp = Mathf.DeltaAngle(90f, targetAngle);
+            if (limitByMouseSpeed) maxTurnSpeed = Mathf.Min(maxTurnSpeed, MouseTurnLimit(input.AimScreenPosition));
             maxTurnSpeed = AccelerateArm(targetFromUp, maxTurnSpeed);
             if (limitSwingArc)
             {
@@ -233,6 +249,31 @@ namespace Fishwing.Player
             }
 
             UpdateRodLag();
+        }
+        #endregion
+
+        #region MouseTurnLimit - 마우스 속도로 팔 속도 제한
+        /// <summary>
+        /// 마우스가 화면에서 움직인 속도(유닛/초)로 이번 프레임 팔 최고 속도를 정한다. LateUpdate가 AccelerateArm 전에 호출한다.
+        /// 이유: 팔은 마우스 "방향"을 따라가서, 마우스가 어깨 바로 옆을 천천히 지나가도 방향은 순식간에 180도 바뀐다.
+        /// 그러면 팔이 최고 속도로 반 바퀴 돌고 찌가 2~3바퀴 휙 돈다. 마우스 자체가 느리면 팔도 느리게 돌게 해서 막는다.
+        /// 어깨 주변에 반응하지 않는 영역을 두는 방법은 마우스가 그 영역을 벗어날 때 팔이 튀어서 오히려 나빴다.
+        /// 걷거나 카메라가 움직여도 속도로 치지 않게, 월드 좌표가 아니라 화면 픽셀 이동량을 유닛으로 바꿔 쓴다.
+        /// </summary>
+        private float MouseTurnLimit(Vector2 screen)
+        {
+            float dt = Time.deltaTime;
+            float speed = 0f;
+            if (hasLastMouse && dt > 0f && Screen.height > 0)
+            {
+                float unitsPerPixel = aimCamera.orthographic ? 2f * aimCamera.orthographicSize / Screen.height : 0.01f;
+                speed = (screen - lastMouseScreen).magnitude * unitsPerPixel / dt;
+            }
+            lastMouseScreen = screen;
+            hasLastMouse = true;
+            float decay = mouseSpeedMemory > 0f ? Mathf.Exp(-dt / mouseSpeedMemory) : 0f;
+            recentMouseSpeed = Mathf.Max(speed, recentMouseSpeed * decay);
+            return Mathf.Max(minTurnSpeed, turnPerMouseSpeed * (recentMouseSpeed - mouseSpeedDeadband));
         }
         #endregion
 
