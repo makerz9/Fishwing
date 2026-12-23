@@ -39,6 +39,14 @@ namespace Fishwing.Weapon
         [Tooltip("추가 이 속도(유닛/초)보다 빠를 때만 잔상을 남긴다")]
         [SerializeField] private float trailMinSpeed = 12f; // 가만히 흔들릴 때는 잔상을 안 남기려고
 
+        [Header("방향")]
+        [Tooltip("켜면 찌(추)가 움직이는 방향을 바라본다(그림의 오른쪽 = 앞). 느릴 때는 줄이 당기는 반대쪽(매달린 방향)을 본다")]
+        [SerializeField] private bool faceMoveDirection = true; // 나중에 물고기가 달리면 머리가 날아가는 쪽을 향하게
+        [Tooltip("이 속도(유닛/초)보다 빠르면 움직이는 방향을, 느리면 매달린 방향을 본다")]
+        [SerializeField] private float faceMinSpeed = 3f; // 거의 멈춘 상태에서 속도 방향이 흔들려 빙글빙글 돌지 않게
+        [Tooltip("찌가 1초에 돌 수 있는 최대 각도")]
+        [SerializeField] private float faceTurnSpeed = 900f; // 방향이 순간 확 바뀌지 않고 부드럽게 돌게
+
         [Header("줄")]
         [SerializeField] private float lineLength = 3.6f; // 줄 전체 길이(유닛). 물고기 데이터가 생기면 물고기마다 바꾼다
         [SerializeField, Range(2, 40)] private int segmentCount = 14; // 줄 마디 수. 많을수록 부드럽게 휘지만 계산이 늘어난다
@@ -240,6 +248,7 @@ namespace Fishwing.Weapon
 
             rb.position = points[last];
             transform.position = points[last];
+            FaceDirection(last);
 
             for (int i = 0; i < points.Length; i++)
                 line.SetPosition(i, points[i]);
@@ -462,6 +471,25 @@ namespace Fishwing.Weapon
                 prev = pos - velocity;
                 return;
             }
+        }
+        #endregion
+
+        #region FaceDirection - 찌 방향
+        /// <summary>
+        /// 찌(추)를 움직이는 방향으로 돌린다. LateUpdate가 위치를 정한 뒤 호출한다.
+        /// 빠를 때는 속도 방향, 느릴 때는 바로 앞 줄 마디에서 찌로 향하는 방향(매달린 방향)을 본다.
+        /// 이유: 속도가 거의 0이면 방향이 매 프레임 튀어서 찌가 제자리에서 빙글빙글 돈다. 그때는 줄 방향을 보는 게 자연스럽다.
+        /// 회전은 faceTurnSpeed로 제한해 툭툭 꺾이지 않게 한다. 충돌체가 원이라 돌려도 바닥 충돌에는 영향이 없다.
+        /// </summary>
+        private void FaceDirection(int last)
+        {
+            if (!faceMoveDirection || last < 1) return;
+            Vector2 dir = Speed > faceMinSpeed ? WeightVelocity : points[last] - points[last - 1];
+            if (dir.sqrMagnitude < 0.000001f) return;
+            float target = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+            float angle = Mathf.MoveTowardsAngle(transform.eulerAngles.z, target, faceTurnSpeed * Time.deltaTime);
+            transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            rb.rotation = angle;
         }
         #endregion
 
