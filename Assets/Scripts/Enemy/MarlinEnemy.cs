@@ -73,6 +73,7 @@ namespace Fishwing.Enemy
         private const float DieTime = 0.35f; // 쓰러져 사라지는 시간(초)
         private const float GroundCheck = 0.08f; // 발밑으로 이만큼까지 땅을 찾는다(유닛)
         private const float TouchDistance = 0.05f; // 플레이어와 이보다 가까우면 닿은 것(유닛)
+        private const float RetargetTime = 1f; // 헤엄칠 자리를 다시 고르는 간격(초)
         private const float BottomY = -6f; // 이보다 아래로 떨어지면 물속으로 돌려보낸다(맵 바닥)
 
         private Rigidbody2D rb; // 헤엄, 도약, 퍼덕임 물리
@@ -99,6 +100,8 @@ namespace Fishwing.Enemy
         private int facing = 1; // 그림이 보는 쪽(1 오른쪽, -1 왼쪽)
         private bool ignoringTerrain; // 지형을 뚫고 지나가는 중인지
         private Vector2 aimStart; // 조준을 시작한 자리
+        private float swimTargetX; // 지금 헤엄쳐 가는 자리
+        private float retargetLeft; // 자리를 다시 고르기까지 남은 시간(초)
 
         private float SwimY => surfaceY - swimDepth;
         private bool CanBeHit => state == State.Leap || state == State.Ground;
@@ -208,14 +211,21 @@ namespace Fishwing.Enemy
         /// 가까운 솟아오를 자리(LaunchX)로 헤엄쳐 가고, 쉬는 시간이 끝났으면 조준을 시작한다. FixedUpdate가 호출한다.
         /// 이유: 헤엄(7)이 플레이어(9.6)보다 느려서 정해진 자리를 맞추게 하면 플레이어가 움직이는 동안 영영 공격하지 못한다.
         /// 그래서 자리는 쉬는 동안 가 보는 곳일 뿐이고, 공격은 주기(attackInterval)로만 정한다.
+        /// 자리는 RetargetTime마다만 다시 고른다. 매 틱 고르면 플레이어가 조금만 움직여도 목표가 좌우로 바뀌어 우왕좌왕한다.
         /// </summary>
         private void SwimStep(float dt)
         {
             cooldown -= dt;
             if (player == null) return;
-            float targetX = LaunchX(player.position.x);
-            Vector2 next = Vector2.MoveTowards(rb.position, new Vector2(targetX, SwimY), swimSpeed * dt);
-            if (Mathf.Abs(next.x - rb.position.x) > 0.001f) facing = next.x > rb.position.x ? 1 : -1;
+            retargetLeft -= dt;
+            if (retargetLeft <= 0f) // 자리는 가끔만 다시 고른다
+            {
+                retargetLeft = RetargetTime;
+                swimTargetX = LaunchX(player.position.x);
+            }
+            Vector2 next = Vector2.MoveTowards(rb.position, new Vector2(swimTargetX, SwimY), swimSpeed * dt);
+            bool traveling = Mathf.Abs(swimTargetX - rb.position.x) > 0.5f; // 자리에 거의 왔으면 멈춰서 플레이어를 본다
+            facing = traveling ? (swimTargetX > rb.position.x ? 1 : -1) : (player.position.x >= rb.position.x ? 1 : -1);
             rb.MovePosition(next);
             SetPose(0f);
 
@@ -453,6 +463,7 @@ namespace Fishwing.Enemy
         {
             if (player != null) side = rb.position.x >= player.position.x ? 1 : -1;
             cooldown = Random.Range(attackInterval.x, attackInterval.y);
+            retargetLeft = 0f; // 물에 들어가자마자 자리를 새로 고른다
             Enter(State.Swim);
         }
         #endregion
