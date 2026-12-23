@@ -8,7 +8,7 @@ namespace Fishwing.Combat
     /// WeightHitter가 TryHit으로 때린다. 멈추거나 물에 빠지면 처음 자리로 돌아온다.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D), typeof(SpriteRenderer))]
-    public class HitDummy : MonoBehaviour
+    public class HitDummy : MonoBehaviour, IHittable
     {
         [Tooltip("맞고 나서 처음 자리로 돌아오기까지 시간(초)")]
         [SerializeField] private float returnDelay = 2.5f; // 날아간 것을 충분히 보고, 다시 때리러 갈 필요는 없게

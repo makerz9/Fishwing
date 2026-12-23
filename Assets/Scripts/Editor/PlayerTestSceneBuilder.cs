@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Fishwing.CameraSystem;
 using Fishwing.Combat;
+using Fishwing.Enemy;
 using Fishwing.Player;
 using Fishwing.Weapon;
 using UnityEditor;
@@ -17,6 +18,7 @@ namespace Fishwing.EditorTools
     /// 메뉴 Fishwing > 플레이어 테스트 씬 만들기.
     /// 사각형 플레이어(몸통 + 마우스를 따라 도는 팔 + 낚싯대 + 줄 끝 추), 화면 2배 크기 테스트 지형, 추적 카메라가 들어간 씬을 새로 만든다.
     /// 메뉴 Fishwing > 열린 씬에 스킬과 허수아비 넣기: 씬을 다시 만들지 않고 스킬 칸, 허수아비, 타격 연출만 더한다. 맞춰 둔 값은 그대로 남는다.
+    /// 메뉴 Fishwing > 열린 씬에 청새치 넣기: 씬을 다시 만들지 않고 괴물고기 청새치 한 마리와 플레이어 피격만 더한다.
     /// 지형/카메라 범위는 기본 맵 이슈에서 실제 맵으로 바뀔 임시 배치다.
     /// </summary>
     public static class PlayerTestSceneBuilder
@@ -46,6 +48,9 @@ namespace Fishwing.EditorTools
 
         private static readonly Color DummyColor = new Color(0.9f, 0.75f, 0.35f); // 허수아비 색 (지푸라기 느낌)
         private static readonly Vector2 DummySize = new Vector2(0.8f, 1.5f); // 허수아비 크기(유닛). 플레이어와 비슷하게
+        private const string MarlinSpriteName = "striped marlin_1"; // 청새치 그림 이름(Assets/Imported/striped marlin.png 안). git에는 없다
+        private static readonly Vector2 MarlinStart = new Vector2(8f, -5.3f); // 청새치가 처음 헤엄칠 자리(물속)
+
         private static readonly float[] DummyX = { -6f, -1f, 0.8f }; // 허수아비 x 위치. 하나는 혼자(찌르기), 둘은 붙여서(내려찍기 충격파) 놓는다
 
         private static readonly Vector2 BodySize = new Vector2(0.9f, 1.4f); // 몸통 크기(유닛). 충돌체도 같은 크기
@@ -120,6 +125,7 @@ namespace Fishwing.EditorTools
             so.FindProperty("worldBounds").rectValue = WorldBounds;
             so.ApplyModifiedPropertiesWithoutUndo();
             AddSkillTest(Object.FindAnyObjectByType<FishingLine>(), cam, square);
+            AddMarlin(square);
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {
@@ -186,6 +192,83 @@ namespace Fishwing.EditorTools
                 rb.interpolation = RigidbodyInterpolation2D.Interpolate;
                 dummy.AddComponent<HitDummy>();
             }
+        }
+        #endregion
+
+        #region AddMarlinToOpenScene - 열린 씬에 청새치 넣기
+        /// <summary>
+        /// 지금 열린 씬에 청새치 한 마리와 플레이어 피격(PlayerHurt)을 더한다. 메뉴에서 실행하며, 이미 있으면 건드리지 않는다. 저장은 직접 한다(Ctrl+S).
+        /// 이유: 테스트 씬을 다시 만들면 Inspector에서 맞춰 둔 값과 붙여 둔 물고기 그림이 사라진다.
+        /// </summary>
+        [MenuItem("Fishwing/열린 씬에 청새치 넣기")]
+        public static void AddMarlinToOpenScene()
+        {
+            if (Object.FindAnyObjectByType<PlayerController2D>() == null)
+            {
+                Debug.LogError("열린 씬에 플레이어가 없습니다. 플레이어 테스트 씬을 먼저 열어 주세요.");
+                return;
+            }
+            var marlin = AddMarlin(GetOrCreateSquareSprite());
+            EditorSceneManager.MarkSceneDirty(marlin.scene);
+            Selection.activeGameObject = marlin;
+            Debug.Log("청새치를 넣었습니다. Ctrl+S로 씬을 저장하세요.");
+        }
+        #endregion
+
+        #region AddMarlin - 청새치 만들기
+        /// <summary>
+        /// 플레이어에 PlayerHurt를 붙이고, 물속에 청새치(MarlinEnemy)를 하나 놓는다. BuildScene과 AddMarlinToOpenScene이 호출한다.
+        /// 그림은 자식 Visual에 넣는다. MarlinSpriteName 그림이 없으면 사각형으로 대신하고 경고를 남긴다.
+        /// 이유: 루트는 몸통(충돌체)이 기울고, 그림은 뒤집기만 따로 해야 판정과 모양이 맞는다.
+        /// </summary>
+        private static GameObject AddMarlin(Sprite square)
+        {
+            var player = Object.FindAnyObjectByType<PlayerController2D>();
+            if (player != null && player.GetComponent<PlayerHurt>() == null) player.gameObject.AddComponent<PlayerHurt>();
+            var existing = Object.FindAnyObjectByType<MarlinEnemy>();
+            if (existing != null) return existing.gameObject;
+
+            var go = new GameObject("Marlin");
+            go.transform.position = MarlinStart;
+            var rb = go.AddComponent<Rigidbody2D>();
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            go.AddComponent<CapsuleCollider2D>();
+
+            var visual = new GameObject("Visual");
+            visual.transform.SetParent(go.transform, false);
+            var sr = visual.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = -2;
+            Sprite art = FindSprite(MarlinSpriteName);
+            if (art != null)
+            {
+                sr.sprite = art;
+            }
+            else
+            {
+                Debug.LogWarning($"'{MarlinSpriteName}' 그림을 못 찾아 사각형으로 넣었습니다. Marlin > Visual의 Sprite에 그림을 넣어 주세요.");
+                sr.sprite = square;
+                sr.color = new Color(0.2f, 0.3f, 0.55f);
+                visual.transform.localScale = new Vector3(2.6f, 0.6f, 1f);
+            }
+            go.AddComponent<MarlinEnemy>();
+            return go;
+        }
+        #endregion
+
+        #region FindSprite - 이름으로 그림 찾기
+        /// <summary>
+        /// 프로젝트에서 이름이 spriteName인 Sprite를 찾는다. 잘라 쓴 그림(striped marlin 안의 _1)도 찾는다. AddMarlin이 호출한다.
+        /// 이유: 그림은 git에 없는 Assets/Imported에 있어서 PC마다 경로가 다를 수 있다.
+        /// </summary>
+        private static Sprite FindSprite(string spriteName)
+        {
+            foreach (string guid in AssetDatabase.FindAssets("marlin t:Texture2D"))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
+                    if (asset is Sprite sprite && string.Equals(sprite.name, spriteName, System.StringComparison.OrdinalIgnoreCase)) return sprite; // 대소문자는 PC마다 다를 수 있어 무시
+            }
+            return null;
         }
         #endregion
 

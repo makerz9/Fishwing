@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Fishwing.Weapon
 {
     /// <summary>
-    /// 찌가 지나간 길에 있는 대상(HitDummy)을 때린다. 휘두르기와 스킬이 같이 쓴다.
+    /// 찌가 지나간 길에 있는 대상(IHittable: 허수아비, 괴물고기)을 때린다. 휘두르기와 스킬이 같이 쓴다.
     /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
     /// </summary>
     [RequireComponent(typeof(FishingLine), typeof(CircleCollider2D))]
@@ -52,7 +52,7 @@ namespace Fishwing.Weapon
         #region LateUpdate - 지나간 길 검사
         /// <summary>
         /// 지난 프레임 위치에서 지금 위치까지 원으로 훑어 닿은 대상을 때린다. Unity가 매 프레임 호출한다.
-        /// 같은 대상을 연달아 때리지 않는 것은 HitDummy.TryHit이 막는다.
+        /// 같은 대상을 연달아 때리지 않는 것은 대상의 TryHit이 막는다.
         /// 이유: 빠른 찌는 한 프레임에 1유닛 넘게 움직여서, 지금 위치만 보면 대상을 건너뛴다.
         /// </summary>
         private void LateUpdate()
@@ -100,7 +100,7 @@ namespace Fishwing.Weapon
         /// </summary>
         private void Hit(Collider2D other, Vector2 launch, float strength)
         {
-            if (!other.TryGetComponent(out HitDummy dummy) || !dummy.TryHit(launch)) return;
+            if (!other.TryGetComponent(out IHittable target) || !target.TryHit(launch)) return;
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(other.bounds.center, strength, 0.6f + strength * 0.6f, Color.white, lineRenderer.sharedMaterial);
         }
