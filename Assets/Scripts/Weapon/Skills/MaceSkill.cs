@@ -1,0 +1,113 @@
+using UnityEngine;
+
+namespace Fishwing.Weapon
+{
+    /// <summary>
+    /// 스킬이 자세를 계산할 때 받는 정보. MaceSkillSlots가 매 프레임 채워 넘긴다. 각도는 어깨 기준(도, 오른쪽 0, 위 90)이다.
+    /// </summary>
+    public struct SkillContext
+    {
+        public float Time; // 스킬을 시작한 뒤 지난 시간(초). 찌가 무거우면 천천히 흐른다
+        public float StartAngle; // 시작할 때 낚싯대 끝 각도. 여기서부터 자연스럽게 이어지게
+        public Vector2 StartPlace; // 시작할 때 찌 위치(어깨 기준). 준비 동작 동안 여기서부터 천천히 끌어온다
+        public float AimAngle; // 마우스 각도. StrikeStart부터는 고정된다
+        public float Side; // 마우스가 있는 쪽(1 = 오른쪽, -1 = 왼쪽)
+        public float LandedAt; // 찌가 바닥에 박힌 시간(초). 아직이면 음수
+        public float Reach; // 어깨에서 낚싯대 끝까지 거리(유닛)
+        public float Rope; // 평소 줄 길이(유닛)
+    }
+
+    /// <summary>
+    /// 스킬이 정한 이번 프레임의 자세. MaceSkillSlots가 PlayerArmAim(팔)과 FishingLine(찌)에 나눠 전달한다.
+    /// </summary>
+    public struct SkillPose
+    {
+        public float ArmAngle; // 낚싯대 끝 각도(도)
+        public float Lunge; // 팔을 앞으로 내민 거리(유닛). 음수면 뒤로 당긴 것
+        public bool DriveWeight; // 찌를 WeightPlace로 끌고 갈지. false면 찌는 중력과 줄에 맡긴다
+        public Vector2 WeightPlace; // 찌가 있어야 할 자리(어깨 기준)
+        public float ExtraRope; // 줄을 더 풀어 준 길이(유닛)
+    }
+
+    /// <summary>
+    /// 철퇴 스킬 하나의 공통 설정. 찌르기(StabSkill), 내려찍기(SlamSkill), 좌우 흔들기(SweepSkill)가 상속한다.
+    /// 에셋(ScriptableObject)이라 MaceSkillSlots의 좌클릭/우클릭 칸에 끌어다 넣어 바꿀 수 있고, 플레이 중에 고친 값도 플레이를 꺼도 남는다.
+    /// 여러 찌가 같은 에셋을 같이 쓰므로 진행 상태는 저장하지 않는다. 자세는 시간만으로 계산하고 상태는 MaceSkillSlots가 갖는다.
+    /// </summary>
+    public abstract class MaceSkill : ScriptableObject
+    {
+        [Header("공통")]
+        [SerializeField] private string displayName = "스킬"; // 화면 왼쪽 위 안내에 보이는 이름
+        [Tooltip("스킬이 끝난 뒤 다시 쓸 수 있을 때까지 시간(초)")]
+        [SerializeField] private float cooldown = 0.3f; // 강한 스킬만 계속 쓰는 것을 막는다
+        [Tooltip("때리는 힘 배율. 1 = 휘두르기와 같음")]
+        [SerializeField] private float hitPower = 1f; // 스킬마다 날려 보내는 세기를 다르게
+        [Tooltip("스킬 동안 찌의 최고 속도(유닛/초)")]
+        [SerializeField] private float maxWeightSpeed = 85f; // 눈으로 따라갈 수 없을 만큼 빨라지는 것을 막는다
+        [Tooltip("찌를 정해진 길로 끌고 가는 최대 힘(유닛/초^2). 작으면 찌가 길에서 벗어나 늘어진다")]
+        [SerializeField] private float weightForce = 3000f; // 빠르게 원을 도는 찌를 붙잡으려면 이만큼 커야 한다(80^2 / 4.7 = 약 1400)
+        [SerializeField] private Color trailColor = Color.white; // 스킬 동안의 잔상 색. 무슨 스킬인지 눈으로 구분되게
+
+        public string DisplayName => displayName; // MaceSkillSlots의 화면 안내가 읽는다
+        public float Cooldown => cooldown; // MaceSkillSlots가 재사용 시간을 셀 때 읽는다
+        public float HitPower => hitPower; // WeightHitter에 전달된다
+        public float MaxWeightSpeed => maxWeightSpeed; // FishingLine의 속도 상한으로 전달된다
+        public float WeightForce => weightForce; // FishingLine이 찌를 끌고 가는 힘으로 전달된다
+        public Color TrailColor => trailColor; // FishingLine의 잔상 색으로 전달된다
+        public abstract float StrikeStart { get; } // 준비가 끝나고 때리기 시작하는 시간(초). 이때 조준이 고정된다
+        public virtual float ShockRadius => 0f; // 바닥에 박힐 때 주변을 때리는 반경(유닛). 0이면 충격파 없음
+
+        #region Evaluate - 이번 순간의 자세 계산
+        /// <summary>
+        /// 지난 시간에 맞는 팔과 찌의 자세를 정한다. MaceSkillSlots가 매 프레임 호출하며, 스킬이 끝나면 false를 돌려준다.
+        /// 이유: 자세를 시간의 함수로만 만들면 프레임 속도가 달라도 같은 동작이 나오고, 스킬을 새로 만들 때 이 함수만 쓰면 된다.
+        /// </summary>
+        public abstract bool Evaluate(in SkillContext c, out SkillPose pose);
+        #endregion
+
+        #region Polar - 각도와 거리로 위치 만들기
+        /// <summary>
+        /// 각도(도)와 거리로 위치를 만든다. 스킬들이 낚싯대 끝과 찌 자리를 계산할 때 쓴다.
+        /// 이유: 휘두르는 동작은 모두 어깨를 중심으로 도는 원이라 x, y보다 각도로 다루는 편이 쉽다.
+        /// </summary>
+        protected static Vector2 Polar(float angle, float distance)
+        {
+            float rad = angle * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * distance;
+        }
+        #endregion
+
+        #region OverTop - 머리 위로 지나가는 각도로 바꾸기
+        /// <summary>
+        /// 각도를 -90 ~ 270 사이로 바꾼다. 내려찍기와 좌우 흔들기가 시작 각도에 쓴다.
+        /// 이유: 이 범위에서는 숫자를 그대로 이으면 항상 머리 위로 돈다. 가까운 쪽으로 돌리면 팔이 바닥 밑으로 지나갈 수 있다.
+        /// </summary>
+        protected static float OverTop(float angle) => Mathf.Repeat(angle + 90f, 360f) - 90f;
+        #endregion
+
+        #region Swing - 휘두르는 자세 만들기
+        /// <summary>
+        /// 팔 각도와 조금 전 팔 각도로 자세를 만든다. 내려찍기와 좌우 흔들기가 쓴다.
+        /// 준비 동작(StrikeStart 전)에는 찌가 있던 자리에서 머리 위로 돌아 끌려온다. 바로 끌면 누르자마자 찌가 발사된다.
+        /// 줄은 조금 전 팔 방향(lateAngle)으로 뻗는다. 이유: 찌가 팔보다 늦게 따라와야 막대기가 아니라 철퇴처럼 보인다.
+        /// </summary>
+        protected SkillPose Swing(in SkillContext c, float armAngle, float lateAngle)
+        {
+            Vector2 place = Polar(armAngle, c.Reach) + Polar(lateAngle, c.Rope * 0.98f); // 줄 길이에 딱 맞추면 줄 제한과 부딪혀 떨린다
+            float ready = Mathf.SmoothStep(0f, 1f, c.Time / StrikeStart); // 준비 자세에 다가간 정도(0~1)
+            if (ready < 1f)
+            {
+                float from = OverTop(Mathf.Atan2(c.StartPlace.y, c.StartPlace.x) * Mathf.Rad2Deg); // 찌가 있던 각도
+                float to = OverTop(Mathf.Atan2(place.y, place.x) * Mathf.Rad2Deg); // 가야 할 각도
+                place = Polar(Mathf.Lerp(from, to, ready), Mathf.Lerp(c.StartPlace.magnitude, place.magnitude, ready));
+            }
+            return new SkillPose
+            {
+                ArmAngle = armAngle,
+                DriveWeight = true,
+                WeightPlace = place,
+            };
+        }
+        #endregion
+    }
+}

@@ -1,0 +1,109 @@
+using Fishwing.Combat;
+using UnityEngine;
+
+namespace Fishwing.Weapon
+{
+    /// <summary>
+    /// 찌가 지나간 길에 있는 대상(HitDummy)을 때린다. 휘두르기와 스킬이 같이 쓴다.
+    /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
+    /// </summary>
+    [RequireComponent(typeof(FishingLine), typeof(CircleCollider2D))]
+    [DefaultExecutionOrder(1300)] // FishingLine(1200)이 찌를 옮긴 뒤에 지나간 길을 검사하려고
+    public class WeightHitter : MonoBehaviour
+    {
+        [Tooltip("찌가 이 속도(유닛/초)보다 느리면 때리지 않는다")]
+        [SerializeField] private float minHitSpeed = 14f; // 걷거나(9.6) 찌를 끌고 다니다 스친 것은 공격이 아니다
+        [Tooltip("이 속도(유닛/초)에서 가장 세게 날린다")]
+        [SerializeField] private float fullHitSpeed = 65f; // 순간 가속한 찌의 속도. 빠르게 휘두를수록 보상이 있게
+        [Tooltip("약하게 맞았을 때와 세게 맞았을 때 날아가는 속도(유닛/초)")]
+        [SerializeField] private Vector2 launchSpeed = new Vector2(6f, 18f); // x = 약, y = 강
+        [Tooltip("그림보다 판정을 넓히는 거리(유닛)")]
+        [SerializeField] private float extraRadius = 0.2f; // 보기에 스친 것도 맞게 해야 답답하지 않다
+
+        private const float MaxPath = 6f; // 한 프레임에 이보다 멀리 갔으면 순간이동으로 보고 때리지 않는다(유닛)
+        private const float MinLift = 0.35f; // 맞은 대상이 위로 뜨는 최소 비율. 바닥에 눌리지 않고 날아가 보이게
+        private const float ShockLaunch = 14f; // 충격파 한가운데에서 튀어 오르는 속도(유닛/초)
+
+        private FishingLine line; // 찌 속도를 읽는 곳
+        private CircleCollider2D circle; // 찌 크기를 읽는 곳
+        private LineRenderer lineRenderer; // 충격 표시가 빌려 쓸 재질을 가진 줄
+        private ContactFilter2D filter; // 트리거를 거르는 조건
+        private readonly RaycastHit2D[] hits = new RaycastHit2D[16]; // 길 검사 결과 재사용 배열
+        private readonly Collider2D[] near = new Collider2D[16]; // 충격파 검사 결과 재사용 배열
+        private Vector2 lastPosition; // 지난 프레임 찌 위치. 지금 위치까지가 지나간 길이다
+
+        public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾼다
+
+        #region Awake - 준비
+        /// <summary>
+        /// 같은 찌의 컴포넌트를 찾고 검사 조건을 만든다. Unity가 시작할 때 한 번 호출한다.
+        /// 이유: 매 프레임 찾지 않게 한 번만 찾아 둔다.
+        /// </summary>
+        private void Awake()
+        {
+            line = GetComponent<FishingLine>();
+            circle = GetComponent<CircleCollider2D>();
+            lineRenderer = GetComponent<LineRenderer>();
+            filter = new ContactFilter2D { useTriggers = false };
+            lastPosition = transform.position;
+        }
+        #endregion
+
+        #region LateUpdate - 지나간 길 검사
+        /// <summary>
+        /// 지난 프레임 위치에서 지금 위치까지 원으로 훑어 닿은 대상을 때린다. Unity가 매 프레임 호출한다.
+        /// 같은 대상을 연달아 때리지 않는 것은 HitDummy.TryHit이 막는다.
+        /// 이유: 빠른 찌는 한 프레임에 1유닛 넘게 움직여서, 지금 위치만 보면 대상을 건너뛴다.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (Time.deltaTime <= 0f) return;
+            Vector2 from = lastPosition;
+            Vector2 path = (Vector2)transform.position - from; // 이번 프레임에 지나간 길
+            lastPosition = transform.position;
+            float speed = line.Speed;
+            if (speed < minHitSpeed || path.magnitude > MaxPath) return;
+
+            float strength = Mathf.InverseLerp(minHitSpeed, fullHitSpeed, speed); // 맞는 세기(0~1)
+            float radius = circle.radius * Mathf.Abs(transform.lossyScale.x) + extraRadius;
+            Vector2 dir = line.WeightVelocity / speed; // 찌가 날아가는 방향
+            dir.y = Mathf.Max(dir.y, MinLift);
+            Vector2 launch = dir.normalized * (Mathf.Lerp(launchSpeed.x, launchSpeed.y, strength) * Power);
+            int count = Physics2D.CircleCast(from, radius, path.normalized, filter, hits, path.magnitude);
+            for (int i = 0; i < count; i++)
+                Hit(hits[i].collider, launch, strength * Mathf.Max(1f, Power));
+        }
+        #endregion
+
+        #region Shockwave - 바닥 충격파
+        /// <summary>
+        /// 박힌 자리 주변의 대상을 바깥 위쪽으로 튕겨 올리고 화면을 흔든다. 내려찍기 때 MaceSkillSlots가 호출한다.
+        /// 가까울수록 세다. 이유: 아무도 맞지 않아도 바닥을 친 반응은 있어야 무거워 보이므로 연출은 항상 낸다.
+        /// </summary>
+        public void Shockwave(Vector2 center, float radius, Color color)
+        {
+            if (HitFeedback.Instance != null) HitFeedback.Instance.Play(center, 1.2f, radius, color, lineRenderer.sharedMaterial);
+            int count = Physics2D.OverlapCircle(center, radius, filter, near);
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 away = (Vector2)near[i].bounds.center - center; // 충격파 중심에서 대상까지
+                float strength = 1f - 0.5f * Mathf.Clamp01(away.magnitude / radius); // 끝에서도 절반은 남긴다
+                Hit(near[i], new Vector2(Mathf.Sign(away.x) * 0.4f, 1f) * (ShockLaunch * strength), strength);
+            }
+        }
+        #endregion
+
+        #region Hit - 대상 하나 때리기
+        /// <summary>
+        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고 연출을 낸다. LateUpdate와 Shockwave가 호출한다.
+        /// 이유: 맞았는지는 대상이 정하고(TryHit), 정말 맞았을 때만 멈칫해야 헛친 것과 구분된다.
+        /// </summary>
+        private void Hit(Collider2D other, Vector2 launch, float strength)
+        {
+            if (!other.TryGetComponent(out HitDummy dummy) || !dummy.TryHit(launch)) return;
+            if (HitFeedback.Instance != null)
+                HitFeedback.Instance.Play(other.bounds.center, strength, 0.6f + strength * 0.6f, Color.white, lineRenderer.sharedMaterial);
+        }
+        #endregion
+    }
+}

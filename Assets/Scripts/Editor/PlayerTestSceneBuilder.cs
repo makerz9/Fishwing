@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Fishwing.CameraSystem;
+using Fishwing.Combat;
 using Fishwing.Player;
 using Fishwing.Weapon;
 using UnityEditor;
@@ -15,6 +16,7 @@ namespace Fishwing.EditorTools
     /// <summary>
     /// 메뉴 Fishwing > 플레이어 테스트 씬 만들기.
     /// 사각형 플레이어(몸통 + 마우스를 따라 도는 팔 + 낚싯대 + 줄 끝 추), 화면 2배 크기 테스트 지형, 추적 카메라가 들어간 씬을 새로 만든다.
+    /// 메뉴 Fishwing > 열린 씬에 스킬과 허수아비 넣기: 씬을 다시 만들지 않고 스킬 칸, 허수아비, 타격 연출만 더한다. 맞춰 둔 값은 그대로 남는다.
     /// 지형/카메라 범위는 기본 맵 이슈에서 실제 맵으로 바뀔 임시 배치다.
     /// </summary>
     public static class PlayerTestSceneBuilder
@@ -25,6 +27,8 @@ namespace Fishwing.EditorTools
         private const string SquareSpritePath = ArtFolder + "/Square.png"; // 모든 블록과 플레이어에 쓰는 흰 사각형 그림
         private const string NoFrictionPath = "Assets/Settings/PlayerNoFriction.physicsMaterial2D"; // 플레이어가 벽에 붙지 않게 하는 마찰 0 재질
         private const string InputActionsPath = "Assets/Settings/FishwingControls.inputactions"; // PlayerInputReader에 연결할 입력 설정
+
+        private const string SkillFolder = "Assets/Data/Skills"; // 스킬 에셋(내려찍기, 찌르기, 좌우 흔들기)이 있는 폴더
 
         // 1920x1080 기준: 100px = 1유닛, 화면 = 19.2 x 10.8 유닛
         private const float OrthoSize = 5.4f; // 카메라 세로 크기의 절반(유닛)
@@ -39,6 +43,10 @@ namespace Fishwing.EditorTools
         private static readonly Color RodColor = new Color(0.55f, 0.38f, 0.22f); // 낚싯대 색
         private static readonly Color LineColor = new Color(0.1f, 0.1f, 0.1f); // 낚싯줄 색
         private static readonly Color WeightColor = new Color(0.35f, 0.35f, 0.4f); // 줄 끝 추 색 (물고기 대신 임시)
+
+        private static readonly Color DummyColor = new Color(0.9f, 0.75f, 0.35f); // 허수아비 색 (지푸라기 느낌)
+        private static readonly Vector2 DummySize = new Vector2(0.8f, 1.5f); // 허수아비 크기(유닛). 플레이어와 비슷하게
+        private static readonly float[] DummyX = { -6f, -1f, 0.8f }; // 허수아비 x 위치. 하나는 혼자(찌르기), 둘은 붙여서(내려찍기 충격파) 놓는다
 
         private static readonly Vector2 BodySize = new Vector2(0.9f, 1.4f); // 몸통 크기(유닛). 충돌체도 같은 크기
         private static readonly Vector2 ShoulderOffset = new Vector2(0f, 0.3f); // 몸 중심에서 어깨(팔 회전축)까지
@@ -111,6 +119,7 @@ namespace Fishwing.EditorTools
             so.FindProperty("target").objectReferenceValue = player.transform;
             so.FindProperty("worldBounds").rectValue = WorldBounds;
             so.ApplyModifiedPropertiesWithoutUndo();
+            AddSkillTest(Object.FindAnyObjectByType<FishingLine>(), cam, square);
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {
@@ -120,6 +129,76 @@ namespace Fishwing.EditorTools
             AddToBuildSettings(ScenePath);
             Selection.activeGameObject = player;
             Debug.Log($"플레이어 테스트 씬을 만들었습니다: {ScenePath}");
+        }
+        #endregion
+
+        #region AddSkillsToOpenScene - 열린 씬에 스킬 넣기
+        /// <summary>
+        /// 지금 열린 씬에 스킬 칸, 허수아비, 타격 연출을 더한다. 메뉴에서 실행하며, 이미 있는 것은 건드리지 않는다. 저장은 직접 한다(Ctrl+S).
+        /// 이유: 테스트 씬을 다시 만들면 Inspector에서 맞춰 둔 값과 붙여 둔 물고기 그림이 사라진다.
+        /// </summary>
+        [MenuItem("Fishwing/열린 씬에 스킬과 허수아비 넣기")]
+        public static void AddSkillsToOpenScene()
+        {
+            var line = Object.FindAnyObjectByType<FishingLine>(); // 스킬 칸을 붙일 찌
+            Camera cam = Camera.main; // 타격 연출을 붙일 카메라
+            if (line == null || cam == null)
+            {
+                Debug.LogError("열린 씬에 찌(FishingLine)나 메인 카메라가 없습니다. 플레이어 테스트 씬을 먼저 열어 주세요.");
+                return;
+            }
+            AddSkillTest(line, cam, GetOrCreateSquareSprite());
+            EditorSceneManager.MarkSceneDirty(line.gameObject.scene);
+            Debug.Log("스킬과 허수아비를 넣었습니다. Ctrl+S로 씬을 저장하세요.");
+        }
+        #endregion
+
+        #region AddSkillTest - 스킬 칸, 연출, 허수아비 붙이기
+        /// <summary>
+        /// 찌에 MaceSkillSlots(때리기 판정 WeightHitter는 자동으로 붙음), 카메라에 HitFeedback을 붙이고 허수아비를 세운다.
+        /// BuildScene과 AddSkillsToOpenScene이 호출한다. 이유: 새 씬과 기존 씬이 같은 구성이 되도록 한 곳에서 붙인다.
+        /// </summary>
+        private static void AddSkillTest(FishingLine line, Camera cam, Sprite square)
+        {
+            if (line.GetComponent<MaceSkillSlots>() == null)
+            {
+                var so = new SerializedObject(line.gameObject.AddComponent<MaceSkillSlots>());
+                MaceSkill slam = LoadSkill("Slam"), stab = LoadSkill("Stab"), sweep = LoadSkill("Sweep");
+                so.FindProperty("leftSkill").objectReferenceValue = slam;
+                so.FindProperty("rightSkill").objectReferenceValue = stab;
+                var list = so.FindProperty("swapList"); // Z/X로 바꿔 볼 목록
+                list.arraySize = 3;
+                list.GetArrayElementAtIndex(0).objectReferenceValue = slam;
+                list.GetArrayElementAtIndex(1).objectReferenceValue = stab;
+                list.GetArrayElementAtIndex(2).objectReferenceValue = sweep;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            if (cam.GetComponent<HitFeedback>() == null) cam.gameObject.AddComponent<HitFeedback>();
+            if (Object.FindAnyObjectByType<HitDummy>() != null) return;
+
+            var group = new GameObject("Dummies").transform; // 허수아비를 한 번에 옮기거나 끌 수 있게 묶는다
+            foreach (float x in DummyX)
+            {
+                var dummy = Block(group, "Dummy", square, new Vector2(x, -2f + DummySize.y * 0.5f), DummySize, DummyColor, true, 5); // 발판 윗면(-2)에 세운다
+                var rb = dummy.AddComponent<Rigidbody2D>();
+                rb.gravityScale = 3f; // 프로젝트 중력(9.81)만으로는 풍선처럼 천천히 떨어진다
+                rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous; // 빠르게 날아가다 발판을 뚫지 않게
+                rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+                dummy.AddComponent<HitDummy>();
+            }
+        }
+        #endregion
+
+        #region LoadSkill - 스킬 에셋 불러오기
+        /// <summary>
+        /// SkillFolder에서 이름으로 스킬 에셋을 불러온다. AddSkillTest가 호출한다.
+        /// 이유: 없으면 칸이 조용히 비어 버리므로 어느 파일이 없는지 에러로 알린다.
+        /// </summary>
+        private static MaceSkill LoadSkill(string fileName)
+        {
+            var skill = AssetDatabase.LoadAssetAtPath<MaceSkill>($"{SkillFolder}/{fileName}.asset");
+            if (skill == null) Debug.LogError($"스킬 에셋이 없습니다: {SkillFolder}/{fileName}.asset");
+            return skill;
         }
         #endregion
 
