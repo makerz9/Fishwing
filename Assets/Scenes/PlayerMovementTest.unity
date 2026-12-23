@@ -272,7 +272,7 @@ Camera:
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
-  m_TargetEye: 0
+  m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 0
   m_AllowDynamicResolution: 0
@@ -909,7 +909,7 @@ MonoBehaviour:
   maxJumpHeight: 3.2
   maxHoldTime: 0.5
   minJumpHeightRatio: 0.25
-  coyoteTime: 0.05
+  coyoteTime: 0.08
   jumpBufferTime: 0.1
   maxFallSpeed: 12.5
   fallGravityScale: 1
