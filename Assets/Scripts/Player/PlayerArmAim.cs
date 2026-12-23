@@ -10,6 +10,7 @@ namespace Fishwing.Player
     ///   이 제한이 없으면 마우스가 어깨 근처를 지날 때 방향이 순식간에 바뀌어 찌가 발사된다.
     /// - 무게(CarryWeight): FishingLine이 찌 무게를 알려 준다. 무거울수록 팔의 최고 속도와 가속이 줄어 출발이 묵직해진다.
     ///   예전에는 찌가 줄로 낚싯대 끝을 되당겼는데, 찌의 관성에 팔이 끌려다녀 조준이 마음대로 되지 않았다.
+    /// - 순간 가속(UpdateBurst): 좌클릭하면 잠깐 팔이 빨라지고, FishingLine도 BurstAmount를 읽어 찌를 휘두르는 방향으로 민다.
     /// - 자세(PoseTo): 낚싯대 끝 위치에 팔 그림을 맞춘다. 그림만 바꾸므로 A/D로 뒤집혀도 찌는 움직이지 않는다.
     /// </summary>
     [RequireComponent(typeof(PlayerInputReader))]
@@ -43,6 +44,14 @@ namespace Fishwing.Player
         [Tooltip("평소와 빠른 스윙 사이를 오가는 데 걸리는 시간(초)")]
         [SerializeField] private float powerBlendTime = 0.1f; // 버튼을 누르고 떼는 순간 속도가 툭 튀지 않게
 
+        [Header("순간 가속 (좌클릭)")]
+        [Tooltip("좌클릭한 순간 팔과 찌의 최고 속도에 곱하는 값. 1 = 효과 없음")]
+        [SerializeField, Range(1f, 3f)] private float burstSpeed = 1.5f; // 휘두르다 누르면 확 치고 나가는 느낌이 들게
+        [Tooltip("순간 가속이 사라지는 데 걸리는 시간(초)")]
+        [SerializeField] private float burstTime = 0.3f; // 짧아야 '순간'으로 느껴진다. 휘두르기 직전에 눌러도 이어질 만큼은 남긴다
+        [Tooltip("다시 쓸 수 있을 때까지 걸리는 시간(초). 누른 순간부터 잰다")]
+        [SerializeField] private float burstCooldown = 0.6f; // 연타해서 계속 빠른 상태가 되지 않게
+
         [Header("팔 그림")]
         [Tooltip("어깨에서 손까지 길이(유닛). 시작할 때 팔 그림을 이 길이로 맞춘다")]
         [SerializeField] private float armLength = 1.05f; // 두 마디였을 때 위팔과 아래팔을 합친 길이
@@ -63,16 +72,20 @@ namespace Fishwing.Player
         private float rodLength = 1.8f; // 손에서 낚싯대 끝까지 길이. 시작할 때 RodTip 위치로 잰다
         private float reach = 2.7f; // 어깨에서 낚싯대 끝까지 거리. 시작할 때 팔 길이, 낚싯대 길이, 꺾인 각도로 계산한다
         private float tipLead; // 팔 방향과 낚싯대 끝 방향 사이 각도(도). 낚싯대가 꺾여 있어서 생긴다
+        private float burstAmount; // 지금 순간 가속 정도(0~1). 누른 순간 1이 되고 줄어든다
+        private float burstWait; // 순간 가속을 다시 쓸 수 있을 때까지 남은 시간(초)
         private float facing = 1f; // 바라보는 방향(1 = 오른쪽, -1 = 왼쪽). A/D를 누를 때만 바뀐다
 
         public Vector2 ShoulderPosition => armPivot.position; // 어깨 월드 위치. FishingLine이 낚싯대 끝 계산의 기준으로 쓴다
         public Vector2 TipOffset => tipOffset; // 낚싯대 끝 위치(어깨 기준). FishingLine이 읽는다
         public float CarryWeight { get; set; } = 1f; // 들고 있는 찌 무게. FishingLine이 넣어 준다
         public float Reach => reach; // 어깨에서 낚싯대 끝까지 거리. FishingLine이 끝을 이 원 위에 둔다
-        public float SwingSpeed => Mathf.Min(TopSpeed, recentMouseSpeed * followGain); // 마우스가 요구하는 낚싯대 끝 속도(유닛/초). FishingLine이 휘두르는 중인지 판단할 때 읽는다
+        public float SwingSpeed => Mathf.Min(TopSpeed, recentMouseSpeed * followGain * BurstRatio); // 마우스가 요구하는 낚싯대 끝 속도(유닛/초). FishingLine이 휘두르는 중인지 판단할 때 읽는다
         private float PowerRatio => Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 평소에는 normalSwingRatio, 우클릭 중에는 1
         public float WeightSpeedRatio => 1f / Mathf.Pow(Mathf.Max(0.1f, CarryWeight), weightSlowdown); // 찌 무게 때문에 느려진 비율(무게 1 = 1배). 무거운 찌도 휘두르기로 인정되도록 FishingLine이 기준 속도에 곱한다
-        private float TopSpeed => armTopSpeed * PowerRatio * WeightSpeedRatio; // 지금 낚싯대 끝 최고 속도. 무거울수록 느리다
+        private float TopSpeed => armTopSpeed * PowerRatio * WeightSpeedRatio * BurstRatio; // 지금 낚싯대 끝 최고 속도. 무거울수록 느리다
+        public float BurstAmount => burstAmount; // 순간 가속 정도(0~1). FishingLine이 찌를 미는 힘에 곱한다
+        public float BurstRatio => Mathf.Lerp(1f, burstSpeed, burstAmount); // 순간 가속으로 빨라진 비율. FishingLine이 찌 속도 상한에도 곱한다
         public float PowerAmount => powerAmount; // 빠른 스윙 정도(0~1). FishingLine이 찌 속도 상한을 고를 때 읽는다
         public float NormalSpeedRatio => normalSwingRatio; // 평소 비율. FishingLine이 찌 속도 상한에 곱한다
 
@@ -136,12 +149,29 @@ namespace Fishwing.Player
 
             float blendStep = powerBlendTime > 0f ? dt / powerBlendTime : 1f;
             powerAmount = Mathf.MoveTowards(powerAmount, input.PowerSwingHeld ? 1f : 0f, blendStep);
+            UpdateBurst(dt);
             if (Mathf.Abs(input.MoveX) > 0.1f) facing = Mathf.Sign(input.MoveX);
 
             Vector2 mouse = input.AimScreenPosition; // 마우스 화면 좌표(픽셀)
             UpdateMouseSpeed(mouse, dt);
             TurnArm(mouse, dt);
             PoseTo();
+        }
+        #endregion
+
+        #region UpdateBurst - 좌클릭 순간 가속
+        /// <summary>
+        /// 좌클릭한 순간 burstAmount를 1로 올리고 burstTime 동안 0으로 줄인다. LateUpdate가 매 프레임 호출한다.
+        /// 여기서는 정도만 정한다. 팔은 TopSpeed와 가속에, 찌는 FishingLine의 ApplySwing에서 이 값을 쓴다.
+        /// 이유: 속도를 직접 더하지 않고 비율로만 키우면, 가만히 있을 때 눌러도 찌가 저절로 발사되지 않는다.
+        /// </summary>
+        private void UpdateBurst(float dt)
+        {
+            burstWait -= dt;
+            burstAmount = Mathf.MoveTowards(burstAmount, 0f, dt / Mathf.Max(0.01f, burstTime));
+            if (!input.SwingBurstPressed || burstWait > 0f) return;
+            burstAmount = 1f;
+            burstWait = burstCooldown;
         }
         #endregion
 
@@ -186,7 +216,7 @@ namespace Fishwing.Player
             float stoppable = Mathf.Sqrt(2f * tipBraking * Mathf.Abs(left)); // 목표에서 멈출 수 있는 속도
             float want = Mathf.Sign(left) * Mathf.Min(limit, stoppable);
             bool braking = tipSpeed * want < 0f || Mathf.Abs(want) < Mathf.Abs(tipSpeed); // 느려지거나 방향을 바꾸는 중인지
-            float rate = braking ? tipBraking : tipAcceleration * PowerRatio / Mathf.Max(0.1f, CarryWeight);
+            float rate = braking ? tipBraking : tipAcceleration * PowerRatio * BurstRatio / Mathf.Max(0.1f, CarryWeight);
             tipSpeed = Mathf.MoveTowards(tipSpeed, want, rate * dt);
 
             float move = tipSpeed * dt; // 이번 프레임에 움직일 거리

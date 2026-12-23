@@ -78,7 +78,12 @@ namespace Fishwing.Weapon
         [Tooltip("휘두르기를 멈춘 뒤 펴 주는 힘이 사라지는 시간(초)")]
         [SerializeField] private float swingFadeTime = 0.12f; // 휘두른 끝에서 찌가 뚝 떨어지지 않고 마저 날아가게
 
+        [Tooltip("휘두르는 중 좌클릭했을 때 찌를 휘두르는 방향으로 더 미는 힘(유닛/초^2). 클수록 확 치고 나간다")]
+        [SerializeField] private float burstForce = 350f; // 팔만 빨라지면 찌는 늦게 반응하므로 누른 순간 찌도 직접 민다
+
         private const float SwingFollow = 14f; // 찌가 펴진 위치로 다가가는 빠르기(1/초)
+        private const float TurnSmoothTime = 0.03f; // 낚싯대가 도는 속도를 평균 내는 시간(초). 프레임이 높으면 한 프레임만 느려져도 휘두르기가 끊겨 보이는 것을 막는다
+        private const float BurstFullSwing = 0.3f; // 휘두르기 정도가 이만큼이면 순간 가속을 모두 쓴다
         private const float StepTime = 1f / 240f; // 계산 한 번의 시간(초). 잘게 나눠야 빠르게 휘둘러도 안정적이다
         private const int MaxStepsPerFrame = 16; // 프레임이 크게 끊겼을 때 계산이 몰리지 않게 막는 상한
         private const float PullBackSpeed = 40f; // 어딘가 걸려 멀어진 찌를 줄 길이까지 끌어오는 최고 속도(유닛/초). 한 번에 당기면 발사된다
@@ -105,6 +110,7 @@ namespace Fishwing.Weapon
         private Vector2 lastShoulder; // 지난 계산 때 어깨 위치. 사이를 잘게 나눠 따라가려고 기억한다
         private Vector2 lastTip; // 지난 계산 때 낚싯대 끝 위치(어깨 기준). 같은 이유로 기억한다
         private float swingAmount; // 지금 휘두르기 정도(0~1)
+        private float smoothAround; // 짧게 평균 낸 낚싯대 끝이 도는 속도(유닛/초, 반시계 +)
         private float sweptAngle; // 한 방향으로 빠르게 돈 각도(라디안, 부호 있음). 방향이 바뀌거나 느려지면 0부터 다시 잰다
         private float swingTurn; // 마지막으로 휘두를 때 낚싯대가 돈 속도(라디안/초, 반시계 +)
         private float accumulator; // 아직 계산하지 않고 남은 시간
@@ -160,7 +166,7 @@ namespace Fishwing.Weapon
             tipOffset = lastTip = armAim.TipOffset;
             tipVelocity = weightVelocity = Vector2.zero;
             lastShoulder = shoulder;
-            accumulator = swingAmount = swingTurn = sweptAngle = 0f;
+            accumulator = swingAmount = swingTurn = sweptAngle = smoothAround = 0f;
 
             points = new Vector2[segmentCount + 1];
             prevPoints = new Vector2[segmentCount + 1];
@@ -221,7 +227,7 @@ namespace Fishwing.Weapon
                 trail.enabled = showTrail;
                 trail.emitting = showTrail && Speed > trailMinSpeed;
                 trail.time = trailTime;
-                trail.widthMultiplier = trailWidth;
+                trail.widthMultiplier = trailWidth * (1f + armAim.BurstAmount * swingAmount); // 순간 가속이 눈에 보이게 최대 두 배로 굵어진다
             }
         }
         #endregion
@@ -252,7 +258,7 @@ namespace Fishwing.Weapon
                 float apart = Vector2.Dot(weightVelocity - shoulderVelocity - tipVelocity, ropeDir); // 멀어지는 속도
                 if (apart > 0f) weightVelocity -= ropeDir * Mathf.Min(apart, linePull * dt);
             }
-            float cap = attackMaxWeightSpeed * Mathf.Lerp(armAim.NormalSpeedRatio, 1f, armAim.PowerAmount);
+            float cap = attackMaxWeightSpeed * Mathf.Lerp(armAim.NormalSpeedRatio, 1f, armAim.PowerAmount) * armAim.BurstRatio;
             weightVelocity = Vector2.ClampMagnitude(weightVelocity, cap);
             MoveWeight(weightVelocity * dt);
 
@@ -277,12 +283,15 @@ namespace Fishwing.Weapon
         /// 휘두르는지는 낚싯대 끝 속도와 마우스 속도(PlayerArmAim.SwingSpeed) 중 작은 쪽으로 본다. 걸어서 조준점이 바뀐 것은 휘두르기가 아니다.
         /// 빠르더라도 조금만 돌았으면(sweptAngle) 약하게 건다. 살짝 튕긴 것과 크게 휘두른 것을 구분하기 위해서다.
         /// 휘두르는 방향으로는 밀기만 하고 붙잡지 않아서, 낚싯대가 멈춰도 찌는 관성으로 마저 날아간다.
+        /// 좌클릭 순간 가속(PlayerArmAim.BurstAmount)도 여기서 건다. 휘두르는 중(swingAmount)에만 걸려서 가만히 있을 때는 튀지 않는다.
         /// </summary>
         private void ApplySwing(Vector2 shoulder, Vector2 shoulderVelocity)
         {
             float reach = Mathf.Max(0.1f, tipOffset.magnitude); // 어깨에서 낚싯대 끝까지
             Vector2 outward = tipOffset / reach; // 낚싯대가 뻗은 방향
-            float around = outward.x * tipVelocity.y - outward.y * tipVelocity.x; // 어깨를 도는 속도(유닛/초, 반시계 +)
+            float aroundNow = outward.x * tipVelocity.y - outward.y * tipVelocity.x; // 이번 단계에 어깨를 도는 속도(유닛/초, 반시계 +)
+            smoothAround = Mathf.Lerp(aroundNow, smoothAround, Mathf.Exp(-StepTime / TurnSmoothTime));
+            float around = smoothAround;
             float want = Mathf.InverseLerp(swingStartSpeed, swingFullSpeed, Mathf.Min(Mathf.Abs(around), armAim.SwingSpeed) / armAim.WeightSpeedRatio); // 무거워서 느린 만큼 기준도 낮춘다
             if (want <= 0f || around * sweptAngle < 0f) sweptAngle = 0f;
             else sweptAngle += around / reach * StepTime;
@@ -305,6 +314,8 @@ namespace Fishwing.Weapon
             float along = Vector2.Dot(change, forward);
             if (along < 0f) change -= forward * along; // 앞서가는 찌를 붙잡지 않는다
             weightVelocity += Vector2.ClampMagnitude(change, swingForce * swingAmount * StepTime);
+            float burst = armAim.BurstAmount * Mathf.InverseLerp(0f, BurstFullSwing, swingAmount); // 좌클릭 순간 가속. 약한 스윙에서도 확 느껴지게 빨리 최대가 된다
+            weightVelocity += forward * (burstForce * burst * StepTime);
         }
         #endregion
 
