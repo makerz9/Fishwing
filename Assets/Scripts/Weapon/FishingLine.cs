@@ -49,8 +49,10 @@ namespace Fishwing.Weapon
         [SerializeField] private float weightMass = 300f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
         [SerializeField] private float gravity = 30f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
         [SerializeField, Range(0f, 30f)] private float linkDrag = 2f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
-        [Tooltip("추의 최고 속도(유닛/초). 팔이 빠르고 줄이 길어도 추가 눈에 보이는 속도로 날아가게 막는다. 0 = 제한 없음")]
-        [SerializeField] private float maxWeightSpeed = 45f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 너무 빨라지는 것을 막는다
+        [Tooltip("평소 추의 최고 속도(유닛/초). 팔이 빠르고 줄이 길어도 추가 눈에 보이는 속도로 날아가게 막는다. 0 = 제한 없음")]
+        [SerializeField] private float normalMaxWeightSpeed = 25f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 너무 빨라지는 것을 막는다
+        [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 0 = 제한 없음")]
+        [SerializeField] private float powerMaxWeightSpeed = 65f; // 공격할 때는 더 세게 날아가게
         [SerializeField, Range(0f, 30f)] private float weightDrag = 0f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
@@ -90,6 +92,7 @@ namespace Fishwing.Weapon
         private float[] invMass; // 각 점의 1/무게. 0번은 낚싯대에 고정이라 0. 플레이 중 Inspector 값 변경을 반영하려고 매 단계 다시 채운다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 끝 오브젝트 충돌 검사 결과 재사용 배열
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
+        private Fishwing.Player.PlayerArmAim armAim; // 빠른 스윙 정도(PowerAmount)를 읽어 올 곳. 낚싯대 끝의 부모에서 찾는다
         private TrailRenderer trail; // 추 잔상. showTrail이 켜져 있으면 Awake에서 만든다
         private bool appliedCollideWithPlayer; // 마지막으로 적용한 collideWithPlayer. Inspector에서 바꾸면 다시 적용하려고
         private Vector2[] guide; // 이번 단계 가이드 모양(각 점이 있어야 할 위치)
@@ -127,6 +130,7 @@ namespace Fishwing.Weapon
             groundFilter.SetLayerMask(groundMask);
             ApplyPlayerCollision();
             SetupTrail();
+            if (rodTip != null) armAim = rodTip.GetComponentInParent<Fishwing.Player.PlayerArmAim>();
 
             if (rodTip == null)
             {
@@ -270,8 +274,14 @@ namespace Fishwing.Weapon
                     }
                     velocity += push;
                 }
-                if (i == last && maxWeightSpeed > 0f)
-                    velocity = Vector2.ClampMagnitude(velocity, maxWeightSpeed * dt); // 추 최고 속도 제한 (중력은 아래에서 따로 더함)
+                if (i == last)
+                {
+                    float power = armAim != null ? armAim.PowerAmount : 0f;
+                    bool noLimit = (power < 0.5f ? normalMaxWeightSpeed : powerMaxWeightSpeed) <= 0f;
+                    float maxSpeed = Mathf.Lerp(normalMaxWeightSpeed, powerMaxWeightSpeed, power);
+                    if (!noLimit && maxSpeed > 0f)
+                        velocity = Vector2.ClampMagnitude(velocity, maxSpeed * dt); // 추 최고 속도 제한 (중력은 아래에서 따로 더함)
+                }
                 prevPoints[i] = points[i];
                 points[i] += velocity + gravityStep;
             }
