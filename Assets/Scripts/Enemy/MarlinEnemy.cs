@@ -32,8 +32,12 @@ namespace Fishwing.Enemy
         [SerializeField] private float swimSpeed = 7f; // 걷는 플레이어(9.6)보다 조금 느리게. 따돌릴 수도 있게
 
         [Header("조준과 도약")]
-        [Tooltip("도약을 시작하는, 플레이어와의 최소 가로 거리(유닛). 멀수록 오래 날아 보고 대비할 시간이 길다")]
-        [SerializeField] private float pounceDistance = 10f; // 화면 가로(19.2)의 절반쯤. 화면 끝에서 솟아오르게
+        [Tooltip("도약을 시작하는, 플레이어와의 최소 가로 거리(유닛). 이보다 가까우면 바로 밑에서 솟아 거의 수직으로 떨어진다")]
+        [SerializeField] private float pounceMinDistance = 2f; // 가까이 있어도 바로 덮치게. 0이면 발밑에서 솟아 머리 위로 떨어진다
+        [Tooltip("플레이어가 이 가로 거리(유닛) 안이면 그 자리(발판 밑이어도)에서 바로 솟아 덮친다. 밖이면 발판 바깥 물로 가서 멀리서 덮친다")]
+        [SerializeField] private float closeRange = 6f; // 화면 가로(19.2)의 3분의 1쯤
+        [Tooltip("쉬는 시간이 끝나고 이 시간(초)이 지나도 자리를 못 잡으면 있는 자리에서 바로 덮친다")]
+        [SerializeField] private float maxChaseTime = 1.5f; // 헤엄(7)이 플레이어(9.6)보다 느려 자리를 영영 못 잡을 수 있다
         [Tooltip("켜면 위에 발판이 없는 물에서만 솟아오른다. 끄면 발판 밑에서도 뚫고 나온다")]
         [SerializeField] private bool launchOutsidePlatform = true;
         [Tooltip("물 표면에 올라와 떨면서 조준하는 시간(초). 플레이어가 피할 신호")]
@@ -205,8 +209,9 @@ namespace Fishwing.Enemy
 
         #region SwimStep - 물속에서 자리 잡기
         /// <summary>
-        /// 플레이어 옆 pounceDistance 자리로 헤엄쳐 가고, 쉬는 시간이 끝났으면 조준을 시작한다. FixedUpdate가 호출한다.
-        /// 이유: 지금 있는 쪽에서 도약해야 플레이어가 물속 그림자를 보고 어느 쪽에서 올지 알 수 있다.
+        /// 가까운 솟아오를 자리(LaunchX)로 헤엄쳐 가고, 쉬는 시간이 끝났으면 조준을 시작한다. FixedUpdate가 호출한다.
+        /// 플레이어가 closeRange 안이면 자리를 찾지 않고 그 자리에서 바로 솟는다. maxChaseTime이 지나도 마찬가지.
+        /// 이유: 헤엄(7)이 플레이어(9.6)보다 느려서 정해진 자리를 맞추게 하면 플레이어가 움직이는 동안 공격하지 못한다.
         /// </summary>
         private void SwimStep(float dt)
         {
@@ -218,27 +223,38 @@ namespace Fishwing.Enemy
             rb.MovePosition(next);
             SetPose(0f);
 
-            bool inPlace = Mathf.Abs(next.x - targetX) < 0.3f && Mathf.Abs(next.y - SwimY) < 0.3f;
-            if (inPlace && cooldown <= 0f) Enter(State.Aim);
+            float dx = Mathf.Abs(next.x - player.position.x); // 플레이어와의 가로 거리
+            bool closeReady = dx >= pounceMinDistance && dx < closeRange; // 가까우면 그 자리(발판 밑이어도)에서 바로 덮친다
+            bool farReady = Mathf.Abs(next.x - targetX) < 1f; // 멀면 발판 바깥 자리에 닿자마자 덮친다
+            bool waitedTooLong = cooldown < -maxChaseTime && dx >= pounceMinDistance;
+            if (cooldown <= 0f && Mathf.Abs(next.y - SwimY) < 0.3f && (closeReady || farReady || waitedTooLong)) Enter(State.Aim);
         }
         #endregion
 
         #region LaunchX - 솟아오를 자리 고르기
         /// <summary>
-        /// 플레이어에게서 pounceDistance 이상 떨어지고, 위에 발판이 없는 물 위 x를 고른다. 지금 쪽(side)을 먼저 보고, 없으면 반대쪽을 본다. SwimStep이 호출한다.
-        /// 이유: 발판 밑에서 뚫고 나오면 어디서 올지 안 보인다. 발판 바깥 물에서 솟아야 멀리서부터 날아오는 게 보여 대비할 수 있다.
+        /// 플레이어 양옆에서 pounceMinDistance 이상 떨어지고 위에 발판이 없는 물 위 x를 하나씩 찾아, 지금 청새치와 가까운 쪽을 고른다. SwimStep이 호출한다.
+        /// 이유: 멀리 헤엄쳐 간 뒤에야 공격하면 어색하다. 가까운 물에서 바로 솟아야 쉬지 않고 덤빈다.
+        /// 발판 밑에서 뚫고 나오면 어디서 올지 안 보이므로 발판 끝 바깥까지는 간다(launchOutsidePlatform).
         /// </summary>
         private float LaunchX(float px)
         {
-            for (int tryCount = 0; tryCount < 2; tryCount++)
+            float best = Mathf.Clamp(px, swimRangeX.x, swimRangeX.y); // 양쪽 다 없으면 발판 밑에서라도
+            float bestGap = float.MaxValue;
+            for (int dir = -1; dir <= 1; dir += 2)
             {
-                float x = px + side * pounceDistance;
+                float x = px + dir * pounceMinDistance;
                 while (launchOutsidePlatform && IsCovered(x) && x >= swimRangeX.x && x <= swimRangeX.y)
-                    x += side * 0.5f; // 발판 끝을 지날 때까지 바깥으로
-                if (x >= swimRangeX.x && x <= swimRangeX.y) return x;
-                side = -side; // 이쪽은 벽까지 빈 물이 없다
+                    x += dir * 0.5f; // 발판 끝을 지날 때까지 바깥으로
+                if (x < swimRangeX.x || x > swimRangeX.y) continue; // 이쪽은 벽까지 빈 물이 없다
+                float gap = Mathf.Abs(x - rb.position.x);
+                if (gap < bestGap)
+                {
+                    bestGap = gap;
+                    best = x;
+                }
             }
-            return Mathf.Clamp(px + side * pounceDistance, swimRangeX.x, swimRangeX.y); // 양쪽 다 없으면 발판 밑에서라도
+            return best;
         }
 
         /// <summary>
@@ -276,7 +292,7 @@ namespace Fishwing.Enemy
 
         #region Launch - 도약
         /// <summary>
-        /// 멀리서 높이 솟아올라, 꼭대기를 지나 내려오는 길에 플레이어를 덮치도록 속도를 정한다. AimStep이 호출한다.
+        /// 높이 솟아올라, 꼭대기를 지나 내려오는 길에 플레이어를 덮치도록 속도를 정한다. 가까우면 거의 수직으로, 멀면 큰 포물선으로 날아온다. AimStep이 호출한다.
         /// 이유: 위에서 내리꽂아야 극적이고, 오래 날아서 맞받아치기 쉽다. 덮친 뒤에는 그대로 발판을 뚫고 물로 들어간다.
         /// 계산: 꼭대기 높이 = 플레이어 + pounceHeight. 올라가는 속도 = √(2g x 올라갈 높이), 올라가는 시간 = 속도 / g,
         /// 내려오는 시간 = √(2 x 내려올 높이 / g). 가로 속도 = 가로 거리 / (두 시간의 합).
@@ -284,7 +300,7 @@ namespace Fishwing.Enemy
         private void Launch()
         {
             Vector2 from = rb.position;
-            Vector2 target = player != null ? (Vector2)player.position : from + new Vector2(facing * pounceDistance, 2f);
+            Vector2 target = player != null ? (Vector2)player.position : from + new Vector2(facing * closeRange, 2f);
             float apexY = Mathf.Max(target.y, from.y + 1f) + pounceHeight;
             float vy = Mathf.Sqrt(2f * leapGravity * (apexY - from.y));
             float riseTime = vy / leapGravity;
