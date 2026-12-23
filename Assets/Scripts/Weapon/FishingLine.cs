@@ -10,7 +10,7 @@ namespace Fishwing.Weapon
     /// - 끝 오브젝트는 줄 마디보다 무겁게(weightMass) 계산해 철퇴처럼 묵직하게 끌려온다.
     /// - 줄 마디는 공기 저항(linkDrag)을 크게, 끝 오브젝트는 작게(weightDrag) 줘서 줄은 천천히 따라오고 추는 관성으로 날아간다.
     /// - 현실처럼: 줄은 가볍고(linkMass) 추가 무거워(weightMass) 추의 관성이 줄을 끌고 간다. 낚싯대 탄성은 PlayerArmAim이 맡는다.
-    /// - (선택, useSwingGuide) 휘두르는 동안에는 줄을 "낚싯대에서 이어져 뒤로 살짝 휜 곡선" 모양 쪽으로 부드럽게 당긴다(스윙 가이드).
+    /// - (useSwingGuide, 기본 켜짐) 휘두르는 동안에는 줄을 "낚싯대에서 이어져 뒤로 살짝 휜 곡선" 모양 쪽으로 부드럽게 당긴다(스윙 가이드).
     ///   빨리 휘두를수록 더 휘고, 휘두르기가 멈추면 guideFadeTime에 걸쳐 힘이 빠져 다시 순수 물리로 매달린다.
     ///   가만히 있거나 걸을 때, 마우스를 천천히(guideStartSpeed 미만) 움직일 때는 가이드가 0이라 영향이 없다.
     /// - 마디는 당길 때만 길이를 맞춘다(느슨하면 그냥 처진다). 느슨한 줄을 억지로 펴면 지그재그로 꼬이기 때문이다.
@@ -35,28 +35,28 @@ namespace Fishwing.Weapon
 
         [Header("무게와 움직임")]
         [SerializeField] private float linkMass = 1f; // 줄 마디 하나의 무게. 가벼울수록 줄이 잘 휘고 채찍처럼 움직인다
-        [SerializeField] private float weightMass = 3f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
+        [SerializeField] private float weightMass = 300f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
         [SerializeField] private float gravity = 30f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
         [SerializeField, Range(0f, 30f)] private float linkDrag = 2f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
-        [SerializeField, Range(0f, 30f)] private float weightDrag = 0.3f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
+        [SerializeField, Range(0f, 30f)] private float weightDrag = 0f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
         [SerializeField, Range(5f, 180f)] private float maxBendAngle = 180f; // 이웃 마디 사이 최대 꺾임(도). 180 = 제한 없음. 작게 하면 뻣뻣하지만 바닥에서 추가 튈 수 있다
-        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0f; // 줄을 곧게 펴려는 힘. 0 = 끔. 크면 바닥에서 추가 튈 수 있다
+        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0.03f; // 줄을 곧게 펴려는 힘. 0 = 끔. 크면 바닥에서 추가 튈 수 있다
         [SerializeField, Range(0f, 1f)] private float groundFriction = 0.5f; // 끝 오브젝트가 바닥에 닿았을 때 미끄러지는 속도를 줄이는 비율
         [SerializeField] private LayerMask groundMask = ~0; // 끝 오브젝트가 부딪힐 레이어
 
-        [Header("스윙 가이드 (휘두를 때 줄 모양, 기본 꺼짐)")]
+        [Header("스윙 가이드 (휘두를 때 줄 모양)")]
         [Tooltip("켜면 휘두를 때 줄을 곡선 모양으로 억지로 잡아 준다. 끄면 낚싯대 탄성 + 줄 + 추 무게만으로 움직인다(현실 방식)")]
-        [SerializeField] private bool useSwingGuide = false; // 현실 물리로 바꾸면서 기본은 끔
+        [SerializeField] private bool useSwingGuide = true; // 현실 물리 위에 휘두를 때 모양만 살짝 거든다
         [Tooltip("휘두를 때 줄을 곡선 모양으로 당기는 힘. 클수록 줄이 쭉 펴진 채 따라오고, 0이면 가이드 없음")]
-        [SerializeField, Range(0f, 1500f)] private float guideStrength = 200f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기
+        [SerializeField, Range(0f, 1500f)] private float guideStrength = 56f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기
         [Tooltip("낚싯대가 이 회전 속도(도/초)보다 빨라야 가이드가 걸리기 시작한다. 마우스를 천천히 들거나 살짝 움직일 때 추가 혼자 솟구치지 않게")]
         [SerializeField] private float guideStartSpeed = 300f; // 이보다 느린 움직임은 순수 물리로 둔다
         [Tooltip("guideStartSpeed에서 이만큼(도/초) 더 빨라지면 가이드가 100%")]
         [SerializeField] private float guideSpeedRamp = 300f; // 가이드가 갑자기 켜지지 않고 속도에 따라 서서히 걸리게
         [Tooltip("휘두를 때 줄이 뒤로 휘는 최대 각도(도). 줄 전체에 걸쳐 나눠 휜다")]
-        [SerializeField, Range(0f, 180f)] private float maxGuideCurve = 70f; // 곡선 휨 정도의 상한
+        [SerializeField, Range(0f, 180f)] private float maxGuideCurve = 180f; // 곡선 휨 정도의 상한
         [Tooltip("회전 속도에 곱해 휨 각도를 정한다(초). 클수록 빨리 휘두를 때 더 많이 휜다")]
         [SerializeField] private float curvePerSpeed = 0.25f; // 휨 = 회전 속도 x 이 값
         [Tooltip("휘두르기를 멈춘 뒤 가이드가 0이 되기까지 걸리는 시간(초)")]
