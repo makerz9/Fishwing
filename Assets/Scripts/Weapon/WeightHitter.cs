@@ -32,7 +32,7 @@ namespace Fishwing.Weapon
         private readonly Collider2D[] near = new Collider2D[16]; // 충격파 검사 결과 재사용 배열
         private Vector2 lastPosition; // 지난 프레임 찌 위치. 지금 위치까지가 지나간 길이다
 
-        public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾼다
+        public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾸고, 준비 동작에는 0(때리지 않음)으로 둔다
 
         #region Awake - 준비
         /// <summary>
@@ -62,7 +62,7 @@ namespace Fishwing.Weapon
             Vector2 path = (Vector2)transform.position - from; // 이번 프레임에 지나간 길
             lastPosition = transform.position;
             float speed = line.Speed;
-            if (speed < minHitSpeed || path.magnitude > MaxPath) return;
+            if (Power <= 0f || speed < minHitSpeed || path.magnitude > MaxPath) return;
 
             float strength = Mathf.InverseLerp(minHitSpeed, fullHitSpeed, speed); // 맞는 세기(0~1)
             float radius = circle.radius * Mathf.Abs(transform.lossyScale.x) + extraRadius;

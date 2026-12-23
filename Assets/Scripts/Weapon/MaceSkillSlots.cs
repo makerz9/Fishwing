@@ -111,6 +111,7 @@ namespace Fishwing.Weapon
                 hitter.Power = 1f;
                 return;
             }
+            hitter.Power = context.Time < current.StrikeStart ? 0f : current.HitPower; // 준비 동작에 스친 대상을 미리 날려 버리면 정작 칠 때 맞지 않는다
             arm.DriveTo(pose.ArmAngle, pose.Lunge);
             line.DriveWeight(pose, current);
         }
@@ -151,7 +152,6 @@ namespace Fishwing.Weapon
                     Rope = line.RopeLength,
                 };
                 Aim();
-                hitter.Power = skill.HitPower;
                 return;
             }
         }
