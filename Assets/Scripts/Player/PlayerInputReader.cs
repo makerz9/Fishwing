@@ -6,7 +6,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, Space 점프, F 상호작용, Z/X/C 스킬.
+    /// A/D 이동, Space 점프, F 상호작용, Z/X/C 스킬, 마우스 위치(조준).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -18,12 +18,16 @@ namespace Fishwing.Player
         private InputAction jump; // 점프(Space). JumpHeld와 JumpPressed에 쓴다
         private InputAction interact; // 상호작용(F)
         private InputAction[] skills; // 스킬 3개(Z/X/C). 배열 순서가 스킬 번호가 된다
+        private InputAction aim; // 마우스 화면 좌표. PlayerArmAim이 팔을 돌릴 방향을 정할 때 읽는다
 
         /// <summary>-1(왼쪽) ~ 1(오른쪽)</summary>
         public float MoveX => move != null ? move.ReadValue<float>() : 0f; // 좌우 입력값. PlayerController2D가 이동 속도를 정할 때 읽는다
 
         /// <summary>점프 키를 누르고 있는 중인지</summary>
         public bool JumpHeld => jump != null && jump.IsPressed(); // 점프 높이 조절용. PlayerController2D가 읽는다
+
+        /// <summary>마우스의 화면 좌표(픽셀)</summary>
+        public Vector2 AimScreenPosition => aim != null ? aim.ReadValue<Vector2>() : Vector2.zero; // 팔 조준용. PlayerArmAim이 월드 좌표로 바꿔 쓴다
 
         public event Action JumpPressed; // 점프를 누른 순간 알림. PlayerController2D가 구독
         public event Action InteractPressed; // 상호작용을 누른 순간 알림. PlayerActionSlots가 구독
@@ -49,6 +53,7 @@ namespace Fishwing.Player
             move = map.FindAction("Move", true);
             jump = map.FindAction("Jump", true);
             interact = map.FindAction("Interact", true);
+            aim = map.FindAction("Aim", true);
             skills = new[]
             {
                 map.FindAction("Skill1", true),
