@@ -75,6 +75,7 @@ namespace Fishwing.Weapon
         private Vector2[] guide; // 이번 단계 가이드 모양(각 점이 있어야 할 위치)
         private Vector2[] guidePrev; // 직전 단계 가이드 모양. 차이가 곧 가이드가 움직이는 속도가 된다
         private float lastRodAngle; // 지난 프레임 낚싯대 방향(도). 회전 속도 계산용
+        private float rodAngleTime; // lastRodAngle 이후 지난 실제 시간(초). 회전 속도를 프레임 시간으로 나누려고
         private float guideAmount; // 지금 가이드 세기(0~1)
         private float guideCurve; // 지금 휨 각도(도, 부호 있음)
         private float swingSign = 1f; // 마지막으로 휘두른 방향(+1 반시계, -1 시계). 가이드가 이 방향으로만 밀게 한다
@@ -133,6 +134,7 @@ namespace Fishwing.Weapon
             line.positionCount = count;
             lastTipPosition = tip;
             lastRodAngle = RodAngle();
+            rodAngleTime = 0f;
             guide = new Vector2[count];
             guidePrev = null; // 첫 단계에서 지금 가이드로 채운다
             guideAmount = 0f;
@@ -166,7 +168,10 @@ namespace Fishwing.Weapon
             Vector2 weightBefore = points[last];
             float rodAngle = RodAngle();
             float rodTurn = Mathf.DeltaAngle(lastRodAngle, rodAngle);
-            float omega = steps > 0 ? rodTurn / (steps * StepTime) : 0f; // 낚싯대 회전 속도(도/초, 부호 있음)
+            rodAngleTime += Time.deltaTime;
+            // 낚싯대 회전 속도(도/초, 부호 있음). 계산 단계 수가 아니라 실제 지난 시간으로 나눠야
+            // 100/144Hz처럼 프레임마다 단계 수가 들쭉날쭉할 때 속도가 튀어 가이드가 잘못 켜지지 않는다.
+            float omega = steps > 0 && rodAngleTime > 0f ? rodTurn / rodAngleTime : 0f;
             for (int s = 1; s <= steps; s++)
             {
                 float t = (float)s / steps;
@@ -177,6 +182,7 @@ namespace Fishwing.Weapon
             {
                 lastTipPosition = tip; // 계산한 단계가 없으면 움직임을 다음 프레임으로 넘긴다
                 lastRodAngle = rodAngle;
+                rodAngleTime = 0f;
             }
 
             if (steps > 0) WeightVelocity = (points[last] - weightBefore) / (steps * StepTime);
