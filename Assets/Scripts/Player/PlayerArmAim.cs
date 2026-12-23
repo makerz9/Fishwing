@@ -18,7 +18,7 @@ namespace Fishwing.Player
         [SerializeField] private Transform armPivot; // 어깨 위치의 회전축. 팔 그림과 낚싯대가 이 아래에 붙는다
         [SerializeField] private Transform rod; // 팔 끝에 붙은 낚싯대. 팔보다 늦게 따라오게 회전을 따로 준다. 비우면 늦춤 없이 팔과 같이 돈다
         [Tooltip("낚싯대가 팔을 따라오는 데 걸리는 시간(초). 클수록 낚싯대가 휘청이고 줄이 느긋하게 움직인다")]
-        [SerializeField, Range(0f, 0.5f)] private float rodLagTime = 0.15f; // 낚싯대 휘청임 정도
+        [SerializeField, Range(0f, 0.5f)] private float rodLagTime = 0.18f; // 낚싯대 휘청임 정도
         [SerializeField] private Camera aimCamera; // 마우스 좌표를 월드 좌표로 바꿀 카메라. 비우면 Camera.main
         [Tooltip("팔이 1초에 돌 수 있는 최대 각도. 작을수록 무겁게 느껴진다")]
         [SerializeField] private float maxTurnSpeed = 1080f; // 휘두르기 손맛 조절용 (도/초)
@@ -27,6 +27,8 @@ namespace Fishwing.Player
         [SerializeField] private bool flipWhenAimingLeft = true; // 왼쪽을 볼 때 팔을 뒤집어 낚싯대가 뒤집혀 보이지 않게 한다
         [Tooltip("좌우로 뒤집는 속도. 1초에 scale이 바뀌는 양 (2 = 뒤집기 전체가 1초)")]
         [SerializeField] private float flipSpeed = 12f; // 한 번에 뒤집으면 낚싯대 끝이 순간이동해 줄 끝 추가 튕기므로 천천히 뒤집는다
+
+        private float flip = 1f; // 1 = 오른쪽 자세, -1 = 왼쪽 자세. 사이 값은 뒤집는 중. 낚싯대 꺾임 방향에 곱한다
 
         private PlayerInputReader input; // 마우스 화면 좌표를 읽어 오는 곳
         private float currentAngle; // 지금 팔 각도(도, 0 = 오른쪽, 반시계 방향이 +)
@@ -96,9 +98,7 @@ namespace Fishwing.Player
             if (flipWhenAimingLeft)
             {
                 bool left = Mathf.Abs(Mathf.DeltaAngle(currentAngle, 0f)) > 90f;
-                Vector3 s = armPivot.localScale;
-                s.y = Mathf.MoveTowards(s.y, left ? -1f : 1f, flipSpeed * Time.deltaTime);
-                armPivot.localScale = s;
+                flip = Mathf.MoveTowards(flip, left ? -1f : 1f, flipSpeed * Time.deltaTime);
             }
 
             UpdateRodLag();
@@ -111,16 +111,18 @@ namespace Fishwing.Player
         /// FishingLine은 낚싯대 끝(RodTip)을 줄 시작점으로 쓰므로, 줄도 이 휘청임을 그대로 받는다.
         /// 이유: 줄 시작점만 따로 늦추면 줄이 낚싯대 끝에서 떨어져 보인다. 낚싯대 자체를 늦춰야 그림과 줄이 맞는다.
         /// 팔과 같은 "바로 위 기준" 각도로 계산해서, 낚싯대도 발밑으로 돌아가지 않는다.
-        /// 팔이 좌우로 뒤집혀 있으면(scale.y 음수) 자식 회전이 거울처럼 반대로 보이므로 scale.y를 곱해 방향을 맞춘다.
+        /// 좌우 뒤집기는 ArmPivot의 scale이 아니라 낚싯대 꺾임 각도(rodBaseTilt x flip)로 한다.
+        /// scale.y를 1 -> 0 -> -1로 바꾸면 0을 지날 때 낚싯대가 팔 위로 납작해져 끝이 튀고, 그 힘으로 추가 여러 바퀴 돈다.
+        /// 나중에 그림을 좌우 반전해야 하면 SpriteRenderer.flipY처럼 그림만 뒤집고, RodTip의 부모 scale은 건드리지 않는다.
         /// </summary>
         private void UpdateRodLag()
         {
-            if (rod == null) return;
+            if (rod == null) return; // rod가 없으면 좌우 뒤집기도 하지 않는다
             rodFromUp = rodLagTime > 0f
                 ? Mathf.SmoothDamp(rodFromUp, currentFromUp, ref rodVelocity, rodLagTime)
                 : currentFromUp;
             float lag = rodFromUp - currentFromUp; // 팔보다 뒤처진 각도
-            rod.localRotation = Quaternion.Euler(0f, 0f, rodBaseTilt + lag * armPivot.localScale.y);
+            rod.localRotation = Quaternion.Euler(0f, 0f, rodBaseTilt * flip + lag);
         }
         #endregion
     }
