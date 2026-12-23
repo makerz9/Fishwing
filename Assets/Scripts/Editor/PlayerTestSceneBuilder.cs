@@ -42,10 +42,7 @@ namespace Fishwing.EditorTools
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             ApplyResolutionSettings();
-            Sprite square = GetOrCreateSquareSprite();
-            PhysicsMaterial2D noFriction = GetOrCreateNoFrictionMaterial();
-            var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
-            if (actions == null)
+            if (AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath) == null)
             {
                 Debug.LogError($"입력 액션 파일이 없습니다: {InputActionsPath}");
                 return;
@@ -55,6 +52,11 @@ namespace Fishwing.EditorTools
             if (File.Exists(ScenePath)) AssetDatabase.DeleteAsset(ScenePath);
             AssetDatabase.CopyAsset(TemplateScenePath, ScenePath);
             Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            // OpenScene(Single)이 아직 참조되지 않은 에셋을 언로드하므로, 에셋은 씬을 연 뒤에 로드한다.
+            Sprite square = GetOrCreateSquareSprite();
+            PhysicsMaterial2D noFriction = GetOrCreateNoFrictionMaterial();
+            var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
 
             var level = new GameObject("Level").transform;
             BuildLevel(level, square);
