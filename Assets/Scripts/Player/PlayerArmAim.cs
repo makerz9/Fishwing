@@ -78,8 +78,8 @@ namespace Fishwing.Player
         private float smoothMouseSpeed; // 짧게 평균 낸 마우스 속도(유닛/초)
         private float recentMouseSpeed; // 최근 마우스 속도의 최고값. swingMemory에 걸쳐 줄어든다
         private float powerAmount; // 지금 빠른 스윙 정도(0 = 평소, 1 = 우클릭)
-        private float rodLength = 1.8f; // 손에서 낚싯대 끝까지 길이. 시작할 때 RodTip 위치로 잰다
-        private float reach = 2.7f; // 어깨에서 낚싯대 끝까지 거리. 시작할 때 팔 길이, 낚싯대 길이, 꺾인 각도로 계산한다
+        private float rodLength = 1.44f; // 손에서 낚싯대 끝까지 길이. 시작할 때 RodTip 위치로 잰다
+        private float reach = 2.33f; // 어깨에서 낚싯대 끝까지 거리. 시작할 때 팔 길이, 낚싯대 길이, 꺾인 각도로 계산한다
         private float tipLead; // 팔 방향과 낚싯대 끝 방향 사이 각도(도). 낚싯대가 꺾여 있어서 생긴다
         private float burstTimer = -100f; // 순간 가속이 끝날 때까지 남은 시간(초). 0 이하면 꺼진 상태이고, 끝난 뒤 지난 시간도 여기서 읽는다
         private float burstCooldownLeft; // 순간 가속을 다시 쓸 수 있을 때까지 남은 시간(초)

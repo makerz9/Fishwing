@@ -9,6 +9,7 @@ namespace Fishwing.Weapon
     /// - 휘두르기(ApplySwing): 마우스로 빠르게 휘두를 때만, 줄이 낚싯대 방향으로 펴져 살짝 뒤처지며 함께 돌게 돕는다.
     ///   이 힘이 없으면 찌가 축 처져 끌려오기만 한다. 목표 속도가 낚싯대가 도는 속도에 맞춰져 있고 힘에도 한계가 있어서,
     ///   살짝 움직이거나 걸을 때는 켜지지 않고, 켜져도 휘두른 것보다 빠르게 튀어 나가지 않는다.
+    /// - 줄 길이(UpdateLength): 마우스 스크롤로 minLength~maxLength 사이에서 바꾼다. 스킬을 쓰는 동안에는 멈췄다가 끝나면 이어서 바뀐다.
     /// - 스킬(DriveWeight): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 자리로 찌를 끌고 간다. 이때 휘두르기와 순간 가속은 쉰다.
     /// - 줄 그림: 낚싯대 끝과 찌 사이를 잇는 가벼운 점들이다. 출렁이기만 하고 찌에는 힘을 주지 않는다.
     /// - 바닥과 벽: 찌만 부딪힌다. 위에서 세게 떨어지면 메이스처럼 박힌다.
@@ -44,7 +45,15 @@ namespace Fishwing.Weapon
         [SerializeField] private float faceAngleOffset = 90f; // 지금 붙인 물고기 그림은 머리가 아래(-Y)를 향하도록 놓여 있다
 
         [Header("줄")]
-        [SerializeField] private float ropeLength = 2f; // 줄 전체 길이(유닛). 낚싯대를 들면 찌가 바닥에서 떨어질 만큼 짧아야 손을 따라 움직인다(3.6일 때는 늘 바닥에 끌렸다). 물고기 데이터가 생기면 물고기마다 바꾼다
+        [SerializeField] private float ropeLength = 2f; // 원하는 줄 길이(유닛). 스크롤이 이 값을 바꾸고 실제 길이(currentLength)가 따라간다. 낚싯대를 들면 찌가 바닥에서 떨어질 만큼 짧아야 손을 따라 움직인다(3.6일 때는 늘 바닥에 끌렸다). 물고기 데이터가 생기면 물고기마다 바꾼다
+        [Tooltip("스크롤로 줄일 수 있는 가장 짧은 줄 길이(유닛)")]
+        [SerializeField] private float minLength = 1f; // 더 짧으면 찌가 낚싯대 끝에 붙어 휘두르는 맛이 없다
+        [Tooltip("스크롤로 늘릴 수 있는 가장 긴 줄 길이(유닛)")]
+        [SerializeField] private float maxLength = 5f; // 더 길면 찌르기가 화면 밖까지 나간다
+        [Tooltip("스크롤 한 칸에 바뀌는 줄 길이(유닛). 음수면 스크롤 방향이 반대가 된다")]
+        [SerializeField] private float scrollStep = 0.5f; // 위로 굴리면 길어진다. 1에서 5까지 여덟 칸
+        [Tooltip("줄이 실제로 풀리고 감기는 속도(유닛/초)")]
+        [SerializeField] private float reelSpeed = 10f; // 한 번에 바꾸면 찌가 순간이동한 것처럼 툭 끌려온다
         [SerializeField, Range(2, 40)] private int segmentCount = 14; // 줄 그림의 마디 수. 많을수록 부드럽게 휜다
 
         [Header("무게와 움직임")]
@@ -86,6 +95,7 @@ namespace Fishwing.Weapon
         [SerializeField] private float burstPush = 1500f; // 0.05초 안에 최고 속도가 되게. 350일 때는 스윙이 끝날 때까지도 다 빨라지지 못했다
         [SerializeField] private Color burstTrailColor = new Color(1f, 0.85f, 0.2f, 0.95f); // 순간 가속 동안의 잔상 색. 터진 순간이 눈에 보이게
 
+        private const float TeleportDistance = 2f; // 어깨가 한 프레임에 이보다 멀리 가면(유닛) 리스폰으로 보고 줄을 다시 늘어뜨린다. 줄 길이로 재면 줄이 짧을 때 잘못 걸린다
         private const float DriveFollow = 30f; // 스킬이 정한 자리로 찌가 다가가는 빠르기(1/초)
         private const float SwingFollow = 14f; // 찌가 펴진 위치로 다가가는 빠르기(1/초)
         private const float TurnSmoothTime = 0.03f; // 낚싯대가 도는 속도를 평균 내는 시간(초). 프레임이 높으면 한 프레임만 느려져도 휘두르기가 끊겨 보이는 것을 막는다
@@ -103,6 +113,7 @@ namespace Fishwing.Weapon
         private LineRenderer line; // 눈에 보이는 줄
         private TrailRenderer trail; // 찌 잔상
         private Fishwing.Player.PlayerArmAim armAim; // 낚싯대 끝 위치와 휘두르는 속도를 알려 주는 곳. 찌 무게를 여기에 넣어 준다
+        private Fishwing.Player.PlayerInputReader input; // 마우스 스크롤을 읽어 오는 곳
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 충돌 검사 결과 재사용 배열
         private bool appliedCollideWithPlayer; // 마지막으로 적용한 collideWithPlayer. 바뀌면 다시 적용하려고
@@ -125,6 +136,7 @@ namespace Fishwing.Weapon
         private Vector2 lastPlace; // 지난 계산 때 찌 자리. 사이를 잘게 나눠 따라가려고 기억한다
         private Vector2 stepPlace; // 이번 단계의 찌 자리
         private Vector2 placeVelocity; // 찌 자리가 움직이는 속도(유닛/초)
+        private float currentLength; // 지금 실제 줄 길이(유닛). ropeLength까지 reelSpeed로 따라간다
         private float extraRope; // 스킬이 더 풀어 준 줄 길이(유닛)
         private float stepReach; // 이번 단계의 어깨에서 낚싯대 끝까지 거리. 찌르기가 팔을 내밀 때 바뀐다
         private MaceSkill driveSkill; // 지금 찌를 끌고 가는 스킬. 힘, 최고 속도, 잔상 색을 읽는다
@@ -134,8 +146,8 @@ namespace Fishwing.Weapon
 
         public event System.Action<Vector2> Landed; // 찌가 바닥에 세게 박힌 순간 위치와 함께 알림. MaceSkillSlots가 내려찍기에 쓴다
         public Fishwing.Player.PlayerArmAim Arm => armAim; // 이 찌를 휘두르는 팔. MaceSkillSlots가 읽는다
-        public float RopeLength => ropeLength; // 평소 줄 길이. 스킬이 찌 자리를 정할 때 읽는다
-        private float CurrentRope => ropeLength + extraRope; // 지금 줄 길이. 찌르기 때는 더 길다
+        public float RopeLength => currentLength; // 지금 줄 길이. 스킬이 찌 자리를 정할 때 읽는다
+        private float CurrentRope => currentLength + extraRope; // 지금 줄 길이. 찌르기 때는 더 길다
         public Rigidbody2D Body => rb; // 찌의 물리. 공격 판정에서 읽을 예정
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
         public float Speed => weightVelocity.magnitude; // 찌 속력. 공격력 계산에서 읽을 예정
@@ -165,6 +177,8 @@ namespace Fishwing.Weapon
                 enabled = false;
                 return;
             }
+            input = armAim.GetComponent<Fishwing.Player.PlayerInputReader>();
+            currentLength = Mathf.Clamp(ropeLength, minLength, maxLength);
             // 플레이어 몸, 팔, 낚싯대의 충돌체는 모두 통과하도록 자동으로 넣는다
             var list = new System.Collections.Generic.List<Collider2D>(armAim.GetComponentsInChildren<Collider2D>(true));
             if (ignoreColliders != null)
@@ -191,9 +205,9 @@ namespace Fishwing.Weapon
             prevPoints = new Vector2[segmentCount + 1];
             Vector2 tip = shoulder + tipOffset;
             for (int i = 0; i <= segmentCount; i++)
-                points[i] = prevPoints[i] = tip + Vector2.down * (ropeLength * i / segmentCount);
+                points[i] = prevPoints[i] = tip + Vector2.down * (currentLength * i / segmentCount);
             weightPosition = tip;
-            MoveWeight(Vector2.down * ropeLength); // 바닥이 가까우면 바닥 위에 놓이게 충돌을 보며 내린다
+            MoveWeight(Vector2.down * currentLength); // 바닥이 가까우면 바닥 위에 놓이게 충돌을 보며 내린다
             weightVelocity = Vector2.zero;
             line.positionCount = segmentCount + 1;
             if (trail != null) trail.Clear(); // 순간이동한 자국이 잔상으로 남지 않게
@@ -209,9 +223,10 @@ namespace Fishwing.Weapon
         private void LateUpdate()
         {
             if (appliedCollideWithPlayer != collideWithPlayer) ApplyPlayerCollision(); // 플레이 중 Inspector에서 바꾼 경우
+            UpdateLength();
 
             Vector2 shoulder = armAim.ShoulderPosition;
-            if (!initialized || points.Length != segmentCount + 1 || (shoulder - lastShoulder).sqrMagnitude > ropeLength * ropeLength)
+            if (!initialized || points.Length != segmentCount + 1 || (shoulder - lastShoulder).sqrMagnitude > TeleportDistance * TeleportDistance)
                 ResetRope(shoulder);
 
             accumulator += Time.deltaTime;
@@ -265,6 +280,22 @@ namespace Fishwing.Weapon
             }
             if (!driven) extraRope = Mathf.MoveTowards(extraRope, 0f, PullBackSpeed * Time.deltaTime); // 찌르기가 끊겨도 줄은 원래 길이로
             driven = false;
+        }
+        #endregion
+
+        #region UpdateLength - 스크롤로 줄 길이 바꾸기
+        /// <summary>
+        /// 스크롤한 만큼 원하는 길이(ropeLength)를 바꾸고, 실제 길이를 reelSpeed로 따라가게 한다. LateUpdate가 계산 전에 매 프레임 호출한다.
+        /// 스크롤 값은 PlayerInputReader.LineScroll에서 읽고, 바뀐 길이는 휘두르기와 다음 스킬(MaceSkillSlots)에 그대로 쓰인다.
+        /// 이유: 스킬은 시작할 때의 줄 길이로 길을 정하므로, 도중에 줄이 바뀌면 찌가 길에서 벗어나 튄다. 그래서 굴린 것은 기억만 하고 끝난 뒤에 바꾼다.
+        /// </summary>
+        private void UpdateLength()
+        {
+            float scroll = input.LineScroll; // 이번 프레임에 굴린 칸 수(위 +)
+            if (scroll != 0f) SetLineLength(ropeLength + scroll * scrollStep);
+            if (driven) return;
+            float goal = Mathf.Clamp(ropeLength, minLength, maxLength); // Inspector에서 범위 밖 값을 넣은 경우도 막는다
+            currentLength = Mathf.MoveTowards(currentLength, goal, reelSpeed * Time.deltaTime);
         }
         #endregion
 
@@ -349,7 +380,7 @@ namespace Fishwing.Weapon
             float lag = -turnSign * swingLag * Mathf.Deg2Rad; // 도는 방향의 반대쪽으로 뒤처진다
             Vector2 lineDir = new Vector2(outward.x * Mathf.Cos(lag) - outward.y * Mathf.Sin(lag),
                                           outward.x * Mathf.Sin(lag) + outward.y * Mathf.Cos(lag));
-            Vector2 place = tipOffset + lineDir * ropeLength; // 찌가 있어야 할 자리(어깨 기준)
+            Vector2 place = tipOffset + lineDir * currentLength; // 찌가 있어야 할 자리(어깨 기준)
             Vector2 placeVelocity = new Vector2(-place.y, place.x) * swingTurn; // 그 자리가 원을 그리는 속도
             Vector2 toPlace = place - (weightPosition - shoulder);
             Vector2 change = placeVelocity + toPlace * SwingFollow - (weightVelocity - shoulderVelocity); // 바꿔야 할 속도
@@ -484,7 +515,7 @@ namespace Fishwing.Weapon
                 prevPoints[i] = points[i];
                 points[i] += velocity + fall;
             }
-            float segment = Mathf.Max(ropeLength, (weightPosition - tip).magnitude) / last; // 마디 하나의 길이
+            float segment = Mathf.Max(currentLength, (weightPosition - tip).magnitude) / last; // 마디 하나의 길이
             for (int iter = 0; iter < 12; iter++)
             {
                 for (int i = 0; i < last; i++)
@@ -590,11 +621,11 @@ namespace Fishwing.Weapon
 
         #region SetLineLength - 줄 길이 바꾸기
         /// <summary>
-        /// 줄 길이를 바꾼다. 물고기를 낚아 무기가 바뀔 때 물고기 데이터에서 호출할 예정이다. (아직 호출하는 곳 없음)
-        /// 다음 계산부터 반영된다.
+        /// 원하는 줄 길이를 minLength~maxLength 안에서 바꾼다. UpdateLength(스크롤)가 호출하고, 나중에 물고기 데이터에서도 호출할 예정이다.
+        /// 실제 길이는 reelSpeed로 서서히 따라간다.
         /// 이유: 값을 직접 열지 않고 함수로만 바꾸게 해 어디서 바꾸는지 찾기 쉽게 한다.
         /// </summary>
-        public void SetLineLength(float length) => ropeLength = Mathf.Max(0.1f, length);
+        public void SetLineLength(float length) => ropeLength = Mathf.Clamp(length, minLength, maxLength);
         #endregion
     }
 }
