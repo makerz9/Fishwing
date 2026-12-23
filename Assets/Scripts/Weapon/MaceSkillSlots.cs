@@ -1,0 +1,222 @@
+using Fishwing.Player;
+using UnityEngine;
+
+namespace Fishwing.Weapon
+{
+    /// <summary>
+    /// 찌(물고기)에 달린 스킬 두 칸. 1번 칸은 좌클릭, 2번 칸은 우클릭으로 쓰고, 꾹 누르면 준비되는 대로 반복한다.
+    /// - 칸에는 MaceSkill 에셋을 넣는다. 플레이 중에는 Z(1번 칸)와 X(2번 칸)로 바꿔 가며 비교할 수 있다.
+    /// - 스킬이 정한 자세를 PlayerArmAim.DriveTo(팔)와 FishingLine.DriveWeight(찌)에 매 프레임 전달한다.
+    /// - 칸을 비우면 그 버튼은 원래 기능(좌클릭 순간 가속, 우클릭 빠른 스윙)으로 돌아간다.
+    /// 플레이어가 아니라 찌에 붙인다. 나중에 물고기마다 다른 스킬을 가질 수 있게 하기 위해서다.
+    /// </summary>
+    [RequireComponent(typeof(FishingLine), typeof(WeightHitter))]
+    [DefaultExecutionOrder(1050)] // 카메라(1000)가 움직인 뒤, 팔(1100)과 찌(1200)가 계산하기 전에 자세를 정하려고
+    public class MaceSkillSlots : MonoBehaviour
+    {
+        [Header("스킬 칸")]
+        [Tooltip("1번 스킬(좌클릭). 비우면 좌클릭은 순간 가속")]
+        [SerializeField] private MaceSkill leftSkill; // 좌클릭으로 쓸 스킬
+        [Tooltip("2번 스킬(우클릭). 비우면 우클릭은 빠른 스윙")]
+        [SerializeField] private MaceSkill rightSkill; // 우클릭으로 쓸 스킬
+
+        [Header("시험용")]
+        [Tooltip("플레이 중 Z/X로 바꿔 볼 스킬 목록")]
+        [SerializeField] private MaceSkill[] swapList = new MaceSkill[0]; // 씬을 고치지 않고 조합을 비교하려고
+        [SerializeField] private bool showLabel = true; // 화면 왼쪽 위에 지금 칸에 든 스킬을 보여줄지
+
+        private const float InputMemory = 0.2f; // 다른 스킬 중에 누른 클릭을 기억하는 시간(초). 이어서 쓸 때 씹히지 않게
+
+        private FishingLine line; // 찌. 자세를 전달하고 바닥에 박힌 알림을 받는다
+        private WeightHitter hitter; // 때리기 판정. 스킬의 힘과 충격파를 전달한다
+        private PlayerArmAim arm; // 팔. 자세를 전달하고 마우스 각도를 읽는다
+        private PlayerInputReader input; // 좌클릭, 우클릭, Z/X를 읽어 오는 곳
+        private readonly float[] request = new float[2]; // 칸마다 클릭을 기억하는 남은 시간(초)
+        private readonly float[] cooldownLeft = new float[2]; // 칸마다 다시 쓸 수 있을 때까지 남은 시간(초)
+        private MaceSkill current; // 지금 쓰는 스킬. 없으면 null
+        private int currentSlot; // 지금 쓰는 스킬의 칸(0 = 좌, 1 = 우)
+        private SkillContext context; // 지금 스킬의 진행 상태
+
+        public bool IsActive => current != null; // 스킬을 쓰는 중인지. 나중에 낚시가 끼어들지 않게 할 때 읽을 예정
+
+        #region Awake - 컴포넌트 찾기
+        /// <summary>
+        /// 같은 찌에 붙은 FishingLine과 WeightHitter를 찾는다. Unity가 시작할 때 한 번 호출한다.
+        /// 이유: 팔과 입력은 FishingLine의 Awake가 끝나야 알 수 있어서 Start에서 따로 찾는다.
+        /// </summary>
+        private void Awake()
+        {
+            line = GetComponent<FishingLine>();
+            hitter = GetComponent<WeightHitter>();
+        }
+        #endregion
+
+        #region Start - 팔과 입력 연결
+        /// <summary>
+        /// FishingLine이 찾은 팔에서 입력을 가져오고 알림을 구독한다. Unity가 첫 프레임 전에 호출한다.
+        /// 이유: 줄이 이미 플레이어를 알고 있으므로 Inspector에서 플레이어를 또 연결하지 않아도 된다.
+        /// </summary>
+        private void Start()
+        {
+            arm = line.Arm;
+            if (arm == null)
+            {
+                enabled = false; // 원인은 FishingLine이 이미 에러로 알렸다
+                return;
+            }
+            input = arm.GetComponent<PlayerInputReader>();
+            input.SkillPressed += SwapSkill;
+            line.Landed += OnLanded;
+        }
+        #endregion
+
+        #region OnDestroy - 구독 해제
+        /// <summary>
+        /// 사라질 때 Start에서 한 구독을 풀고 버튼을 원래 기능으로 돌려놓는다. Unity가 호출한다.
+        /// 이유: 물고기가 부서져 찌가 바뀌어도 없어진 스킬 칸이 입력을 붙잡고 있지 않게 한다.
+        /// </summary>
+        private void OnDestroy()
+        {
+            if (input != null) input.SkillPressed -= SwapSkill;
+            if (line != null) line.Landed -= OnLanded;
+            if (arm != null) arm.LeftClickTaken = arm.RightClickTaken = false;
+        }
+        #endregion
+
+        #region LateUpdate - 스킬 시작과 진행
+        /// <summary>
+        /// 클릭을 기억하고, 쓸 수 있는 스킬을 시작하고, 진행 중인 스킬의 자세를 팔과 찌에 전달한다. Unity가 매 프레임 호출한다.
+        /// 찌가 무거우면 WeightSpeedRatio만큼 시간이 천천히 흘러 스킬도 느려진다.
+        /// 이유: 멈칫하는 동안(HitFeedback)에는 시간이 0이므로 건너뛴다. 팔과 찌도 같이 멈춰 있다.
+        /// </summary>
+        private void LateUpdate()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            arm.LeftClickTaken = leftSkill != null;
+            arm.RightClickTaken = rightSkill != null;
+
+            UpdateRequest(0, input.SwingBurstHeld, dt);
+            UpdateRequest(1, input.PowerSwingHeld, dt);
+            if (current == null) TryBegin();
+            if (current == null) return;
+
+            context.Time += dt * arm.WeightSpeedRatio;
+            if (context.Time < current.StrikeStart) Aim();
+            bool running = current.Evaluate(context, out SkillPose pose); // 아직 진행 중인지
+            if (!running)
+            {
+                cooldownLeft[currentSlot] = current.Cooldown;
+                current = null;
+                hitter.Power = 1f;
+                return;
+            }
+            hitter.Power = context.Time < current.StrikeStart ? 0f : current.HitPower; // 준비 동작에 스친 대상을 미리 날려 버리면 정작 칠 때 맞지 않는다
+            arm.DriveTo(pose.ArmAngle, pose.Lunge);
+            line.DriveWeight(pose, current);
+        }
+        #endregion
+
+        #region UpdateRequest - 클릭 기억하기
+        /// <summary>
+        /// 버튼을 누르고 있으면 기억하는 시간을 다시 채우고, 재사용 시간을 줄인다. LateUpdate가 칸마다 호출한다.
+        /// 이유: 누르고 있는지로 판단하면 한 번 클릭과 꾹 누르기(반복)를 같은 코드로 처리할 수 있다.
+        /// </summary>
+        private void UpdateRequest(int slot, bool held, float dt)
+        {
+            request[slot] = held ? InputMemory : request[slot] - dt;
+            cooldownLeft[slot] -= dt;
+        }
+        #endregion
+
+        #region TryBegin - 스킬 시작
+        /// <summary>
+        /// 클릭을 기억하고 있고 재사용 시간이 끝난 칸의 스킬을 시작한다. 진행 중인 스킬이 없을 때 LateUpdate가 호출한다.
+        /// 이유: 지금 팔 각도와 찌 위치를 시작점으로 기억해야 어떤 자세에서 눌러도 팔과 찌가 튀지 않는다.
+        /// </summary>
+        private void TryBegin()
+        {
+            for (int slot = 0; slot < 2; slot++)
+            {
+                MaceSkill skill = slot == 0 ? leftSkill : rightSkill; // 이 칸에 든 스킬
+                if (skill == null || request[slot] <= 0f || cooldownLeft[slot] > 0f) continue;
+                current = skill;
+                currentSlot = slot;
+                request[slot] = 0f;
+                context = new SkillContext
+                {
+                    StartAngle = arm.TipAngle,
+                    StartPlace = (Vector2)transform.position - arm.ShoulderPosition,
+                    LandedAt = -1f,
+                    Reach = arm.Reach,
+                    Rope = line.RopeLength,
+                };
+                Aim();
+                return;
+            }
+        }
+        #endregion
+
+        #region Aim - 겨누는 방향 갱신
+        /// <summary>
+        /// 마우스 각도와 마우스가 있는 쪽을 context에 넣는다. 시작할 때와 준비 동작 동안 호출된다.
+        /// 이유: 준비 중에는 다시 겨눌 수 있게 하되, 어느 쪽인지(Side)는 처음에만 정한다. 도중에 바뀌면 팔이 반대편으로 순간이동한다.
+        /// </summary>
+        private void Aim()
+        {
+            context.AimAngle = arm.MouseAngle;
+            if (context.Side == 0f) context.Side = Mathf.Cos(context.AimAngle * Mathf.Deg2Rad) >= 0f ? 1f : -1f;
+        }
+        #endregion
+
+        #region OnLanded - 바닥에 박힌 순간
+        /// <summary>
+        /// 내려치는 중에 찌가 바닥에 박히면 시간을 기록하고 충격파를 낸다. FishingLine.Landed에서 호출된다.
+        /// 이유: 충격파가 있는 스킬(내려찍기)만 바닥을 기다린다. 다른 스킬은 바닥을 스쳐도 끝까지 이어져야 한다.
+        /// </summary>
+        private void OnLanded(Vector2 position)
+        {
+            if (current == null || current.ShockRadius <= 0f || context.LandedAt >= 0f || context.Time < current.StrikeStart) return;
+            context.LandedAt = context.Time;
+            hitter.Shockwave(position, current.ShockRadius, current.TrailColor);
+        }
+        #endregion
+
+        #region SwapSkill - 칸의 스킬 바꾸기
+        /// <summary>
+        /// Z를 누르면 1번 칸, X를 누르면 2번 칸을 swapList의 다음 스킬로 바꾼다. PlayerInputReader.SkillPressed에서 호출된다.
+        /// 반대쪽 칸에 이미 있는 스킬은 건너뛴다. 이유: 두 칸이 같은 스킬이면 비교하는 의미가 없다.
+        /// </summary>
+        private void SwapSkill(int key)
+        {
+            if (key > 1 || swapList.Length == 0) return;
+            MaceSkill other = key == 0 ? rightSkill : leftSkill; // 반대쪽 칸의 스킬
+            int index = System.Array.IndexOf(swapList, key == 0 ? leftSkill : rightSkill); // 지금 스킬의 번호. 목록에 없으면 -1
+            for (int i = 1; i <= swapList.Length; i++)
+            {
+                MaceSkill next = swapList[(index + i) % swapList.Length]; // 다음 후보
+                if (next == null || next == other) continue;
+                if (key == 0) leftSkill = next;
+                else rightSkill = next;
+                return;
+            }
+        }
+        #endregion
+
+        #region OnGUI - 지금 스킬 안내
+        /// <summary>
+        /// 화면 왼쪽 위에 두 칸의 스킬 이름과 바꾸는 키를 보여준다. showLabel이 켜져 있을 때 Unity가 호출한다.
+        /// 이유: 스킬 UI를 만들기 전에 시험하는 용도라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 간단히 그린다.
+        /// </summary>
+        private void OnGUI()
+        {
+            if (!showLabel) return;
+            var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45) }; // 해상도에 맞춘 글자 크기
+            style.normal.textColor = Color.black; // 배경이 밝은 하늘색이라 검정이 잘 보인다
+            string left = leftSkill != null ? leftSkill.DisplayName : "순간 가속"; // 1번 칸 이름
+            string right = rightSkill != null ? rightSkill.DisplayName : "빠른 스윙"; // 2번 칸 이름
+            GUI.Label(new Rect(16f, 12f, Screen.width, style.fontSize * 3f), $"좌클릭: {left}  (Z로 바꾸기)\n우클릭: {right}  (X로 바꾸기)", style);
+        }
+        #endregion
+    }
+}

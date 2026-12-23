@@ -9,6 +9,7 @@ namespace Fishwing.Weapon
     /// - 휘두르기(ApplySwing): 마우스로 빠르게 휘두를 때만, 줄이 낚싯대 방향으로 펴져 살짝 뒤처지며 함께 돌게 돕는다.
     ///   이 힘이 없으면 찌가 축 처져 끌려오기만 한다. 목표 속도가 낚싯대가 도는 속도에 맞춰져 있고 힘에도 한계가 있어서,
     ///   살짝 움직이거나 걸을 때는 켜지지 않고, 켜져도 휘두른 것보다 빠르게 튀어 나가지 않는다.
+    /// - 스킬(DriveWeight): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 자리로 찌를 끌고 간다. 이때 휘두르기와 순간 가속은 쉰다.
     /// - 줄 그림: 낚싯대 끝과 찌 사이를 잇는 가벼운 점들이다. 출렁이기만 하고 찌에는 힘을 주지 않는다.
     /// - 바닥과 벽: 찌만 부딪힌다. 위에서 세게 떨어지면 메이스처럼 박힌다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
@@ -85,6 +86,7 @@ namespace Fishwing.Weapon
         [SerializeField] private float burstPush = 1500f; // 0.05초 안에 최고 속도가 되게. 350일 때는 스윙이 끝날 때까지도 다 빨라지지 못했다
         [SerializeField] private Color burstTrailColor = new Color(1f, 0.85f, 0.2f, 0.95f); // 순간 가속 동안의 잔상 색. 터진 순간이 눈에 보이게
 
+        private const float DriveFollow = 30f; // 스킬이 정한 자리로 찌가 다가가는 빠르기(1/초)
         private const float SwingFollow = 14f; // 찌가 펴진 위치로 다가가는 빠르기(1/초)
         private const float TurnSmoothTime = 0.03f; // 낚싯대가 도는 속도를 평균 내는 시간(초). 프레임이 높으면 한 프레임만 느려져도 휘두르기가 끊겨 보이는 것을 막는다
         private const float BurstTrailWidth = 2.5f; // 순간 가속 동안 잔상이 굵어지는 배율
@@ -117,10 +119,23 @@ namespace Fishwing.Weapon
         private float smoothAround; // 짧게 평균 낸 낚싯대 끝이 도는 속도(유닛/초, 반시계 +)
         private float sweptAngle; // 한 방향으로 빠르게 돈 각도(라디안, 부호 있음). 방향이 바뀌거나 느려지면 0부터 다시 잰다
         private float swingTurn; // 마지막으로 휘두를 때 낚싯대가 돈 속도(라디안/초, 반시계 +)
+        private bool driven; // 이번 프레임에 스킬이 찌를 끌고 가는지. DriveWeight가 켜고 LateUpdate가 끈다
+        private bool hasLastPlace; // 지난 프레임에도 끌고 갔는지. 아니면 자리의 속도를 알 수 없어 0으로 본다
+        private Vector2 drivePlace; // 스킬이 정한 찌 자리(어깨 기준)
+        private Vector2 lastPlace; // 지난 계산 때 찌 자리. 사이를 잘게 나눠 따라가려고 기억한다
+        private Vector2 stepPlace; // 이번 단계의 찌 자리
+        private Vector2 placeVelocity; // 찌 자리가 움직이는 속도(유닛/초)
+        private float extraRope; // 스킬이 더 풀어 준 줄 길이(유닛)
+        private float stepReach; // 이번 단계의 어깨에서 낚싯대 끝까지 거리. 찌르기가 팔을 내밀 때 바뀐다
+        private MaceSkill driveSkill; // 지금 찌를 끌고 가는 스킬. 힘, 최고 속도, 잔상 색을 읽는다
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private float groundedTimer; // 바닥에 닿은 뒤 남은 시간(초). 0보다 크면 바닥에 놓인 것으로 본다
         private bool initialized; // 줄을 처음 늘어뜨렸는지
 
+        public event System.Action<Vector2> Landed; // 찌가 바닥에 세게 박힌 순간 위치와 함께 알림. MaceSkillSlots가 내려찍기에 쓴다
+        public Fishwing.Player.PlayerArmAim Arm => armAim; // 이 찌를 휘두르는 팔. MaceSkillSlots가 읽는다
+        public float RopeLength => ropeLength; // 평소 줄 길이. 스킬이 찌 자리를 정할 때 읽는다
+        private float CurrentRope => ropeLength + extraRope; // 지금 줄 길이. 찌르기 때는 더 길다
         public Rigidbody2D Body => rb; // 찌의 물리. 공격 판정에서 읽을 예정
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
         public float Speed => weightVelocity.magnitude; // 찌 속력. 공격력 계산에서 읽을 예정
@@ -206,9 +221,14 @@ namespace Fishwing.Weapon
 
             armAim.CarryWeight = weight;
             Vector2 tipNow = armAim.TipOffset; // 이번 프레임 낚싯대 끝(어깨 기준)
+            if (!driven) driveSkill = null;
+            if (!hasLastPlace) lastPlace = drivePlace;
+            if (steps > 0) placeVelocity = (drivePlace - lastPlace) / (steps * StepTime);
             for (int s = 1; s <= steps; s++)
             {
                 float t = (float)s / steps;
+                stepReach = Mathf.Lerp(lastTip.magnitude, tipNow.magnitude, t);
+                stepPlace = Vector2.Lerp(lastPlace, drivePlace, t);
                 Vector2 shoulderStep = (shoulder - lastShoulder) / steps; // 한 단계에 어깨가 움직인 거리
                 Simulate(lastShoulder + shoulderStep * s, shoulderStep / StepTime, Vector2.Lerp(lastTip, tipNow, t), (tipNow - lastTip) / (steps * StepTime));
             }
@@ -216,6 +236,8 @@ namespace Fishwing.Weapon
             {
                 lastShoulder = shoulder; // 계산한 단계가 없으면 움직임을 다음 프레임으로 넘긴다
                 lastTip = tipNow;
+                lastPlace = drivePlace;
+                hasLastPlace = driven;
             }
 
             rb.position = weightPosition;
@@ -233,9 +255,16 @@ namespace Fishwing.Weapon
                 trail.time = trailTime;
                 trail.widthMultiplier = trailWidth * Mathf.Lerp(1f, BurstTrailWidth, armAim.BurstAmount); // 순간 가속이 눈에 보이게 굵어진다
                 Color color = Color.Lerp(trailColor, burstTrailColor, armAim.BurstAmount); // 순간 가속 색으로 바꾼다
+                if (driveSkill != null)
+                {
+                    color = driveSkill.TrailColor; // 무슨 스킬인지 색으로 구분되게
+                    trail.widthMultiplier = trailWidth * BurstTrailWidth;
+                }
                 trail.startColor = color;
                 trail.endColor = new Color(color.r, color.g, color.b, 0f);
             }
+            if (!driven) extraRope = Mathf.MoveTowards(extraRope, 0f, PullBackSpeed * Time.deltaTime); // 찌르기가 끊겨도 줄은 원래 길이로
+            driven = false;
         }
         #endregion
 
@@ -248,19 +277,26 @@ namespace Fishwing.Weapon
         private void Simulate(Vector2 shoulder, Vector2 shoulderVelocity, Vector2 tip, Vector2 tipMove)
         {
             float dt = StepTime;
-            tipOffset = tip.sqrMagnitude > 0.0001f ? tip.normalized * armAim.Reach : tip; // 두 프레임 사이를 직선이 아니라 원을 따라 잇는다
+            tipOffset = tip.sqrMagnitude > 0.0001f ? tip.normalized * stepReach : tip; // 두 프레임 사이를 직선이 아니라 원을 따라 잇는다
             tipVelocity = tipMove;
 
             // 1) 찌: 휘두르는 힘, 중력, 공기 저항
-            ApplySwing(shoulder, shoulderVelocity);
-            ApplyBurst(shoulder, shoulderVelocity);
-            weightVelocity += Vector2.down * (gravity * (1f - swingAmount) * dt); // 휘두르는 동안에는 처지지 않게
+            if (driveSkill != null)
+            {
+                ApplyDrive(shoulder, shoulderVelocity);
+            }
+            else
+            {
+                ApplySwing(shoulder, shoulderVelocity);
+                ApplyBurst(shoulder, shoulderVelocity);
+                weightVelocity += Vector2.down * (gravity * (1f - swingAmount) * dt); // 휘두르는 동안에는 처지지 않게
+            }
             weightVelocity *= Mathf.Clamp01(1f - swingDrag * dt);
 
             // 2) 팽팽한 줄: 낚싯대 끝에서 멀어지는 속도를 없앤다
             Vector2 toWeight = weightPosition - (shoulder + tipOffset);
             float distance = toWeight.magnitude;
-            if (distance >= ropeLength - 0.001f)
+            if (distance >= CurrentRope - 0.001f)
             {
                 Vector2 ropeDir = toWeight / distance; // 낚싯대 끝에서 찌로 향하는 방향
                 float apart = Vector2.Dot(weightVelocity - shoulderVelocity - tipVelocity, ropeDir); // 멀어지는 속도
@@ -268,16 +304,17 @@ namespace Fishwing.Weapon
             }
             float cap = attackMaxWeightSpeed * Mathf.Lerp(armAim.NormalSpeedRatio, 1f, armAim.PowerAmount);
             cap = Mathf.Lerp(cap, Mathf.Max(cap, burstWeightSpeed), armAim.BurstAmount); // 순간 가속 동안에는 상한도 같이 올린다
+            if (driveSkill != null) cap = driveSkill.MaxWeightSpeed;
             weightVelocity = Vector2.ClampMagnitude(weightVelocity, cap);
             MoveWeight(weightVelocity * dt);
 
             // 3) 남은 어긋남은 위치만 끌어온다. 속도에 더하지 않아야 걸렸다 풀릴 때 발사되지 않는다
             toWeight = weightPosition - (shoulder + tipOffset);
             distance = toWeight.magnitude;
-            if (distance > ropeLength)
+            if (distance > CurrentRope)
             {
                 Vector2 kept = weightVelocity; // 끌려온 거리나 그때 닿은 면이 속도를 바꾸지 않게 보관한다
-                MoveWeight(toWeight * (-Mathf.Min(distance - ropeLength, PullBackSpeed * dt) / distance));
+                MoveWeight(toWeight * (-Mathf.Min(distance - CurrentRope, PullBackSpeed * dt) / distance));
                 weightVelocity = kept;
             }
             SimulateRope(shoulder + tipOffset);
@@ -343,11 +380,43 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region DriveWeight - 스킬이 찌 움직이기
+        /// <summary>
+        /// 이번 프레임에 찌가 있어야 할 자리와 줄 길이를 정한다. MaceSkillSlots가 스킬 동안 매 프레임 호출한다.
+        /// pose.DriveWeight가 false면 줄 길이만 바꾸고 찌는 중력에 맡긴다(내려찍기로 박힌 뒤).
+        /// 이유: 매 프레임 불러야만 유지되게 하면, 스킬이 끝났을 때 되돌리는 코드를 따로 부르지 않아도 된다.
+        /// </summary>
+        public void DriveWeight(in SkillPose pose, MaceSkill skill)
+        {
+            extraRope = pose.ExtraRope;
+            if (!pose.DriveWeight) return;
+            driven = true;
+            drivePlace = pose.WeightPlace;
+            driveSkill = skill;
+        }
+        #endregion
+
+        #region ApplyDrive - 스킬 자리로 끌고 가기
+        /// <summary>
+        /// 찌를 스킬이 정한 자리로 끌고 간다. 스킬 동안 Simulate가 단계마다 ApplySwing과 ApplyBurst 대신 호출한다.
+        /// 자리가 움직이는 속도에 맞추고 남은 거리만큼 더 다가간다. 위치를 바로 옮기지 않아서 벽과 바닥에는 그대로 막힌다.
+        /// 휘두르기 상태는 지운다. 이유: 남아 있으면 스킬이 끝난 순간 예전 휘두르기 힘이 이어져 찌가 튄다.
+        /// </summary>
+        private void ApplyDrive(Vector2 shoulder, Vector2 shoulderVelocity)
+        {
+            swingAmount = sweptAngle = smoothAround = 0f;
+            Vector2 toPlace = stepPlace - (weightPosition - shoulder); // 남은 거리
+            Vector2 change = placeVelocity + toPlace * DriveFollow - (weightVelocity - shoulderVelocity); // 바꿔야 할 속도
+            weightVelocity += Vector2.ClampMagnitude(change, driveSkill.WeightForce * StepTime);
+        }
+        #endregion
+
         #region MoveWeight - 찌 옮기기와 충돌
         /// <summary>
         /// 찌를 move만큼 옮기되 바닥이나 벽에 닿으면 멈추고, 남은 거리는 면을 따라 미끄러뜨린다. Simulate와 ResetRope가 호출한다.
         /// 이유: 빠르면 한 단계에도 꽤 멀리 가므로 경로 전체를 원으로 훑어야(CircleCast) 얇은 발판을 뚫지 않는다.
         /// 위에서 세게 떨어지면 그 자리에 박고(plantOnLand), 살짝 닿았거나 끌리는 중이면 마찰만 준다.
+        /// 허수아비나 적처럼 움직이는 물체(Dynamic)는 막지 않고 지나간다. 그쪽은 WeightHitter가 때린다.
         /// 모서리에서는 면이 둘이므로 최대 3번까지 나눠 미끄러진다.
         /// </summary>
         private void MoveWeight(Vector2 move)
@@ -364,6 +433,7 @@ namespace Fishwing.Weapon
                 {
                     Collider2D other = hits[i].collider;
                     if (other == weightCollider || (!collideWithPlayer && IsIgnored(other))) continue;
+                    if (IsTarget(other)) continue;
                     if (Vector2.Dot(hits[i].normal, dir) < -0.0001f) found = i; // 멀어지는 중인 면은 막지 않는다
                 }
                 if (found < 0)
@@ -383,9 +453,11 @@ namespace Fishwing.Weapon
                 if (normal.y > 0.7f)
                 {
                     groundedTimer = GroundedMemory;
-                    if (plantOnLand && into > PlantSpeed)
+                    bool canPlant = driveSkill == null || driveSkill.ShockRadius > 0f; // 찌르기나 흔들기는 바닥에 닿아도 박히지 않고 미끄러진다
+                    if (plantOnLand && canPlant && into > PlantSpeed)
                     {
                         weightVelocity = Vector2.zero;
+                        Landed?.Invoke(weightPosition);
                         return;
                     }
                     weightVelocity = Vector2.MoveTowards(weightVelocity, Vector2.zero, dragFriction * gravity * StepTime);
@@ -501,6 +573,18 @@ namespace Fishwing.Weapon
             foreach (var c in ignoreColliders)
                 if (c == other) return true;
             return false;
+        }
+        #endregion
+
+        #region IsTarget - 때리고 지나갈 물체인지
+        /// <summary>
+        /// 플레이어가 아닌 움직이는 물체(Dynamic Rigidbody2D)인지 확인한다. MoveWeight가 호출한다.
+        /// 이유: 지형은 Rigidbody2D가 없어서 이것만으로 구분된다. 막히면 한 번에 여럿을 쓸 수 없고, 맞은 대상 위에 찌가 박힌다.
+        /// </summary>
+        private bool IsTarget(Collider2D other)
+        {
+            Rigidbody2D body = other.attachedRigidbody; // 이 충돌체를 움직이는 물리. 지형은 null
+            return body != null && body.bodyType == RigidbodyType2D.Dynamic && !IsIgnored(other);
         }
         #endregion
 

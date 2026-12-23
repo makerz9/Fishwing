@@ -11,6 +11,7 @@ namespace Fishwing.Player
     /// - 무게(CarryWeight): FishingLine이 찌 무게를 알려 준다. 무거울수록 팔의 최고 속도와 가속이 줄어 출발이 묵직해진다.
     ///   예전에는 찌가 줄로 낚싯대 끝을 되당겼는데, 찌의 관성에 팔이 끌려다녀 조준이 마음대로 되지 않았다.
     /// - 순간 가속(UpdateBurst): 휘두르며 좌클릭하면 팔이 마우스를 지나쳐 확 내려치고, FishingLine도 BurstAmount를 읽어 찌를 같은 방향으로 민다.
+    /// - 스킬(DriveTo): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 각도를 그대로 따르고, 끝나면 마우스 쪽으로 돌아온다.
     /// - 자세(PoseTo): 낚싯대 끝 위치에 팔 그림을 맞춘다. 그림만 바꾸므로 A/D로 뒤집혀도 찌는 움직이지 않는다.
     /// </summary>
     [RequireComponent(typeof(PlayerInputReader))]
@@ -66,6 +67,7 @@ namespace Fishwing.Player
         private const float BurstMinSpeed = 4f; // 낚싯대 끝이 이보다 느리면(유닛/초) 휘두르는 것으로 보지 않는다. 걸어서 돌 때(settleSpeed 3)는 터지지 않게
         private const float BurstReturnTime = 0.6f; // 지나친 팔이 마우스로 빨리 돌아오는 시간(초)
         private const float BurstReturnSpeed = 8f; // 그때 낚싯대 끝의 속도(유닛/초). 마우스가 멈춰 있어도 답답하지 않게 돌아온다
+        private const float LungeReturnSpeed = 6f; // 스킬이 끝난 뒤 내밀었던 팔이 제자리로 돌아오는 속도(유닛/초)
         private const float MouseSmoothTime = 0.02f; // 마우스 속도를 평균 내는 시간(초). 프레임이 마우스 신호보다 잦을 때 속도가 튀는 것을 막는다
 
         private PlayerInputReader input; // 마우스 좌표, 우클릭, A/D를 읽어 오는 곳
@@ -83,12 +85,17 @@ namespace Fishwing.Player
         private float burstCooldownLeft; // 순간 가속을 다시 쓸 수 있을 때까지 남은 시간(초)
         private float burstRequest; // 좌클릭을 기억하는 남은 시간(초). 이 안에 휘두르기 시작하면 터진다
         private float burstTurn = 1f; // 순간 가속이 터질 때 돌던 방향(1 = 반시계, -1 = 시계)
+        private Vector3 pivotRest; // 팔을 내밀지 않았을 때 어깨 회전축 위치(플레이어 기준)
+        private Vector2 lungeOffset; // 팔 그림을 어깨에서 옮긴 거리(유닛). 어깨 위치를 구할 때 다시 뺀다
+        private float lunge; // 스킬이 팔을 앞으로 내민 거리(유닛). 음수면 뒤로 당긴 것
+        private bool driven; // 이번 프레임에 스킬이 팔을 움직이는지. DriveTo가 켜고 LateUpdate가 끈다
+        private float drivenAngle; // 스킬이 정한 낚싯대 끝 각도(도)
         private float facing = 1f; // 바라보는 방향(1 = 오른쪽, -1 = 왼쪽). A/D를 누를 때만 바뀐다
 
-        public Vector2 ShoulderPosition => armPivot.position; // 어깨 월드 위치. FishingLine이 낚싯대 끝 계산의 기준으로 쓴다
+        public Vector2 ShoulderPosition => (Vector2)armPivot.position - lungeOffset; // 어깨 월드 위치. FishingLine이 낚싯대 끝 계산의 기준으로 쓴다
         public Vector2 TipOffset => tipOffset; // 낚싯대 끝 위치(어깨 기준). FishingLine이 읽는다
         public float CarryWeight { get; set; } = 1f; // 들고 있는 찌 무게. FishingLine이 넣어 준다
-        public float Reach => reach; // 어깨에서 낚싯대 끝까지 거리. FishingLine이 끝을 이 원 위에 둔다
+        public float Reach => reach + lunge; // 어깨에서 낚싯대 끝까지 거리. FishingLine이 끝을 이 원 위에 둔다
         public float SwingSpeed => Mathf.Min(TopSpeed, recentMouseSpeed * followGain * BurstRatio); // 마우스가 요구하는 낚싯대 끝 속도(유닛/초). FishingLine이 휘두르는 중인지 판단할 때 읽는다
         private float PowerRatio => Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 평소에는 normalSwingRatio, 우클릭 중에는 1
         public float WeightSpeedRatio => 1f / Mathf.Pow(Mathf.Max(0.1f, CarryWeight), weightSlowdown); // 찌 무게 때문에 느려진 비율(무게 1 = 1배). 무거운 찌도 휘두르기로 인정되도록 FishingLine이 기준 속도에 곱한다
@@ -96,6 +103,10 @@ namespace Fishwing.Player
         public float BurstAmount => Mathf.Clamp01(burstTimer / BurstFadeTime); // 순간 가속 정도(0~1). FishingLine이 찌를 미는 힘과 잔상에 쓴다
         public float BurstTurn => burstTurn; // 순간 가속이 미는 방향(1 = 반시계). FishingLine이 읽는다
         private float BurstRatio => Mathf.Lerp(1f, burstArmSpeed, BurstAmount); // 순간 가속으로 팔이 빨라진 비율
+        public float TipAngle => Mathf.Atan2(tipOffset.y, tipOffset.x) * Mathf.Rad2Deg; // 지금 낚싯대 끝 각도(도). 스킬이 시작 자세로 쓴다
+        public float MouseAngle => TryGetMouseAngle(input.AimScreenPosition, out float angle) ? angle : TipAngle; // 어깨에서 마우스를 보는 각도(도). 스킬이 겨눌 때 읽는다
+        public bool LeftClickTaken { get; set; } // 좌클릭을 스킬이 쓰는지. 켜지면 순간 가속을 하지 않는다. MaceSkillSlots가 정한다
+        public bool RightClickTaken { get; set; } // 우클릭을 스킬이 쓰는지. 켜지면 빠른 스윙을 하지 않는다. MaceSkillSlots가 정한다
         public float PowerAmount => powerAmount; // 빠른 스윙 정도(0~1). FishingLine이 찌 속도 상한을 고를 때 읽는다
         public float NormalSpeedRatio => normalSwingRatio; // 평소 비율. FishingLine이 찌 속도 상한에 곱한다
 
@@ -115,6 +126,7 @@ namespace Fishwing.Player
                 return;
             }
             BuildSingleArm();
+            pivotRest = armPivot.localPosition;
             Transform tip = rod.Find("RodTip");
             if (tip != null) rodLength = tip.localPosition.x;
             float tilt = rodTilt * Mathf.Deg2Rad;
@@ -155,17 +167,58 @@ namespace Fishwing.Player
         private void LateUpdate()
         {
             float dt = Time.deltaTime;
-            if (aimCamera == null || dt <= 0f) return;
+            if (aimCamera == null) return;
+            if (dt <= 0f)
+            {
+                lastMouseScreen = input.AimScreenPosition; // 멈칫하는 동안(HitFeedback) 움직인 마우스가 다음 프레임에 몰려 팔이 튀지 않게
+                return;
+            }
 
             float blendStep = powerBlendTime > 0f ? dt / powerBlendTime : 1f;
-            powerAmount = Mathf.MoveTowards(powerAmount, input.PowerSwingHeld ? 1f : 0f, blendStep);
+            powerAmount = Mathf.MoveTowards(powerAmount, input.PowerSwingHeld && !RightClickTaken ? 1f : 0f, blendStep);
             if (Mathf.Abs(input.MoveX) > 0.1f) facing = Mathf.Sign(input.MoveX);
 
             Vector2 mouse = input.AimScreenPosition; // 마우스 화면 좌표(픽셀)
             UpdateMouseSpeed(mouse, dt);
-            TurnArm(mouse, dt);
-            UpdateBurst(dt);
+            if (driven)
+            {
+                FollowSkill();
+            }
+            else
+            {
+                lunge = Mathf.MoveTowards(lunge, 0f, LungeReturnSpeed * dt);
+                TurnArm(mouse, dt);
+                UpdateBurst(dt);
+            }
             PoseTo();
+        }
+        #endregion
+
+        #region DriveTo - 스킬이 팔 움직이기
+        /// <summary>
+        /// 이번 프레임의 낚싯대 끝 각도(도)와 팔을 내미는 거리를 정한다. MaceSkillSlots가 스킬 동안 매 프레임 호출한다.
+        /// 이유: 매 프레임 불러야만 유지되게 하면, 스킬이 어떻게 끝나든 다음 프레임에 저절로 마우스 조준으로 돌아온다.
+        /// </summary>
+        public void DriveTo(float angle, float forward)
+        {
+            driven = true;
+            drivenAngle = angle;
+            lunge = forward;
+        }
+        #endregion
+
+        #region FollowSkill - 스킬 자세 따르기
+        /// <summary>
+        /// 낚싯대 끝을 스킬이 정한 각도에 놓는다. DriveTo가 불린 프레임에 LateUpdate가 TurnArm 대신 호출한다.
+        /// 순간 가속은 방금 끝난 상태로 둔다. 이유: 스킬이 끝난 뒤 팔이 BurstReturnSpeed로 빨리 돌아오고, 돌아오는 동안 거꾸로 터지지 않는다.
+        /// </summary>
+        private void FollowSkill()
+        {
+            driven = false;
+            float rad = drivenAngle * Mathf.Deg2Rad;
+            tipOffset = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * Reach;
+            tipSpeed = 0f;
+            burstTimer = burstRequest = 0f;
         }
         #endregion
 
@@ -182,6 +235,7 @@ namespace Fishwing.Player
             burstTimer -= dt;
             burstCooldownLeft -= dt;
             burstRequest -= dt;
+            if (LeftClickTaken) return;
             if (input.SwingBurstPressed) burstRequest = BurstWaitTime;
             if (!input.SwingBurstHeld && burstRequest <= 0f) return;
             if (burstCooldownLeft > 0f || Mathf.Abs(tipSpeed) < BurstMinSpeed) return;
@@ -223,13 +277,8 @@ namespace Fishwing.Player
         /// </summary>
         private void TurnArm(Vector2 screen, float dt)
         {
-            Vector3 point = screen;
-            point.z = armPivot.position.z - aimCamera.transform.position.z; // 카메라에서 팔까지 거리
-            Vector2 toMouse = (Vector2)aimCamera.ScreenToWorldPoint(point) - ShoulderPosition;
-            if (toMouse.sqrMagnitude < 0.0001f) return; // 마우스가 어깨 위에 있으면 방향이 없으므로 그대로 둔다
-
-            float angle = Mathf.Atan2(tipOffset.y, tipOffset.x) * Mathf.Rad2Deg; // 지금 각도
-            float goal = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg; // 마우스 각도
+            if (!TryGetMouseAngle(screen, out float goal)) return; // goal = 마우스 각도. 방향이 없으면 그대로 둔다
+            float angle = TipAngle; // 지금 각도
             float left = Mathf.DeltaAngle(angle, goal) * Mathf.Deg2Rad * reach; // 원을 따라 남은 거리(부호 있음)
 
             left += burstTurn * burstOvershoot * Mathf.Deg2Rad * reach * BurstAmount; // 순간 가속 동안에는 마우스를 지나쳐 내려친다
@@ -250,7 +299,23 @@ namespace Fishwing.Player
                 tipSpeed = left / dt;
             }
             float next = angle * Mathf.Deg2Rad + move / reach;
-            tipOffset = new Vector2(Mathf.Cos(next), Mathf.Sin(next)) * reach;
+            tipOffset = new Vector2(Mathf.Cos(next), Mathf.Sin(next)) * Reach;
+        }
+        #endregion
+
+        #region TryGetMouseAngle - 마우스 각도 구하기
+        /// <summary>
+        /// 어깨에서 마우스를 보는 각도(도)를 구한다. TurnArm과 MouseAngle(스킬 조준)이 쓴다.
+        /// 마우스가 어깨 바로 위에 있으면 방향이 없으므로 false를 돌려준다.
+        /// 이유: 휘두르기와 스킬이 같은 계산을 써야 같은 곳을 겨눈다.
+        /// </summary>
+        private bool TryGetMouseAngle(Vector2 screen, out float angle)
+        {
+            Vector3 point = screen;
+            point.z = armPivot.position.z - aimCamera.transform.position.z; // 카메라에서 팔까지 거리
+            Vector2 toMouse = (Vector2)aimCamera.ScreenToWorldPoint(point) - ShoulderPosition;
+            angle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
+            return toMouse.sqrMagnitude >= 0.0001f;
         }
         #endregion
 
@@ -262,7 +327,9 @@ namespace Fishwing.Player
         /// </summary>
         private void PoseTo()
         {
-            float tipAngle = Mathf.Atan2(tipOffset.y, tipOffset.x) * Mathf.Rad2Deg;
+            float tipAngle = TipAngle;
+            lungeOffset = tipOffset.normalized * lunge; // 팔 길이는 그대로 두고 어깨째 앞뒤로 옮긴다
+            armPivot.localPosition = new Vector3(pivotRest.x + lungeOffset.x, pivotRest.y + lungeOffset.y, pivotRest.z);
             armPivot.rotation = Quaternion.Euler(0f, 0f, tipAngle - facing * tipLead);
             rod.localRotation = Quaternion.Euler(0f, 0f, facing * rodTilt);
         }
