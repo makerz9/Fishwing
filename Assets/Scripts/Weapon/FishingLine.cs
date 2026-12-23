@@ -11,7 +11,7 @@ namespace Fishwing.Weapon
     /// - 줄 마디는 공기 저항(linkDrag)을 크게, 끝 오브젝트는 작게(weightDrag) 줘서 줄은 천천히 따라오고 추는 관성으로 날아간다.
     /// - 휘두르는 동안에는 줄을 "낚싯대에서 이어져 뒤로 살짝 휜 곡선" 모양 쪽으로 부드럽게 당긴다(스윙 가이드).
     ///   빨리 휘두를수록 더 휘고, 휘두르기가 멈추면 guideFadeTime에 걸쳐 힘이 빠져 다시 순수 물리로 매달린다.
-    ///   가만히 있거나 걸을 때, 마우스를 살짝(guideMinSwing 미만) 움직일 때는 가이드가 0이라 영향이 없다.
+    ///   가만히 있거나 걸을 때, 마우스를 천천히(guideStartSpeed 미만) 움직일 때는 가이드가 0이라 영향이 없다.
     /// - 마디는 당길 때만 길이를 맞춘다(느슨하면 그냥 처진다). 느슨한 줄을 억지로 펴면 지그재그로 꼬이기 때문이다.
     /// - 필요하면 maxBendAngle/bendStiffness로 꺾임을 더 막을 수 있다. 기본은 꺼 둔다: 추가 바닥에 놓이면 줄이 바닥에 눌려
     ///   스프링처럼 추를 튕겨 내기 때문이다.
@@ -48,19 +48,16 @@ namespace Fishwing.Weapon
         [Header("스윙 가이드 (휘두를 때 줄 모양)")]
         [Tooltip("휘두를 때 줄을 곡선 모양으로 당기는 힘. 클수록 줄이 쭉 펴진 채 따라오고, 0이면 가이드 없음")]
         [SerializeField, Range(0f, 1500f)] private float guideStrength = 200f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기
-        [Tooltip("이 회전 속도(도/초) 이상으로 휘두르면 가이드가 100% 걸린다")]
-        [SerializeField] private float guideFullSpeed = 250f; // 천천히 움직일 때는 가이드를 약하게 하려고
+        [Tooltip("낚싯대가 이 회전 속도(도/초)보다 빨라야 가이드가 걸리기 시작한다. 마우스를 천천히 들거나 살짝 움직일 때 추가 혼자 솟구치지 않게")]
+        [SerializeField] private float guideStartSpeed = 300f; // 이보다 느린 움직임은 순수 물리로 둔다
+        [Tooltip("guideStartSpeed에서 이만큼(도/초) 더 빨라지면 가이드가 100%")]
+        [SerializeField] private float guideSpeedRamp = 300f; // 가이드가 갑자기 켜지지 않고 속도에 따라 서서히 걸리게
         [Tooltip("휘두를 때 줄이 뒤로 휘는 최대 각도(도). 줄 전체에 걸쳐 나눠 휜다")]
         [SerializeField, Range(0f, 180f)] private float maxGuideCurve = 70f; // 곡선 휨 정도의 상한
         [Tooltip("회전 속도에 곱해 휨 각도를 정한다(초). 클수록 빨리 휘두를 때 더 많이 휜다")]
         [SerializeField] private float curvePerSpeed = 0.25f; // 휨 = 회전 속도 x 이 값
         [Tooltip("휘두르기를 멈춘 뒤 가이드가 0이 되기까지 걸리는 시간(초)")]
         [SerializeField] private float guideFadeTime = 0.1f; // 멈춘 뒤 추가 바로 떨어지지 않고 자연스럽게 넘어가게
-        [Tooltip("한 방향으로 이만큼(도) 넘게 휘둘러야 가이드가 걸리기 시작한다. 마우스를 살짝 움직일 때 추가 혼자 솟구치지 않게")]
-        [SerializeField, Range(0f, 180f)] private float guideMinSwing = 45f; // 작은 움직임은 순수 물리로 둔다
-        [Tooltip("guideMinSwing을 넘은 뒤 가이드가 100%가 될 때까지 더 휘둘러야 하는 각도(도)")]
-        [SerializeField, Range(1f, 180f)] private float guideRampAngle = 45f; // 가이드가 갑자기 켜지지 않고 서서히 걸리게
-        private const float SwingResetTime = 0.1f; // 이 시간 이상 거의 안 돌면 누적 각도를 0으로 되돌린다
         private const float CurveFollowTime = 0.06f; // 휨 각도가 목표를 따라가는 시간. 회전 속도가 튀어도 곡선이 떨리지 않게
 
         private const float StepTime = 1f / 240f; // 시뮬레이션 한 번의 시간. 작게 쪼개야 빠르게 휘둘러도 줄이 끊기거나 튀지 않는다
@@ -80,8 +77,6 @@ namespace Fishwing.Weapon
         private float lastRodAngle; // 지난 프레임 낚싯대 방향(도). 회전 속도 계산용
         private float guideAmount; // 지금 가이드 세기(0~1)
         private float guideCurve; // 지금 휨 각도(도, 부호 있음)
-        private float swingAccum; // 지금 방향으로 연속해서 휘두른 각도(도). guideMinSwing과 비교한다
-        private float swingIdleTime; // 낚싯대가 거의 안 돈 시간. SwingResetTime을 넘으면 swingAccum을 초기화한다
         private float swingSign = 1f; // 마지막으로 휘두른 방향(+1 반시계, -1 시계). 가이드가 이 방향으로만 밀게 한다
         private Vector2 lastTipPosition; // 지난 프레임 낚싯대 끝 위치. 이번 프레임 사이를 잘게 나눠 따라가려고 기억한다
         private float accumulator; // 아직 계산하지 않고 남은 시간
@@ -142,8 +137,7 @@ namespace Fishwing.Weapon
             guidePrev = null; // 첫 단계에서 지금 가이드로 채운다
             guideAmount = 0f;
             guideCurve = 0f;
-            swingAccum = 0f;
-            swingIdleTime = 0f;
+
             accumulator = 0f;
             WeightVelocity = Vector2.zero;
             initialized = true;
@@ -286,22 +280,10 @@ namespace Fishwing.Weapon
         /// </summary>
         private void UpdateGuide(Vector2 tip, float rodAngle, float omega, float dt)
         {
-            // 한 방향으로 얼마나 크게 휘둘렀는지 누적한다. 방향이 바뀌거나 잠깐 멈추면 처음부터 센다.
-            if (Mathf.Abs(omega) > 60f)
-            {
-                float sign = Mathf.Sign(omega);
-                if (sign != swingSign) swingAccum = 0f;
-                swingSign = sign;
-                swingAccum += Mathf.Abs(omega) * dt;
-                swingIdleTime = 0f;
-            }
-            else if ((swingIdleTime += dt) > SwingResetTime)
-            {
-                swingAccum = 0f;
-            }
-
-            float bigSwing = Mathf.Clamp01((swingAccum - guideMinSwing) / guideRampAngle); // 작은 움직임이면 0
-            float want = guideFullSpeed > 0f ? Mathf.Min(1f, Mathf.Abs(omega) / guideFullSpeed) * bigSwing : 0f;
+            if (Mathf.Abs(omega) > 60f) swingSign = Mathf.Sign(omega);
+            // 빠르게 휘두를 때만 가이드를 건다. 속도만 보면(예전) 살짝 든 것도 휘두르기로 쳤고,
+            // 휘두른 각도로 거르면 큰 스윙에서 가이드가 늦게 켜져 추가 너무 빨라졌다.
+            float want = Mathf.Clamp01((Mathf.Abs(omega) - guideStartSpeed) / Mathf.Max(1f, guideSpeedRamp));
             if (guideStrength <= 0f) want = 0f;
             guideAmount = want >= guideAmount
                 ? want
