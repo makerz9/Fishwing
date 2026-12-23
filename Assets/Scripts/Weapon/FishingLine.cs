@@ -8,6 +8,8 @@ namespace Fishwing.Weapon
     /// - 줄을 segmentCount개 마디로 나눠 각 점을 직접 시뮬레이션한다(Verlet). 그래서 줄이 휘고 출렁인다.
     /// - 각 점은 "지금 위치 - 이전 위치"를 속도로 기억하므로, 낚싯대를 휘두른 힘이 관성으로 남아 끝이 날아간다.
     /// - 끝 오브젝트는 줄 마디보다 무겁게(weightMass) 계산해 철퇴처럼 묵직하게 끌려온다.
+    /// - 줄 마디는 공기 저항(linkDrag)을 크게, 끝 오브젝트는 작게(weightDrag) 줘서 줄은 천천히 따라오고 추는 관성으로 날아간다.
+    /// - 이웃한 마디 사이 각도를 maxBendAngle까지만 허용하고 bendStiffness로 조금씩 펴서, 줄이 적당히만 휘고 꼬이지 않는다.
     /// - 끝 오브젝트만 바닥/벽과 부딪힌다 (CircleCast). 줄 마디는 충돌하지 않는다.
     /// - LineRenderer로 낚싯대 끝부터 끝 오브젝트까지 모든 점을 이어 그린다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
@@ -26,10 +28,15 @@ namespace Fishwing.Weapon
         [SerializeField, Range(1, 40)] private int constraintIterations = 12; // 마디 길이를 맞추는 반복 횟수. 적으면 줄이 고무줄처럼 늘어난다
 
         [Header("무게와 움직임")]
-        [SerializeField] private float linkMass = 0.3f; // 줄 마디 하나의 무게. 가벼울수록 줄이 잘 휘고 채찍처럼 움직인다
-        [SerializeField] private float weightMass = 4.5f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
-        [SerializeField] private float gravity = 150f; // 중력 가속도(유닛/초^2). 공기 저항(damping)이 커도 추가 둥둥 뜨지 않고 묵직하게 떨어지도록 크게 둔다
-        [SerializeField, Range(0f, 60f)] private float damping = 27f; // 공기 저항. 클수록 출렁임이 빨리 멈춘다
+        [SerializeField] private float linkMass = 0.5f; // 줄 마디 하나의 무게. 가벼울수록 줄이 잘 휘고 채찍처럼 움직인다
+        [SerializeField] private float weightMass = 2f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
+        [SerializeField] private float gravity = 40f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
+        [SerializeField, Range(0f, 30f)] private float linkDrag = 8f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
+        [SerializeField, Range(0f, 30f)] private float weightDrag = 2f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
+
+        [Header("휘는 정도")]
+        [SerializeField, Range(5f, 180f)] private float maxBendAngle = 25f; // 이웃 마디 사이 최대 꺾임(도). 작을수록 줄이 뻣뻣하고 꼬이지 않는다
+        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0.2f; // 줄을 곧게 펴려는 힘. 클수록 휘었다가 빨리 펴진다
         [SerializeField, Range(0f, 1f)] private float groundFriction = 0.5f; // 끝 오브젝트가 바닥에 닿았을 때 미끄러지는 속도를 줄이는 비율
         [SerializeField] private LayerMask groundMask = ~0; // 끝 오브젝트가 부딪힐 레이어
 
@@ -42,7 +49,7 @@ namespace Fishwing.Weapon
 
         private Vector2[] points; // 줄의 각 점 위치. 0번 = 낚싯대 끝, 마지막 = 끝 오브젝트
         private Vector2[] prevPoints; // 직전 위치. 지금 위치와의 차이가 곧 속도(관성)가 된다
-        private float[] invMass; // 각 점의 1/무게. 0번은 낚싯대에 고정이라 0
+        private float[] invMass; // 각 점의 1/무게. 0번은 낚싯대에 고정이라 0. 플레이 중 Inspector 값 변경을 반영하려고 매 단계 다시 채운다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 끝 오브젝트 충돌 검사 결과 재사용 배열
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
         private Vector2 lastTipPosition; // 지난 프레임 낚싯대 끝 위치. 이번 프레임 사이를 잘게 나눠 따라가려고 기억한다
@@ -96,7 +103,6 @@ namespace Fishwing.Weapon
             for (int i = 0; i < count; i++)
             {
                 points[i] = prevPoints[i] = tip + Vector2.down * (segment * i);
-                invMass[i] = i == 0 ? 0f : 1f / Mathf.Max(0.001f, i == count - 1 ? weightMass : linkMass);
             }
             line.positionCount = count;
             lastTipPosition = tip;
@@ -143,32 +149,38 @@ namespace Fishwing.Weapon
 
         #region Simulate - 한 단계 계산
         /// <summary>
-        /// 한 단계(StepTime) 동안 각 점을 관성과 중력으로 움직이고, 마디 길이를 맞추고, 끝 오브젝트 충돌을 처리한다. LateUpdate가 여러 번 호출한다.
+        /// 한 단계(StepTime) 동안 각 점을 관성과 중력으로 움직이고, 마디 길이와 꺾임을 맞추고, 끝 오브젝트 충돌을 처리한다. LateUpdate가 여러 번 호출한다.
         /// 이유: Verlet 방식은 속도를 따로 저장하지 않고 이전 위치와의 차이로 관성을 만들어, 마디 길이를 강제로 맞춰도 폭발하지 않고 안정적이다.
         /// 길이를 맞출 때 무게 비율(invMass)로 나눠 움직이므로, 무거운 끝 오브젝트는 덜 끌려가고 가벼운 줄 마디가 더 많이 휜다.
         /// </summary>
         private void Simulate(Vector2 tip)
         {
             float dt = StepTime;
-            float keep = Mathf.Clamp01(1f - damping * dt);
             Vector2 gravityStep = Vector2.down * (gravity * dt * dt);
             int last = points.Length - 1;
             Vector2 weightStart = points[last];
 
-            // 1) 관성 + 중력
+            invMass[0] = 0f; // 낚싯대 끝은 고정
+            for (int i = 1; i <= last; i++)
+                invMass[i] = 1f / Mathf.Max(0.001f, i == last ? weightMass : linkMass);
+
+            // 1) 관성 + 중력 (줄 마디와 끝 오브젝트의 공기 저항을 다르게)
             for (int i = 1; i <= last; i++)
             {
-                Vector2 velocity = (points[i] - prevPoints[i]) * keep;
+                float drag = i == last ? weightDrag : linkDrag;
+                Vector2 velocity = (points[i] - prevPoints[i]) * Mathf.Clamp01(1f - drag * dt);
                 prevPoints[i] = points[i];
                 points[i] += velocity + gravityStep;
             }
             prevPoints[0] = points[0];
             points[0] = tip;
 
-            // 2) 마디 길이 맞추기
+            // 2) 마디 길이와 꺾임 맞추기
             float segment = lineLength / segmentCount;
+            float minSpan = 2f * segment * Mathf.Cos(maxBendAngle * 0.5f * Mathf.Deg2Rad); // 한 칸 건너 점 사이 최소 거리 = 최대 꺾임
             for (int iter = 0; iter < constraintIterations; iter++)
             {
+                LimitBend(minSpan);
                 for (int i = 0; i < last; i++)
                 {
                     Vector2 delta = points[i + 1] - points[i];
@@ -193,6 +205,32 @@ namespace Fishwing.Weapon
 
             // 3) 끝 오브젝트 충돌
             CollideWeight(weightStart, ref points[last], ref prevPoints[last]);
+        }
+        #endregion
+
+        #region LimitBend - 꺾임 제한
+        /// <summary>
+        /// 이웃한 두 마디가 maxBendAngle보다 많이 꺾이지 않게 하고, bendStiffness만큼 가운데 점을 펴 준다. Simulate가 반복마다 호출한다.
+        /// 이유: 마디 길이만 맞추면 줄이 실처럼 아무 각도로나 접혀 꼬인다. 한 칸 건너 점(i-1, i+1) 사이 거리를 최소값 이상으로 벌리면
+        /// 각도를 직접 계산하지 않고도 꺾임이 제한되어 빠르고 안정적이다.
+        /// </summary>
+        private void LimitBend(float minSpan)
+        {
+            int last = points.Length - 1;
+            for (int i = 1; i < last; i++)
+            {
+                if (bendStiffness > 0f && invMass[i] > 0f)
+                    points[i] += ((points[i - 1] + points[i + 1]) * 0.5f - points[i]) * bendStiffness;
+
+                Vector2 span = points[i + 1] - points[i - 1];
+                float dist = span.magnitude;
+                if (dist >= minSpan || dist < 0.0001f) continue;
+                float wSum = invMass[i - 1] + invMass[i + 1];
+                if (wSum <= 0f) continue;
+                Vector2 push = span * ((minSpan - dist) / (dist * wSum));
+                points[i - 1] -= push * invMass[i - 1];
+                points[i + 1] += push * invMass[i + 1];
+            }
         }
         #endregion
 
