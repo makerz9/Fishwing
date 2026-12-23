@@ -51,8 +51,8 @@ namespace Fishwing.Player
         [SerializeField, Range(0f, 150f)] private float burstOvershoot = 60f; // 마우스에서 멈추면 아무리 빨라도 티가 안 난다. 동작이 커져야 눌렀다는 느낌이 난다
         [Tooltip("순간 가속이 최대로 이어지는 시간(초)")]
         [SerializeField] private float burstHold = 0.15f; // 누르자마자 줄어들면 티가 나지 않아서 잠깐 최대를 유지한다
-        [Tooltip("다시 쓸 수 있을 때까지 걸리는 시간(초). 가속이 터진 순간부터 잰다")]
-        [SerializeField] private float burstCooldown = 0.6f; // 연타해서 계속 빠른 상태가 되지 않게
+        [Tooltip("순간 가속 사이의 간격(초). 꾹 누르고 휘두르면 이 간격마다 터지고, 연타해도 이보다 빨리 터지지 않는다")]
+        [SerializeField] private float burstInterval = 0.5f; // 박자처럼 규칙적으로 터지게. 너무 짧으면 계속 빠른 상태가 된다
 
         [Header("팔 그림")]
         [Tooltip("어깨에서 손까지 길이(유닛). 시작할 때 팔 그림을 이 길이로 맞춘다")]
@@ -172,6 +172,7 @@ namespace Fishwing.Player
         #region UpdateBurst - 좌클릭 순간 가속
         /// <summary>
         /// 좌클릭하면 순간 가속을 터뜨린다. LateUpdate가 팔을 돌린 뒤 매 프레임 호출한다.
+        /// 꾹 누르고 있으면 휘두르는 동안 burstInterval마다 반복해서 터진다.
         /// 낚싯대가 돌고 있으면 바로, 아직이면 BurstWaitTime 안에 돌기 시작할 때 터진다. 끝까지 돌지 않으면 아무 일도 없고 대기 시간도 쓰지 않는다.
         /// 팔은 TopSpeed와 가속에 BurstRatio를 곱하고, 찌는 FishingLine의 ApplyBurst가 BurstTurn 방향으로 민다.
         /// 이유: 사람은 휘두르기 시작할 때 거의 동시에 누른다. 휘두르기가 인정된 뒤에만 받으면 대부분의 클릭이 사라진다.
@@ -182,10 +183,14 @@ namespace Fishwing.Player
             burstCooldownLeft -= dt;
             burstRequest -= dt;
             if (input.SwingBurstPressed) burstRequest = BurstWaitTime;
-            if (burstRequest <= 0f || burstCooldownLeft > 0f || Mathf.Abs(tipSpeed) < BurstMinSpeed) return;
+            if (!input.SwingBurstHeld && burstRequest <= 0f) return;
+            if (burstCooldownLeft > 0f || Mathf.Abs(tipSpeed) < BurstMinSpeed) return;
+            // 지나친 팔이 저절로 돌아오는 중이면 거꾸로 터지므로, 마우스를 실제로 움직이고 있을 때만 받는다
+            bool returning = burstTimer > -BurstReturnTime;
+            if (returning && smoothMouseSpeed * followGain < BurstMinSpeed) return;
             burstTurn = Mathf.Sign(tipSpeed);
             burstTimer = burstHold + BurstFadeTime;
-            burstCooldownLeft = burstCooldown;
+            burstCooldownLeft = burstInterval;
             burstRequest = 0f;
         }
         #endregion
