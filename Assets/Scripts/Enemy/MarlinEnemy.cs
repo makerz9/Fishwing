@@ -18,7 +18,7 @@ namespace Fishwing.Enemy
 
         [Header("그림")]
         [Tooltip("그림 속 청새치가 오른쪽을 보면 켠다. 반대로 보이면 끈다")]
-        [SerializeField] private bool spriteFacesRight = true;
+        [SerializeField] private bool spriteFacesRight = false; // striped marlin_1은 왼쪽을 본다
         [Tooltip("주둥이 끝부터 꼬리 끝까지 길이(유닛). 그림 크기를 여기에 맞춘다")]
         [SerializeField] private float bodyLength = 2.6f; // 플레이어 키(1.4)의 두 배쯤. 멀리서도 창처럼 보이게
 
@@ -141,7 +141,7 @@ namespace Fishwing.Enemy
                 playerHurt = controller.GetComponent<PlayerHurt>();
                 if (playerCollider != null) Physics2D.IgnoreCollision(body, playerCollider);
             }
-            foreach (var c in FindObjectsByType<Collider2D>(FindObjectsSortMode.None))
+            foreach (var c in FindObjectsByType<Collider2D>())
             {
                 if (c.attachedRigidbody == null && !c.isTrigger) terrain.Add(c);
                 else if (c.GetComponent<HitDummy>() != null) Physics2D.IgnoreCollision(body, c); // 허수아비에 걸려 도약이 꺾이지 않게

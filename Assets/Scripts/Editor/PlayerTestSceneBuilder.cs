@@ -48,7 +48,7 @@ namespace Fishwing.EditorTools
 
         private static readonly Color DummyColor = new Color(0.9f, 0.75f, 0.35f); // 허수아비 색 (지푸라기 느낌)
         private static readonly Vector2 DummySize = new Vector2(0.8f, 1.5f); // 허수아비 크기(유닛). 플레이어와 비슷하게
-        private const string MarlinSpriteName = "Striped marlin_1"; // 청새치 그림 이름. Assets/Imported에 있고 git에는 없다
+        private const string MarlinSpriteName = "striped marlin_1"; // 청새치 그림 이름(Assets/Imported/striped marlin.png 안). git에는 없다
         private static readonly Vector2 MarlinStart = new Vector2(8f, -5.3f); // 청새치가 처음 헤엄칠 자리(물속)
 
         private static readonly float[] DummyX = { -6f, -1f, 0.8f }; // 허수아비 x 위치. 하나는 혼자(찌르기), 둘은 붙여서(내려찍기 충격파) 놓는다
@@ -257,7 +257,7 @@ namespace Fishwing.EditorTools
 
         #region FindSprite - 이름으로 그림 찾기
         /// <summary>
-        /// 프로젝트에서 이름이 spriteName인 Sprite를 찾는다. 잘라 쓴 그림(Striped marlin 안의 _1)도 찾는다. AddMarlin이 호출한다.
+        /// 프로젝트에서 이름이 spriteName인 Sprite를 찾는다. 잘라 쓴 그림(striped marlin 안의 _1)도 찾는다. AddMarlin이 호출한다.
         /// 이유: 그림은 git에 없는 Assets/Imported에 있어서 PC마다 경로가 다를 수 있다.
         /// </summary>
         private static Sprite FindSprite(string spriteName)
@@ -266,7 +266,7 @@ namespace Fishwing.EditorTools
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
-                    if (asset is Sprite sprite && sprite.name == spriteName) return sprite;
+                    if (asset is Sprite sprite && string.Equals(sprite.name, spriteName, System.StringComparison.OrdinalIgnoreCase)) return sprite; // 대소문자는 PC마다 다를 수 있어 무시
             }
             return null;
         }
