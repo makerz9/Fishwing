@@ -12,11 +12,13 @@ namespace Fishwing.Weapon
     /// - 현실처럼: 줄은 가볍고(linkMass) 추가 무거워(weightMass) 추의 관성이 줄을 끌고 간다. 낚싯대 탄성은 PlayerArmAim이 맡는다.
     /// - (useSwingGuide, 기본 켜짐) 휘두르는 동안에는 줄을 "낚싯대에서 이어져 뒤로 살짝 휜 곡선" 모양 쪽으로 부드럽게 당긴다(스윙 가이드).
     ///   빨리 휘두를수록 더 휘고, 휘두르기가 멈추면 guideFadeTime에 걸쳐 힘이 빠져 다시 순수 물리로 매달린다.
+    ///   마우스로 휘두를 때만 걸린다(PlayerArmAim.SwingIntent). 돌아서거나 걸어서 낚싯대가 돈 것은 휘두르기로 치지 않는다.
     ///   가만히 있거나 걸을 때, 마우스를 천천히(guideStartSpeed 미만) 움직일 때는 가이드가 0이라 영향이 없다.
     /// - 마디는 당길 때만 길이를 맞춘다(느슨하면 그냥 처진다). 느슨한 줄을 억지로 펴면 지그재그로 꼬이기 때문이다.
     /// - 필요하면 maxBendAngle/bendStiffness로 꺾임을 더 막을 수 있다. 기본은 꺼 둔다: 추가 바닥에 놓이면 줄이 바닥에 눌려
     ///   스프링처럼 추를 튕겨 내기 때문이다.
     /// - 끝 오브젝트만 바닥/벽과 부딪힌다 (CircleCast). 줄 마디는 충돌하지 않는다.
+    /// - 바닥에 닿은 추가 줄 길이보다 멀어지면 바닥을 따라 끌려온다(SlideToLineLength). 줄이 늘어났다가 한 번에 튕기는 것을 막는다.
     /// - LineRenderer로 낚싯대 끝부터 끝 오브젝트까지 모든 점을 이어 그린다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
     /// </summary>
@@ -94,6 +96,8 @@ namespace Fishwing.Weapon
         [SerializeField] private float guideFadeTime = 0.1f; // 멈춘 뒤 추가 바로 떨어지지 않고 자연스럽게 넘어가게
         private const float CurveFollowTime = 0.06f; // 휨 각도가 목표를 따라가는 시간. 회전 속도가 튀어도 곡선이 떨리지 않게
 
+        private const float StretchTolerance = 1.02f; // 줄이 제 길이의 이 배수보다 늘어났으면 어딘가에 걸렸던 것으로 본다. 평소 스윙에서는 넘지 않는다
+        private const float StretchRecoverSpeed = 25f; // 걸려서 늘어난 줄이 추를 다시 당겨 오는 최고 속도(유닛/초). 걷기(9.6)보다 빠르고 발사로 보이지는 않게
         private const float StepTime = 1f / 240f; // 시뮬레이션 한 번의 시간. 작게 쪼개야 빠르게 휘둘러도 줄이 끊기거나 튀지 않는다
         private const int MaxStepsPerFrame = 16; // 프레임이 크게 끊겼을 때 계산이 몰리지 않게 막는 상한
 
@@ -279,6 +283,8 @@ namespace Fishwing.Weapon
             float dt = StepTime;
             int last = points.Length - 1;
             Vector2 weightStart = points[last];
+            // 지난 단계가 끝났을 때 줄이 이미 늘어나 있었는지. 벽이나 바닥이 추를 붙잡고 있었다는 뜻이다
+            bool wasStretched = (weightStart - points[0]).sqrMagnitude > lineLength * lineLength * StretchTolerance * StretchTolerance;
 
             UpdateGuide(tip, rodAngle, omega, dt);
             // 가이드는 평소와 공격이 같은 값을 쓴다. 차이는 팔 속도와 추 최고 속도(normalSwingRatio)뿐이라, 평소도 공격의 75% 느낌이 난다.
@@ -365,6 +371,14 @@ namespace Fishwing.Weapon
                 if (dist > segment) points[i + 1] = points[i] + delta * (segment / dist);
             }
 
+            // 2-2) 걸려서 늘어났던 줄은 천천히 되돌린다. 그대로 두면 늘어난 거리를 한 단계에 당기고, 그 거리가 속도로 남아 찌가 발사된다.
+            if (wasStretched)
+            {
+                float maxStep = StretchRecoverSpeed * dt; // 한 단계에 움직일 수 있는 거리
+                points[last] = weightStart + Vector2.ClampMagnitude(points[last] - weightStart, maxStep);
+                prevPoints[last] = weightStart;
+            }
+
             // 3) 끝 오브젝트 충돌
             CollideWeight(weightStart, ref points[last], ref prevPoints[last]);
         }
@@ -383,6 +397,8 @@ namespace Fishwing.Weapon
             // 빠르게 휘두를 때만 가이드를 건다. 속도만 보면(예전) 살짝 든 것도 휘두르기로 쳤고,
             // 휘두른 각도로 거르면 큰 스윙에서 가이드가 늦게 켜져 추가 너무 빨라졌다.
             float want = Mathf.Clamp01((Mathf.Abs(omega) - guideStartSpeed) / Mathf.Max(1f, guideSpeedRamp));
+            // 낚싯대가 빨리 돌아도 마우스로 휘두른 게 아니면(돌아서기, 맵 끝에서 걷기) 밀어 주지 않는다. 가이드가 찌를 발사해 버리기 때문이다.
+            if (armAim != null) want *= armAim.SwingIntent;
             if (swingGuideStrength <= 0f) want = 0f;
             guideAmount = want >= guideAmount
                 ? want
@@ -475,8 +491,44 @@ namespace Fishwing.Weapon
                 if (plantOnLand && normal.y > 0.7f) velocity = Vector2.zero;
                 else velocity *= 1f - groundFriction;
                 prev = pos - velocity;
+                SlideToLineLength(normal, radius, ref pos, ref prev);
                 return;
             }
+        }
+        #endregion
+
+        #region SlideToLineLength - 바닥에 걸린 추를 줄 길이만큼 끌어오기
+        /// <summary>
+        /// 바닥이나 벽에 닿은 추가 줄 길이보다 멀어졌으면, 면을 따라 줄이 닿는 곳까지 끌어온다. CollideWeight가 추를 면 위에 놓은 뒤 호출한다.
+        /// 이유: 낚싯대 끝이 바닥 아래로 내려가면 줄이 추를 바닥 속으로 당기고, 충돌이 추를 제자리에 붙잡아 줄이 두 배 가까이 늘어났다.
+        /// 그러다 낚싯대 끝이 바닥 위로 나오는 순간 늘어난 만큼 한 번에 당겨져, 걷기만 해도 찌가 초속 190으로 발사됐다.
+        /// 매 단계 조금씩 끌어오면 늘어난 길이가 쌓이지 않는다. pos와 prev를 같이 옮겨서 끌려온 거리가 날아가는 속도로 바뀌지 않게 한다.
+        /// 끌려오는 길에 벽이 있으면 뚫지 않고 그 앞에서 멈춘다.
+        /// </summary>
+        private void SlideToLineLength(Vector2 normal, float radius, ref Vector2 pos, ref Vector2 prev)
+        {
+            Vector2 fromTip = pos - points[0]; // 낚싯대 끝에서 추까지
+            if (fromTip.sqrMagnitude <= lineLength * lineLength) return; // 줄이 닿으면 그대로 둔다(착지하면 박히는 느낌 유지)
+
+            Vector2 tangent = new Vector2(-normal.y, normal.x); // 면을 따라가는 방향
+            float height = Vector2.Dot(fromTip, normal); // 낚싯대 끝과 추의 높이 차이(면에 수직인 거리)
+            float along = Vector2.Dot(fromTip, tangent); // 면을 따라 벌어진 거리(부호 있음)
+            float reach = Mathf.Sqrt(Mathf.Max(0f, lineLength * lineLength - height * height)); // 이 높이에서 줄이 닿는 최대 거리
+            float excess = Mathf.Min(Mathf.Abs(along) - reach, StretchRecoverSpeed * StepTime); // 이번 단계에 끌어올 거리. 한 번에 순간이동하지 않게 제한한다
+            if (excess <= 0f) return;
+
+            Vector2 dir = tangent * -Mathf.Sign(along);
+            int count = Physics2D.CircleCast(pos, radius, dir, groundFilter, hits, excess);
+            for (int i = 0; i < count; i++)
+            {
+                Collider2D other = hits[i].collider;
+                if (other == weightCollider || (!collideWithPlayer && IsIgnored(other))) continue;
+                if (Vector2.Dot(hits[i].normal, dir) > -0.01f) continue; // 지금 놓인 바닥은 막는 벽이 아니다
+                excess = Mathf.Max(0f, Vector2.Dot(hits[i].centroid - pos, dir) - 0.005f);
+                break;
+            }
+            pos += dir * excess;
+            prev += dir * excess;
         }
         #endregion
 

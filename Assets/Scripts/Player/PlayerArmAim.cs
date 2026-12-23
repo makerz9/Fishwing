@@ -16,6 +16,8 @@ namespace Fishwing.Player
     /// - 팔은 위팔(어깨~팔꿈치)과 아래팔(팔꿈치~손) 두 마디다(useElbow). 마우스가 어깨에서 가까우면 팔꿈치가 최대 maxElbowBend(90도)까지 접히고,
     ///   멀면 쭉 펴진다. 팔꿈치는 elbowSpeed로만 움직여서, 어깨만 휙 도는 것보다 정교하게(짧게 끊어 치기, 앞으로 뻗어 찌르기) 다룰 수 있다.
     ///   씬에 팔꿈치(elbow)가 없으면 시작할 때 기존 팔 그림을 반으로 나눠 자동으로 만든다(씬을 다시 만들 필요 없음).
+    /// - 휘두르려는 것인지(SwingIntent 0~1)는 마우스 속도로만 판단한다. 걷기, 돌아서기, 맵 끝에서 카메라가 멈추는 것 때문에
+    ///   조준점이 움직인 것은 휘두르기가 아니므로, 이때는 팔꿈치도 천천히 움직이고 FishingLine의 스윙 가이드도 켜지지 않는다.
     /// - 지금 회전 속도(AngularSpeed)를 공개해 나중에 휘두르는 속도 기반 공격력 배율에 쓴다.
     /// </summary>
     [RequireComponent(typeof(PlayerInputReader))]
@@ -53,6 +55,11 @@ namespace Fishwing.Player
         [Tooltip("마우스가 멈춘 뒤에도 빠르기를 기억하는 시간(초). 짧으면 휘두르다 마우스를 멈출 때 팔도 바로 느려져 내리찍기가 약해진다")]
         [SerializeField] private float mouseSpeedMemory = 0.3f; // 0.15면 내리찍기가 57.5 -> 54로 약해졌다
 
+        [Tooltip("마우스가 이 속도(유닛/초)보다 느리면 휘두르기로 보지 않는다. 팔꿈치가 천천히 움직이고 줄을 밀어 주는 힘(스윙 가이드)도 꺼진다")]
+        [SerializeField] private float swingMouseSpeedMin = 3f; // A/D만 누르거나 마우스를 천천히 돌릴 때 찌가 발사되지 않게
+        [Tooltip("마우스가 이 속도(유닛/초)보다 빠르면 완전한 휘두르기로 본다. 그 사이는 서서히 바뀐다")]
+        [SerializeField] private float swingMouseSpeedFull = 12f; // 제대로 휘두를 때는 예전과 같은 힘이 나오게
+
         [Header("팔꿈치")]
         [Tooltip("켜면 팔이 팔꿈치에서 접힌다. 끄면 예전처럼 한 마디 팔")]
         [SerializeField] private bool useElbow = true; // 어깨 회전만으로는 너무 단순해서, 접고 펴는 동작으로 섬세하게 다루려고
@@ -70,6 +77,8 @@ namespace Fishwing.Player
         [SerializeField] private float foldFarDistance = 3f; // 마우스를 멀리 밀면 팔을 뻗는다(찌르기)
         [Tooltip("팔꿈치가 1초에 접히거나 펴지는 최대 각도. 작을수록 묵직하다")]
         [SerializeField] private float elbowSpeed = 400f; // 팔꿈치가 순식간에 펴지면 다시 가벼워지므로 속도를 제한한다
+        [Tooltip("휘두르지 않을 때(마우스가 느릴 때) 팔꿈치가 1초에 움직이는 최대 각도")]
+        [SerializeField] private float elbowIdleSpeed = 120f; // 맵 끝에서 걷기만 해도 마우스까지 거리가 변해 팔꿈치가 확 펴지며 찌를 던졌다
         [Tooltip("켜면 A/D(좌우 이동)를 누를 때만 팔 방향이 뒤집힌다. 끄면 예전처럼 마우스가 몸 왼쪽에 가면 뒤집힌다")]
         [SerializeField] private bool flipByMoveKeys = true; // 마우스로 휘두를 때마다 팔이 뒤집히면 궤도가 꼬여서, 이동 방향으로만 정한다
         [SerializeField] private bool flipWhenAimingLeft = true; // flipByMoveKeys가 꺼져 있을 때만: 왼쪽을 조준하면 팔을 뒤집는다
@@ -89,7 +98,10 @@ namespace Fishwing.Player
         private float rodVelocity; // 낚싯대가 휘는 속도(도/초). 스프링 계산에 쓴다
         private Vector2 lastMouseScreen; // 지난 프레임 마우스 화면 좌표(픽셀)
         private bool hasLastMouse; // 첫 프레임에는 이전 좌표가 없어서 속도를 0으로 본다
-        private float recentMouseSpeed; // 최근 마우스 속도(유닛/초). 빠르게 올라가고 mouseSpeedMemory에 걸쳐 천천히 줄어든다
+        private float smoothMouseSpeed; // 아주 짧게 평균 낸 마우스 속도(유닛/초). 프레임이 마우스 신호보다 잦을 때 속도가 튀는 것을 막는다
+        private const float MouseSmoothTime = 0.02f; // 위 평균을 내는 시간(초). 길면 휘두르기 시작이 늦게 잡힌다
+        private float recentSmoothSpeed; // smoothMouseSpeed의 최근 최고값(유닛/초). 휘두르려는 것인지(SwingIntent) 판단할 때만 쓴다
+        private float recentMouseSpeed; // 최근 마우스 속도(유닛/초). 빠르게 올라가고 mouseSpeedMemory에 걸쳐 천천히 줄어든다. 팔 속도 제한에 쓴다
         private float armSpeed; // 지금 팔이 도는 속도(도/초). 가속을 쓸 때 0에서 swingTopSpeed까지 올라간다
         private float lastTurnSign; // 지난 프레임 팔이 돈 방향(+1/-1). 방향이 바뀌면 속도를 0부터 다시 올린다
         private float elbowBend; // 지금 팔꿈치가 접힌 각도(도, 0 = 쭉 폄). 실제 회전 방향은 flip을 곱한다
@@ -97,6 +109,7 @@ namespace Fishwing.Player
 
         public float NormalSpeedRatio => normalSwingRatio; // FishingLine이 평소 추 최고 속도를 정할 때 읽는다
         public float PowerAmount => powerAmount; // 빠른 스윙 정도(0~1). FishingLine이 추 속도 상한을 고를 때 읽는다
+        public float SwingIntent => Mathf.InverseLerp(swingMouseSpeedMin, swingMouseSpeedFull, recentSmoothSpeed); // 휘두르려는 정도(0~1). FishingLine이 스윙 가이드를 켤지 정할 때 읽는다
         public float ElbowBend => elbowBend; // 지금 팔꿈치 접힘(도). 나중에 찌르기 판정 등에 쓸 수 있다
         public float AimAngle => currentAngle; // 지금 팔 각도. 낚시(찌 던지기) 방향 등에 쓸 수 있다
         public float AngularSpeed { get; private set; } // 이번 프레임 팔 회전 속도(도/초, 부호 없음). 공격력 속도 배율에 쓸 예정
@@ -189,6 +202,7 @@ namespace Fishwing.Player
         private void LateUpdate()
         {
             if (aimCamera == null) return;
+            UpdateMouseSpeed(input.AimScreenPosition); // 팔꿈치와 팔 속도 제한이 모두 쓰므로 맨 먼저 잰다
 
             Vector3 screen = input.AimScreenPosition;
             screen.z = armPivot.position.z - aimCamera.transform.position.z; // 카메라에서 팔까지 거리
@@ -201,7 +215,7 @@ namespace Fishwing.Player
             {
                 // 마우스 거리로 팔꿈치를 접고 편다. 가까우면 maxElbowBend, 멀면 0.
                 float extend = Mathf.InverseLerp(foldNearDistance, foldFarDistance, toMouse.magnitude);
-                elbowBend = Mathf.MoveTowards(elbowBend, maxElbowBend * (1f - extend), elbowSpeed * Time.deltaTime);
+                elbowBend = Mathf.MoveTowards(elbowBend, maxElbowBend * (1f - extend), Mathf.Lerp(elbowIdleSpeed, elbowSpeed, SwingIntent) * Time.deltaTime);
                 // 팔꿈치가 접힌 만큼 어깨를 반대로 반만 돌려서, 팔 전체(어깨~손)가 여전히 마우스 쪽을 향하게 한다.
                 targetAngle -= elbowBend * 0.5f * flip;
             }
@@ -212,7 +226,7 @@ namespace Fishwing.Player
 
             float previous = currentFromUp;
             float targetFromUp = Mathf.DeltaAngle(90f, targetAngle);
-            if (limitByMouseSpeed) maxTurnSpeed = Mathf.Min(maxTurnSpeed, MouseTurnLimit(input.AimScreenPosition));
+            if (limitByMouseSpeed) maxTurnSpeed = Mathf.Min(maxTurnSpeed, MouseTurnLimit());
             maxTurnSpeed = AccelerateArm(targetFromUp, maxTurnSpeed);
             if (limitSwingArc)
             {
@@ -252,29 +266,42 @@ namespace Fishwing.Player
         }
         #endregion
 
-        #region MouseTurnLimit - 마우스 속도로 팔 속도 제한
+        #region UpdateMouseSpeed - 마우스 속도 재기
         /// <summary>
-        /// 마우스가 화면에서 움직인 속도(유닛/초)로 이번 프레임 팔 최고 속도를 정한다. LateUpdate가 AccelerateArm 전에 호출한다.
-        /// 이유: 팔은 마우스 "방향"을 따라가서, 마우스가 어깨 바로 옆을 천천히 지나가도 방향은 순식간에 180도 바뀐다.
-        /// 그러면 팔이 최고 속도로 반 바퀴 돌고 찌가 2~3바퀴 휙 돈다. 마우스 자체가 느리면 팔도 느리게 돌게 해서 막는다.
-        /// 어깨 주변에 반응하지 않는 영역을 두는 방법은 마우스가 그 영역을 벗어날 때 팔이 튀어서 오히려 나빴다.
-        /// 걷거나 카메라가 움직여도 속도로 치지 않게, 월드 좌표가 아니라 화면 픽셀 이동량을 유닛으로 바꿔 쓴다.
+        /// 마우스가 화면에서 움직인 속도(유닛/초)를 재서 recentMouseSpeed와 recentSmoothSpeed에 넣는다. LateUpdate가 맨 먼저 호출한다.
+        /// MouseTurnLimit(팔 속도 제한)과 SwingIntent(팔꿈치 속도, FishingLine의 스윙 가이드)가 이 값을 쓴다.
+        /// 이유: 걷거나 카메라가 움직여도 속도로 치지 않게, 월드 좌표가 아니라 화면 픽셀 이동량을 유닛으로 바꿔 쓴다.
+        /// 프레임이 마우스 신호보다 잦으면 한 프레임에 몰려 들어온 이동이 실제보다 몇 배 빠르게 보이므로, 휘두르기 판단에는 짧게 평균 낸 값을 쓴다.
+        /// 팔 속도 제한은 평균 내지 않은 값을 그대로 쓴다. 평균을 쓰면 지금 맞춰 둔 휘두르기 손맛이 약해지기 때문이다.
         /// </summary>
-        private float MouseTurnLimit(Vector2 screen)
+        private void UpdateMouseSpeed(Vector2 screen)
         {
             float dt = Time.deltaTime;
+            if (dt <= 0f) return;
             float speed = 0f;
-            if (hasLastMouse && dt > 0f && Screen.height > 0)
+            if (hasLastMouse && Screen.height > 0)
             {
                 float unitsPerPixel = aimCamera.orthographic ? 2f * aimCamera.orthographicSize / Screen.height : 0.01f;
                 speed = (screen - lastMouseScreen).magnitude * unitsPerPixel / dt;
             }
             lastMouseScreen = screen;
             hasLastMouse = true;
+            smoothMouseSpeed = Mathf.Lerp(speed, smoothMouseSpeed, Mathf.Exp(-dt / MouseSmoothTime));
             float decay = mouseSpeedMemory > 0f ? Mathf.Exp(-dt / mouseSpeedMemory) : 0f;
             recentMouseSpeed = Mathf.Max(speed, recentMouseSpeed * decay);
-            return Mathf.Max(minTurnSpeed, turnPerMouseSpeed * (recentMouseSpeed - mouseSpeedDeadband));
+            recentSmoothSpeed = Mathf.Max(smoothMouseSpeed, recentSmoothSpeed * decay);
         }
+        #endregion
+
+        #region MouseTurnLimit - 마우스 속도로 팔 속도 제한
+        /// <summary>
+        /// 최근 마우스 속도로 이번 프레임 팔 최고 속도를 정한다. LateUpdate가 AccelerateArm 전에 호출한다. 속도는 UpdateMouseSpeed가 잰다.
+        /// 이유: 팔은 마우스 "방향"을 따라가서, 마우스가 어깨 바로 옆을 천천히 지나가도 방향은 순식간에 180도 바뀐다.
+        /// 그러면 팔이 최고 속도로 반 바퀴 돌고 찌가 2~3바퀴 휙 돈다. 마우스 자체가 느리면 팔도 느리게 돌게 해서 막는다.
+        /// 어깨 주변에 반응하지 않는 영역을 두는 방법은 마우스가 그 영역을 벗어날 때 팔이 튀어서 오히려 나빴다.
+        /// </summary>
+        private float MouseTurnLimit() =>
+            Mathf.Max(minTurnSpeed, turnPerMouseSpeed * (recentMouseSpeed - mouseSpeedDeadband));
         #endregion
 
         #region AccelerateArm - 팔 가속
