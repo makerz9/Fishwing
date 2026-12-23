@@ -66,6 +66,10 @@ namespace Fishwing.Weapon
         [SerializeField] private float powerHoldTime = 0.3f; // 날아가던 추가 버튼을 떼는 순간 갑자기 느려지지 않게
         [Tooltip("우클릭 빠른 스윙 중 Guide Blend 값. 평소 Guide Blend에서 이 값으로 바뀐다")]
         [SerializeField, Range(0f, 1f)] private float powerGuideBlend = 1f; // 공격할 때는 가이드를 세게 걸어 내리찍기를 힘 있게
+        [Tooltip("빠른 스윙(우클릭) 중 가이드 스프링 세기. 평소 값(Guide Strength)에서 이 값으로 바뀐다")]
+        [SerializeField, Range(0f, 1500f)] private float powerGuideStrength = 200f; // 평소엔 부드럽게, 공격할 땐 줄을 단단히 잡아 내리찍기를 세게
+        [Tooltip("빠른 스윙(우클릭) 중 줄 휨 상한(도). 평소 값(Max Guide Curve)에서 이 값으로 바뀐다")]
+        [SerializeField, Range(0f, 180f)] private float powerMaxGuideCurve = 50f; // 공격할 땐 줄을 덜 휘게 해서 힘이 추로 바로 전달되게
         [SerializeField, Range(0f, 30f)] private float weightDrag = 0f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
@@ -264,10 +268,12 @@ namespace Fishwing.Weapon
             Vector2 weightStart = points[last];
 
             UpdateGuide(tip, rodAngle, omega, dt);
-            float blend = Mathf.Lerp(guideBlend, powerGuideBlend, armAim != null ? armAim.PowerAmount : 0f); // 빠른 스윙 중에는 가이드를 더 세게
+            // 빠른 스윙 중에는 가이드를 더 세게. capPower를 써서 우클릭을 일찍 떼도 powerHoldTime 동안은 공격 가이드가 유지된다.
+            float blend = Mathf.Lerp(guideBlend, powerGuideBlend, capPower);
+            float strength = Mathf.Lerp(guideStrength, powerGuideStrength, capPower); // 평소/공격 가이드 세기를 따로 둬서 평소 모드가 거칠어지지 않게
             float act = useSwingGuide ? guideAmount * blend : 0f; // 가이드 세기 x 섞는 비율
-            float k = guideStrength * act;
-            float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
+            float k = strength * act;
+            float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(strength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
             float baseGravity = Mathf.Lerp(normalGravity, gravity, capPower); // 평소엔 normalGravity, 빠른 스윙일수록 gravity
             Vector2 gravityStep = Vector2.down * (baseGravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
 
@@ -369,12 +375,13 @@ namespace Fishwing.Weapon
             // 빠르게 휘두를 때만 가이드를 건다. 속도만 보면(예전) 살짝 든 것도 휘두르기로 쳤고,
             // 휘두른 각도로 거르면 큰 스윙에서 가이드가 늦게 켜져 추가 너무 빨라졌다.
             float want = Mathf.Clamp01((Mathf.Abs(omega) - guideStartSpeed) / Mathf.Max(1f, guideSpeedRamp));
-            if (guideStrength <= 0f) want = 0f;
+            if (Mathf.Lerp(guideStrength, powerGuideStrength, capPower) <= 0f) want = 0f;
             guideAmount = want >= guideAmount
                 ? want
                 : Mathf.Max(want, guideAmount - dt / Mathf.Max(0.01f, guideFadeTime));
 
-            float targetCurve = Mathf.Clamp(omega * curvePerSpeed, -maxGuideCurve, maxGuideCurve);
+            float curveLimit = Mathf.Lerp(maxGuideCurve, powerMaxGuideCurve, capPower); // 공격할 땐 덜 휘게
+            float targetCurve = Mathf.Clamp(omega * curvePerSpeed, -curveLimit, curveLimit);
             guideCurve += (targetCurve - guideCurve) * Mathf.Min(1f, dt / CurveFollowTime);
 
             if (guidePrev != null && guidePrev.Length == guide.Length)
