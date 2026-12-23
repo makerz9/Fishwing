@@ -31,7 +31,7 @@ namespace Fishwing.Player
         [Tooltip("마우스를 멈췄을 때 낚싯대 끝이 남은 거리를 따라잡는 속도(유닛/초)")]
         [SerializeField] private float settleSpeed = 3f; // 걸어서 조준점이 바뀌었을 때도 천천히 맞춰 간다
         [Tooltip("우클릭 중 낚싯대 끝의 최고 속도(유닛/초). 평소에는 Normal Swing Ratio배")]
-        [SerializeField] private float tipTopSpeed = 16f; // 마우스를 아무리 빨리 휘둘러도 무거운 것을 든 것처럼 이보다 빨라지지 않는다
+        [SerializeField] private float tipTopSpeed = 32f; // 마우스를 아무리 빨리 휘둘러도 무거운 것을 든 것처럼 이보다 빨라지지 않는다
         [Tooltip("마우스가 멈춘 뒤 빠르기를 기억하는 시간(초). 크면 휘두른 뒤 끝까지 따라가고, 작으면 바로 느려진다")]
         [SerializeField] private float swingMemory = 0.15f; // 휘두르다 마우스를 멈춰도 스윙이 중간에 끊기지 않게
 
