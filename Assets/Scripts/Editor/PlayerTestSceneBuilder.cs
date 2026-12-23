@@ -42,8 +42,8 @@ namespace Fishwing.EditorTools
 
         private static readonly Vector2 BodySize = new Vector2(0.9f, 1.4f); // 몸통 크기(유닛). 충돌체도 같은 크기
         private static readonly Vector2 ShoulderOffset = new Vector2(0f, 0.3f); // 몸 중심에서 어깨(팔 회전축)까지
-        private const float ArmLength = 0.7f; // 팔 길이(유닛). 낚싯대가 이 끝에 붙는다
-        private const float UpperArmLength = 0.35f; // 어깨~팔꿈치 길이. 나머지가 아래팔
+        private const float ArmLength = 1.05f; // 팔 길이(유닛). 낚싯대가 이 끝에 붙는다
+        private const float UpperArmLength = 0.525f; // 어깨~팔꿈치 길이. 나머지가 아래팔
         private const float RodLength = 1.8f; // 낚싯대 길이(유닛). 끝에 RodTip이 있다
         private const float RodTiltAngle = 35f; // 팔 방향에서 낚싯대가 위로 꺾인 각도 (그림처럼 비스듬히 들게)
 

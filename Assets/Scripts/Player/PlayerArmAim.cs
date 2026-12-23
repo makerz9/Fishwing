@@ -11,7 +11,8 @@ namespace Fishwing.Player
     /// - 기본은 팔이 360도 자유롭게 돈다(마우스 쪽으로 가까운 방향으로). limitSwingArc를 켜면 머리 위쪽 swingArc 안에서만 돌고,
     ///   발밑으로 지나가지 않으며 왼쪽과 오른쪽 사이는 항상 머리 위로 넘어간다.
     /// - 낚싯대(rod)는 탄성 있는 막대처럼 스프링으로 팔을 따라온다. 휘두르면 뒤로 휘었다가, 팔이 멈추면 앞으로 튕겨 나가며 줄에 힘을 싣는다.
-    /// - 마우스가 몸 왼쪽에 있으면 팔을 위아래로 뒤집어 낚싯대가 거꾸로 보이지 않게 한다. 낚싯대 끝이 순간이동하지 않게 짧은 시간에 걸쳐 뒤집는다.
+    /// - 팔 좌우 뒤집기는 기본적으로 A/D(이동)를 누를 때만 한다(flipByMoveKeys). 예전에는 마우스가 몸 왼쪽에 가면 뒤집혀서, 휘두를 때마다 팔이 뒤집혀 궤도가 꼬였다.
+    /// - (flipByMoveKeys를 끄면) 마우스가 몸 왼쪽에 있으면 팔을 위아래로 뒤집어 낚싯대가 거꾸로 보이지 않게 한다. 낚싯대 끝이 순간이동하지 않게 짧은 시간에 걸쳐 뒤집는다.
     /// - 팔은 위팔(어깨~팔꿈치)과 아래팔(팔꿈치~손) 두 마디다(useElbow). 마우스가 어깨에서 가까우면 팔꿈치가 최대 maxElbowBend(90도)까지 접히고,
     ///   멀면 쭉 펴진다. 팔꿈치는 elbowSpeed로만 움직여서, 어깨만 휙 도는 것보다 정교하게(짧게 끊어 치기, 앞으로 뻗어 찌르기) 다룰 수 있다.
     ///   씬에 팔꿈치(elbow)가 없으면 시작할 때 기존 팔 그림을 반으로 나눠 자동으로 만든다(씬을 다시 만들 필요 없음).
@@ -45,8 +46,10 @@ namespace Fishwing.Player
         [SerializeField] private bool useElbow = true; // 어깨 회전만으로는 너무 단순해서, 접고 펴는 동작으로 섬세하게 다루려고
         [Tooltip("팔꿈치 관절. 비우면 시작할 때 팔 그림을 나눠 자동으로 만든다")]
         [SerializeField] private Transform elbow; // 아래팔과 낚싯대가 이 아래에 붙는다
-        [Tooltip("어깨에서 팔꿈치까지 길이(유닛). 팔꿈치를 자동으로 만들 때만 쓴다")]
-        [SerializeField] private float upperArmLength = 0.35f; // 위팔 길이
+        [Tooltip("어깨에서 팔꿈치까지 길이(유닛). 시작할 때 팔 그림과 팔꿈치 위치를 이 길이로 맞춘다")]
+        [SerializeField] private float upperArmLen = 0.525f; // 위팔 길이. 예전 0.35의 1.5배
+        [Tooltip("팔꿈치에서 손까지 길이(유닛). 낚싯대가 이 끝에 붙는다")]
+        [SerializeField] private float forearmLen = 0.525f; // 아래팔 길이. 예전 0.35의 1.5배
         [Tooltip("팔꿈치가 접히는 최대 각도(도). 0 = 접히지 않음")]
         [SerializeField, Range(0f, 150f)] private float maxElbowBend = 90f; // 펴짐(0)과 직각(90) 사이만 움직이게
         [Tooltip("마우스가 어깨에서 이 거리(유닛)보다 가까우면 팔꿈치가 끝까지 접힌다")]
@@ -55,10 +58,13 @@ namespace Fishwing.Player
         [SerializeField] private float foldFarDistance = 3f; // 마우스를 멀리 밀면 팔을 뻗는다(찌르기)
         [Tooltip("팔꿈치가 1초에 접히거나 펴지는 최대 각도. 작을수록 묵직하다")]
         [SerializeField] private float elbowSpeed = 400f; // 팔꿈치가 순식간에 펴지면 다시 가벼워지므로 속도를 제한한다
-        [SerializeField] private bool flipWhenAimingLeft = true; // 왼쪽을 볼 때 팔을 뒤집어 낚싯대가 뒤집혀 보이지 않게 한다
+        [Tooltip("켜면 A/D(좌우 이동)를 누를 때만 팔 방향이 뒤집힌다. 끄면 예전처럼 마우스가 몸 왼쪽에 가면 뒤집힌다")]
+        [SerializeField] private bool flipByMoveKeys = true; // 마우스로 휘두를 때마다 팔이 뒤집히면 궤도가 꼬여서, 이동 방향으로만 정한다
+        [SerializeField] private bool flipWhenAimingLeft = true; // flipByMoveKeys가 꺼져 있을 때만: 왼쪽을 조준하면 팔을 뒤집는다
         [Tooltip("좌우로 뒤집는 속도. 1초에 scale이 바뀌는 양 (2 = 뒤집기 전체가 1초)")]
         [SerializeField] private float flipSpeed = 12f; // 한 번에 뒤집으면 낚싯대 끝이 순간이동해 줄 끝 추가 튕기므로 천천히 뒤집는다
 
+        private float facing = 1f; // A/D로 정한 바라보는 방향(1 = 오른쪽, -1 = 왼쪽). flipByMoveKeys일 때 flip이 이 값으로 간다
         private float flip = 1f; // 1 = 오른쪽 자세, -1 = 왼쪽 자세. 사이 값은 뒤집는 중. 낚싯대 꺾임 방향에 곱한다
 
         private PlayerInputReader input; // 마우스 화면 좌표를 읽어 오는 곳
@@ -100,6 +106,7 @@ namespace Fishwing.Player
             rodFromUp = currentFromUp;
             if (rod != null) rodBaseTilt = rod.localEulerAngles.z;
             if (useElbow && elbow == null) BuildElbow();
+            if (useElbow && elbow != null) ApplyArmLengths();
         }
         #endregion
 
@@ -114,28 +121,42 @@ namespace Fishwing.Player
         {
             elbow = new GameObject("Elbow").transform;
             elbow.SetParent(armPivot, false);
-            elbow.localPosition = new Vector3(upperArmLength, 0f, 0f);
 
             Transform arm = armPivot.Find("Arm");
             if (arm != null)
             {
-                float fullLength = arm.localScale.x; // 팔 그림은 크기 1 사각형을 scale로 늘린 것
-                var forearm = Instantiate(arm.gameObject, elbow).transform;
+                var forearm = Instantiate(arm.gameObject, elbow).transform; // 같은 그림을 복사해 아래팔로 쓴다
                 forearm.name = "Forearm";
-                float foreLength = Mathf.Max(0.05f, fullLength - upperArmLength);
-                forearm.localScale = new Vector3(foreLength, arm.localScale.y, arm.localScale.z);
-                forearm.localPosition = new Vector3(foreLength * 0.5f, 0f, 0f);
                 forearm.localRotation = Quaternion.identity;
-                arm.localScale = new Vector3(upperArmLength, arm.localScale.y, arm.localScale.z);
-                arm.localPosition = new Vector3(upperArmLength * 0.5f, 0f, 0f);
             }
 
-            if (rod != null && rod.parent == armPivot)
+            if (rod != null && rod.parent == armPivot) rod.SetParent(elbow, false); // 위치는 ApplyArmLengths가 맞춘다
+        }
+        #endregion
+
+        #region ApplyArmLengths - 팔 길이 맞추기
+        /// <summary>
+        /// 위팔(Arm), 팔꿈치(Elbow), 아래팔(Forearm), 낚싯대(Rod) 위치와 그림 길이를 upperArmLen, forearmLen에 맞춘다. Awake가 한 번 호출한다.
+        /// 이유: 팔 길이를 씬을 다시 만들지 않고 Inspector 값만으로 바꿀 수 있게 하려고. 팔 그림은 크기 1 사각형을 scale로 늘린 것이라 scale.x가 곧 길이다.
+        /// 낚싯대는 손(아래팔 끝)에서 0.05 안쪽에 잡는다. FishingLine은 낚싯대 끝(RodTip)을 따라가므로 따로 고칠 것이 없다.
+        /// </summary>
+        private void ApplyArmLengths()
+        {
+            elbow.localPosition = new Vector3(upperArmLen, 0f, 0f);
+            Transform arm = armPivot.Find("Arm");
+            if (arm != null)
             {
-                Vector3 local = rod.localPosition;
-                rod.SetParent(elbow, false);
-                rod.localPosition = new Vector3(local.x - upperArmLength, local.y, local.z);
+                arm.localScale = new Vector3(upperArmLen, arm.localScale.y, arm.localScale.z);
+                arm.localPosition = new Vector3(upperArmLen * 0.5f, 0f, 0f);
             }
+            Transform forearm = elbow.Find("Forearm");
+            if (forearm != null)
+            {
+                forearm.localScale = new Vector3(forearmLen, forearm.localScale.y, forearm.localScale.z);
+                forearm.localPosition = new Vector3(forearmLen * 0.5f, 0f, 0f);
+            }
+            if (rod != null && rod.parent == elbow)
+                rod.localPosition = new Vector3(Mathf.Max(0f, forearmLen - 0.05f), rod.localPosition.y, rod.localPosition.z);
         }
         #endregion
 
@@ -193,7 +214,14 @@ namespace Fishwing.Player
             armPivot.rotation = Quaternion.Euler(0f, 0f, currentAngle);
             if (elbow != null) elbow.localRotation = Quaternion.Euler(0f, 0f, elbowBend * flip); // 오른쪽을 볼 땐 위로, 왼쪽을 볼 땐 거울처럼 접힌다
 
-            if (flipWhenAimingLeft)
+            if (flipByMoveKeys)
+            {
+                // A/D를 누를 때만 방향을 정한다. 손을 떼면 마지막 방향을 그대로 둔다.
+                float moveX = input.MoveX;
+                if (Mathf.Abs(moveX) > 0.1f) facing = Mathf.Sign(moveX);
+                flip = Mathf.MoveTowards(flip, facing, flipSpeed * Time.deltaTime);
+            }
+            else if (flipWhenAimingLeft)
             {
                 // 위팔이 아니라 팔 전체의 가운데 방향으로 판단한다. 위팔은 팔꿈치가 접힌 만큼(bend/2 x flip) 틀어져 있어서,
                 // 위팔로 판단하면 발밑을 볼 때 뒤집기가 서로를 바꿔 매 프레임 왔다 갔다 하며 손이 떨렸다.
