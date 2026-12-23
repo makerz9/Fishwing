@@ -32,13 +32,13 @@ namespace Fishwing.Weapon
         [Header("무게와 움직임")]
         [SerializeField] private float linkMass = 0.5f; // 줄 마디 하나의 무게. 가벼울수록 줄이 잘 휘고 채찍처럼 움직인다
         [SerializeField] private float weightMass = 2f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
-        [SerializeField] private float gravity = 40f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
-        [SerializeField, Range(0f, 30f)] private float linkDrag = 8f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
-        [SerializeField, Range(0f, 30f)] private float weightDrag = 2f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
+        [SerializeField] private float gravity = 15f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
+        [SerializeField, Range(0f, 30f)] private float linkDrag = 1f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
+        [SerializeField, Range(0f, 30f)] private float weightDrag = 0.5f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
         [SerializeField, Range(5f, 180f)] private float maxBendAngle = 180f; // 이웃 마디 사이 최대 꺾임(도). 180 = 제한 없음. 작게 하면 뻣뻣하지만 바닥에서 추가 튈 수 있다
-        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0f; // 줄을 곧게 펴려는 힘. 0 = 끔. 크면 바닥에서 추가 튈 수 있다
+        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0.05f; // 줄을 곧게 펴려는 힘. 0 = 끔. 크면 바닥에서 추가 튈 수 있다
         [SerializeField, Range(0f, 1f)] private float groundFriction = 0.5f; // 끝 오브젝트가 바닥에 닿았을 때 미끄러지는 속도를 줄이는 비율
         [SerializeField] private LayerMask groundMask = ~0; // 끝 오브젝트가 부딪힐 레이어
 
