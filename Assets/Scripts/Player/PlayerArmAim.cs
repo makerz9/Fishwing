@@ -27,15 +27,15 @@ namespace Fishwing.Player
         [Tooltip("마우스를 멈췄을 때 낚싯대 끝이 남은 거리를 따라잡는 속도(유닛/초)")]
         [SerializeField] private float settleSpeed = 3f; // 걸어서 조준점이 바뀌었을 때도 천천히 맞춰 간다
         [Tooltip("우클릭 중 낚싯대 끝의 최고 속도(유닛/초). 평소에는 Normal Swing Ratio배")]
-        [SerializeField] private float armTopSpeed = 20f; // 찌가 팔을 붙잡지 않아 이 속도가 그대로 나온다. 24를 넘기면 팔만 먼저 도착하고 찌가 채찍처럼 뒤늦게 튄다
+        [SerializeField] private float armTopSpeed = 30f; // 20은 팔이 답답하게 늦었다. 더 올리면 팔만 먼저 도착하고 찌가 채찍처럼 뒤늦게 튄다
         [Tooltip("마우스가 멈춘 뒤 빠르기를 기억하는 시간(초). 크면 휘두른 뒤 끝까지 따라가고, 작으면 바로 느려진다")]
-        [SerializeField] private float swingMemory = 0.15f; // 휘두르다 마우스를 멈춰도 스윙이 중간에 끊기지 않게
+        [SerializeField] private float swingMemory = 0.5f; // 휘두르다 마우스를 멈춰도 끝까지 따라가게. 0.15일 때는 목표까지 한참 남기고 느려졌다
 
         [Header("팔 무게감")]
         [Tooltip("우클릭 중 낚싯대 끝이 빨라지는 정도(유닛/초^2, 찌 무게 1 기준). 작을수록 출발이 묵직하다")]
-        [SerializeField] private float tipAcceleration = 100f; // 무거운 것을 휘두르듯 처음엔 느리다가 점점 빨라지게
+        [SerializeField] private float tipAcceleration = 200f; // 무거운 것을 휘두르듯 처음엔 느리다가 점점 빨라지게
         [Tooltip("목표에 다가갈 때 느려지는 정도(유닛/초^2). 클수록 끝에서 딱 멈춘다")]
-        [SerializeField] private float tipBraking = 150f; // 너무 크면 팔이 뚝 멈추면서 찌가 채찍처럼 튄다
+        [SerializeField] private float tipBraking = 250f; // 너무 크면 팔이 뚝 멈추면서 찌가 채찍처럼 튄다
         [Tooltip("찌 무게가 팔 최고 속도를 얼마나 줄이는지. 0 = 영향 없음, 0.5 = 무게 4배면 속도 절반, 1 = 무게에 반비례")]
         [SerializeField, Range(0f, 1f)] private float weightSlowdown = 0.5f; // 물고기마다 무게가 달라질 때 차이를 정한다
         [Tooltip("평소 가속과 낚싯대 끝, 찌의 최고 속도 = 우클릭 값 x 이 비율")]
