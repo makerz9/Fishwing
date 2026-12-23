@@ -30,6 +30,15 @@ namespace Fishwing.Weapon
         [Tooltip("켜면 추가 플레이어 몸과 부딪힌다(밀거나 막힌다). 끄면 그냥 통과한다")]
         [SerializeField] private bool collideWithPlayer = false; // 기본은 통과. 나중에 자기 피격 기능에서 켤 수 있다
 
+        [Header("잔상")]
+        [Tooltip("추 뒤에 잔상을 남겨 빠르게 휘둘러도 궤적이 보이게 한다")]
+        [SerializeField] private bool showTrail = true; // 빠른 스윙을 눈으로 읽기 쉽게
+        [SerializeField] private float trailTime = 0.15f; // 잔상이 남는 시간(초)
+        [SerializeField] private float trailWidth = 0.35f; // 잔상 시작 굵기(유닛). 끝으로 갈수록 0
+        [SerializeField] private Color trailColor = new Color(1f, 1f, 1f, 0.6f); // 잔상 색. 끝으로 갈수록 투명
+        [Tooltip("추가 이 속도(유닛/초)보다 빠를 때만 잔상을 남긴다")]
+        [SerializeField] private float trailMinSpeed = 12f; // 가만히 흔들릴 때는 잔상을 안 남기려고
+
         [Header("줄")]
         [SerializeField] private float lineLength = 3.6f; // 줄 전체 길이(유닛). 물고기 데이터가 생기면 물고기마다 바꾼다
         [SerializeField, Range(2, 40)] private int segmentCount = 14; // 줄 마디 수. 많을수록 부드럽게 휘지만 계산이 늘어난다
@@ -81,6 +90,7 @@ namespace Fishwing.Weapon
         private float[] invMass; // 각 점의 1/무게. 0번은 낚싯대에 고정이라 0. 플레이 중 Inspector 값 변경을 반영하려고 매 단계 다시 채운다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 끝 오브젝트 충돌 검사 결과 재사용 배열
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
+        private TrailRenderer trail; // 추 잔상. showTrail이 켜져 있으면 Awake에서 만든다
         private bool appliedCollideWithPlayer; // 마지막으로 적용한 collideWithPlayer. Inspector에서 바꾸면 다시 적용하려고
         private Vector2[] guide; // 이번 단계 가이드 모양(각 점이 있어야 할 위치)
         private Vector2[] guidePrev; // 직전 단계 가이드 모양. 차이가 곧 가이드가 움직이는 속도가 된다
@@ -116,6 +126,7 @@ namespace Fishwing.Weapon
             groundFilter = new ContactFilter2D { useTriggers = false };
             groundFilter.SetLayerMask(groundMask);
             ApplyPlayerCollision();
+            SetupTrail();
 
             if (rodTip == null)
             {
@@ -205,6 +216,14 @@ namespace Fishwing.Weapon
 
             for (int i = 0; i < points.Length; i++)
                 line.SetPosition(i, points[i]);
+
+            if (trail != null)
+            {
+                trail.enabled = showTrail;
+                trail.emitting = showTrail && Speed > trailMinSpeed;
+                trail.time = trailTime;
+                trail.widthMultiplier = trailWidth;
+            }
         }
         #endregion
 
@@ -396,6 +415,31 @@ namespace Fishwing.Weapon
                 prev = pos - velocity;
                 return;
             }
+        }
+        #endregion
+
+        #region SetupTrail - 잔상 만들기
+        /// <summary>
+        /// 추에 TrailRenderer를 붙이고(없으면 새로 만든다) 색과 굵기를 설정한다. Awake가 호출한다.
+        /// 이유: 씬을 다시 만들지 않아도 잔상이 생기게 코드에서 붙인다. 재질은 줄(LineRenderer)과 같은 것을 써서 분홍색으로 깨지지 않는다.
+        /// 켜기/끄기와 시간, 굵기는 LateUpdate가 매 프레임 반영해 플레이 중 Inspector에서 바꿀 수 있다.
+        /// </summary>
+        private void SetupTrail()
+        {
+            trail = GetComponent<TrailRenderer>();
+            if (trail == null) trail = gameObject.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = line.sharedMaterial;
+            trail.time = trailTime;
+            trail.widthMultiplier = trailWidth;
+            trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+            trail.minVertexDistance = 0.05f;
+            trail.sortingOrder = line.sortingOrder;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(trailColor, 0f), new GradientColorKey(trailColor, 1f) },
+                new[] { new GradientAlphaKey(trailColor.a, 0f), new GradientAlphaKey(0f, 1f) });
+            trail.colorGradient = gradient;
+            trail.emitting = false;
         }
         #endregion
 
