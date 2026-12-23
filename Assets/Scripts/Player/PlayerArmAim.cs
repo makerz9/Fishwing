@@ -18,7 +18,7 @@ namespace Fishwing.Player
         [SerializeField] private Transform armPivot; // 어깨 위치의 회전축. 팔 그림과 낚싯대가 이 아래에 붙는다
         [SerializeField] private Transform rod; // 팔 끝에 붙은 낚싯대. 팔보다 늦게 따라오게 회전을 따로 준다. 비우면 늦춤 없이 팔과 같이 돈다
         [Tooltip("낚싯대 탄성. 클수록 뻣뻣해서 팔과 거의 같이 움직이고, 작을수록 많이 휘청인다")]
-        [SerializeField] private float rodStiffness = 250f; // 낚싯대가 원래 모양으로 돌아가려는 힘 (1/초^2)
+        [SerializeField] private float rodStiffness = 350f; // 낚싯대가 원래 모양으로 돌아가려는 힘 (1/초^2)
         [Tooltip("낚싯대 흔들림이 멈추는 정도. 작을수록 휘두른 뒤 앞뒤로 더 출렁인다")]
         [SerializeField] private float rodDamping = 16f; // 낚싯대 진동을 줄이는 힘 (1/초)
         [SerializeField] private Camera aimCamera; // 마우스 좌표를 월드 좌표로 바꿀 카메라. 비우면 Camera.main
