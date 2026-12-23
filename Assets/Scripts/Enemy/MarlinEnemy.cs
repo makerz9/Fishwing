@@ -32,8 +32,10 @@ namespace Fishwing.Enemy
         [SerializeField] private float swimSpeed = 7f; // 걷는 플레이어(9.6)보다 조금 느리게. 따돌릴 수도 있게
 
         [Header("조준과 도약")]
-        [Tooltip("도약을 시작하는, 플레이어와의 가로 거리(유닛). 멀수록 오래 날아 보고 대비할 시간이 길다")]
+        [Tooltip("도약을 시작하는, 플레이어와의 최소 가로 거리(유닛). 멀수록 오래 날아 보고 대비할 시간이 길다")]
         [SerializeField] private float pounceDistance = 10f; // 화면 가로(19.2)의 절반쯤. 화면 끝에서 솟아오르게
+        [Tooltip("켜면 위에 발판이 없는 물에서만 솟아오른다. 끄면 발판 밑에서도 뚫고 나온다")]
+        [SerializeField] private bool launchOutsidePlatform = true;
         [Tooltip("물 표면에 올라와 떨면서 조준하는 시간(초). 플레이어가 피할 신호")]
         [SerializeField] private float aimTime = 0.55f;
         [Tooltip("도약 사이 쉬는 시간(초) (최소, 최대)")]
@@ -210,14 +212,7 @@ namespace Fishwing.Enemy
         {
             cooldown -= dt;
             if (player == null) return;
-            float px = player.position.x;
-            float targetX = px + side * pounceDistance;
-            if (targetX < swimRangeX.x || targetX > swimRangeX.y) // 벽 쪽이라 못 가면 반대쪽에서 노린다
-            {
-                side = -side;
-                targetX = px + side * pounceDistance;
-            }
-            targetX = Mathf.Clamp(targetX, swimRangeX.x, swimRangeX.y);
+            float targetX = LaunchX(player.position.x);
             Vector2 next = Vector2.MoveTowards(rb.position, new Vector2(targetX, SwimY), swimSpeed * dt);
             if (Mathf.Abs(next.x - rb.position.x) > 0.001f) facing = next.x > rb.position.x ? 1 : -1;
             rb.MovePosition(next);
@@ -225,6 +220,40 @@ namespace Fishwing.Enemy
 
             bool inPlace = Mathf.Abs(next.x - targetX) < 0.3f && Mathf.Abs(next.y - SwimY) < 0.3f;
             if (inPlace && cooldown <= 0f) Enter(State.Aim);
+        }
+        #endregion
+
+        #region LaunchX - 솟아오를 자리 고르기
+        /// <summary>
+        /// 플레이어에게서 pounceDistance 이상 떨어지고, 위에 발판이 없는 물 위 x를 고른다. 지금 쪽(side)을 먼저 보고, 없으면 반대쪽을 본다. SwimStep이 호출한다.
+        /// 이유: 발판 밑에서 뚫고 나오면 어디서 올지 안 보인다. 발판 바깥 물에서 솟아야 멀리서부터 날아오는 게 보여 대비할 수 있다.
+        /// </summary>
+        private float LaunchX(float px)
+        {
+            for (int tryCount = 0; tryCount < 2; tryCount++)
+            {
+                float x = px + side * pounceDistance;
+                while (launchOutsidePlatform && IsCovered(x) && x >= swimRangeX.x && x <= swimRangeX.y)
+                    x += side * 0.5f; // 발판 끝을 지날 때까지 바깥으로
+                if (x >= swimRangeX.x && x <= swimRangeX.y) return x;
+                side = -side; // 이쪽은 벽까지 빈 물이 없다
+            }
+            return Mathf.Clamp(px + side * pounceDistance, swimRangeX.x, swimRangeX.y); // 양쪽 다 없으면 발판 밑에서라도
+        }
+
+        /// <summary>
+        /// x 바로 위(물 표면에서 5유닛 안)에 지형이 덮여 있는지. LaunchX가 호출한다.
+        /// </summary>
+        private bool IsCovered(float x)
+        {
+            foreach (var c in terrain)
+            {
+                if (c == null) continue;
+                Bounds b = c.bounds;
+                bool above = b.min.y > surfaceY - 0.5f && b.min.y < surfaceY + 5f; // 물에 닿거나 물 바로 위에 있는 것만
+                if (above && x > b.min.x - 0.5f && x < b.max.x + 0.5f) return true; // 몸 반쯤 여유
+            }
+            return false;
         }
         #endregion
 
