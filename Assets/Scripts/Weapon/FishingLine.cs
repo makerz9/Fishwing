@@ -44,8 +44,10 @@ namespace Fishwing.Weapon
         [SerializeField] private bool faceMoveDirection = true; // 나중에 물고기가 달리면 머리가 날아가는 쪽을 향하게
         [Tooltip("이 속도(유닛/초)보다 빠르면 움직이는 방향을, 느리면 매달린 방향을 본다")]
         [SerializeField] private float faceMinSpeed = 3f; // 거의 멈춘 상태에서 속도 방향이 흔들려 빙글빙글 돌지 않게
-        [Tooltip("찌가 1초에 돌 수 있는 최대 각도")]
-        [SerializeField] private float faceTurnSpeed = 900f; // 방향이 순간 확 바뀌지 않고 부드럽게 돌게
+        [Tooltip("찌가 1초에 돌 수 있는 최대 각도. 작으면 빠르게 날 때 방향이 늦게 따라온다")]
+        [SerializeField] private float faceTurnRate = 3600f; // 900은 빠른 스윙에서 50도쯤 뒤처져서, 거의 바로 따라가되 한 프레임에 확 꺾이지는 않게
+        [Tooltip("그림의 앞이 오른쪽(+X)이 아닐 때 더할 각도(도). 앞이 아래(-Y)를 보게 그려졌으면 90")]
+        [SerializeField] private float faceAngleOffset = 90f; // 지금 붙인 물고기 그림은 머리가 아래(-Y)를 향하도록 놓여 있다
 
         [Header("줄")]
         [SerializeField] private float lineLength = 3.6f; // 줄 전체 길이(유닛). 물고기 데이터가 생기면 물고기마다 바꾼다
@@ -121,6 +123,7 @@ namespace Fishwing.Weapon
         private bool initialized; // 줄을 처음 늘어뜨렸는지
 
         public Rigidbody2D Body => rb; // 끝 오브젝트의 물리. 공격 판정에서 읽을 예정
+        private bool grounded; // 이번 프레임에 추가 바닥(위를 향한 면)에 닿았는지. 찌 방향을 고정할 때 쓴다
         public Vector2 WeightVelocity { get; private set; } // 끝 오브젝트 속도(유닛/초). 휘두르는 속도 배율용
         public float Speed => WeightVelocity.magnitude; // 끝 오브젝트 속력. 공격력 계산에서 읽을 예정
 
@@ -225,6 +228,7 @@ namespace Fishwing.Weapon
 
             int last = points.Length - 1;
             Vector2 weightBefore = points[last];
+            grounded = false; // 이번 프레임 시뮬레이션 중 바닥에 닿으면 CollideWeight가 켠다
             float rodAngle = RodAngle();
             float rodTurn = Mathf.DeltaAngle(lastRodAngle, rodAngle);
             rodAngleTime += Time.deltaTime;
@@ -466,6 +470,7 @@ namespace Fishwing.Weapon
                 float into = Vector2.Dot(velocity, normal);
                 if (into < 0f) velocity -= normal * into;
                 // 위에서 바닥에 떨어진 경우(바닥 면이 위를 향함) 메이스처럼 그 자리에 박는다. 벽이나 비탈은 예전처럼 미끄러진다.
+                if (normal.y > 0.7f) grounded = true;
                 if (plantOnLand && normal.y > 0.7f) velocity = Vector2.zero;
                 else velocity *= 1f - groundFriction;
                 prev = pos - velocity;
@@ -484,10 +489,12 @@ namespace Fishwing.Weapon
         private void FaceDirection(int last)
         {
             if (!faceMoveDirection || last < 1) return;
+            // 바닥에 놓여 거의 멈춰 있으면 방향을 그대로 둔다. 줄 방향은 계속 바뀌어서, 따라가면 땅에 박힌 찌가 빙글빙글 돈다.
+            if (grounded && Speed <= faceMinSpeed) return;
             Vector2 dir = Speed > faceMinSpeed ? WeightVelocity : points[last] - points[last - 1];
             if (dir.sqrMagnitude < 0.000001f) return;
-            float target = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
-            float angle = Mathf.MoveTowardsAngle(transform.eulerAngles.z, target, faceTurnSpeed * Time.deltaTime);
+            float target = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + faceAngleOffset;
+            float angle = Mathf.MoveTowardsAngle(transform.eulerAngles.z, target, faceTurnRate * Time.deltaTime);
             transform.rotation = Quaternion.Euler(0f, 0f, angle);
             rb.rotation = angle;
         }
