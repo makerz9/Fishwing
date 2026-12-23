@@ -40,6 +40,8 @@ namespace Fishwing.Weapon
         [SerializeField] private float weightMass = 300f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
         [SerializeField] private float gravity = 30f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
         [SerializeField, Range(0f, 30f)] private float linkDrag = 2f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
+        [Tooltip("추의 최고 속도(유닛/초). 팔이 빠르고 줄이 길어도 추가 눈에 보이는 속도로 날아가게 막는다. 0 = 제한 없음")]
+        [SerializeField] private float maxWeightSpeed = 45f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 너무 빨라지는 것을 막는다
         [SerializeField, Range(0f, 30f)] private float weightDrag = 0f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
@@ -248,6 +250,8 @@ namespace Fishwing.Weapon
                     }
                     velocity += push;
                 }
+                if (i == last && maxWeightSpeed > 0f)
+                    velocity = Vector2.ClampMagnitude(velocity, maxWeightSpeed * dt); // 추 최고 속도 제한 (중력은 아래에서 따로 더함)
                 prevPoints[i] = points[i];
                 points[i] += velocity + gravityStep;
             }
