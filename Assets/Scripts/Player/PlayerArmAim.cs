@@ -6,7 +6,7 @@ namespace Fishwing.Player
     /// 몸통과 따로 달린 팔(armPivot)을 마우스 쪽으로 돌린다. 낚싯대는 팔의 자식이라 팔과 함께 돈다.
     /// - 어깨(armPivot)를 축으로 마우스를 향해 회전한다.
     /// - maxTurnSpeed로 한 번에 돌 수 있는 속도를 막아, 마우스를 확 움직여도 팔이 무게감 있게 따라온다.
-    /// - 마우스가 몸 왼쪽에 있으면 팔을 위아래로 뒤집어 낚싯대가 거꾸로 보이지 않게 한다.
+    /// - 마우스가 몸 왼쪽에 있으면 팔을 위아래로 뒤집어 낚싯대가 거꾸로 보이지 않게 한다. 낚싯대 끝이 순간이동하지 않게 짧은 시간에 걸쳐 뒤집는다.
     /// - 지금 회전 속도(AngularSpeed)를 공개해 나중에 휘두르는 속도 기반 공격력 배율에 쓴다.
     /// </summary>
     [RequireComponent(typeof(PlayerInputReader))]
@@ -18,6 +18,8 @@ namespace Fishwing.Player
         [Tooltip("팔이 1초에 돌 수 있는 최대 각도. 작을수록 무겁게 느껴진다")]
         [SerializeField] private float maxTurnSpeed = 1080f; // 휘두르기 손맛 조절용 (도/초)
         [SerializeField] private bool flipWhenAimingLeft = true; // 왼쪽을 볼 때 팔을 뒤집어 낚싯대가 뒤집혀 보이지 않게 한다
+        [Tooltip("좌우로 뒤집는 속도. 1초에 scale이 바뀌는 양 (2 = 뒤집기 전체가 1초)")]
+        [SerializeField] private float flipSpeed = 12f; // 한 번에 뒤집으면 낚싯대 끝이 순간이동해 줄 끝 추가 튕기므로 천천히 뒤집는다
 
         private PlayerInputReader input; // 마우스 화면 좌표를 읽어 오는 곳
         private float currentAngle; // 지금 팔 각도(도, 0 = 오른쪽, 반시계 방향이 +)
@@ -73,7 +75,7 @@ namespace Fishwing.Player
             {
                 bool left = Mathf.Abs(Mathf.DeltaAngle(currentAngle, 0f)) > 90f;
                 Vector3 s = armPivot.localScale;
-                s.y = Mathf.Abs(s.y) * (left ? -1f : 1f);
+                s.y = Mathf.MoveTowards(s.y, left ? -1f : 1f, flipSpeed * Time.deltaTime);
                 armPivot.localScale = s;
             }
         }
