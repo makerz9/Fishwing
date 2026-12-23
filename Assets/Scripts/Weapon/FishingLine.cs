@@ -51,11 +51,8 @@ namespace Fishwing.Weapon
         [SerializeField, Range(0f, 30f)] private float linkDrag = 2f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
         [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 평소에는 PlayerArmAim의 Normal Speed Ratio(70%)배. 0 = 제한 없음")]
         [SerializeField] private float swingMaxWeightSpeed = 78f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 눈에 안 보일 만큼 빨라지는 것을 막는다
-        [Header("느슨한 줄 (평소 모드)")]
-        [Tooltip("줄이 느슨할 때 추에 거는 중력 배율. 작을수록 줄이 늘어진 채 툭 떨어지지 않는다 (평소 모드에서만)")]
-        [SerializeField, Range(0f, 1f)] private float slackGravityScale = 0.5f; // 줄이 느슨할 때 자유낙하를 줄인다
-        [Tooltip("줄이 느슨할 때 추에 더하는 공기 저항 (평소 모드에서만)")]
-        [SerializeField] private float slackDrag = 4f; // 느슨한 줄 끝에서 추가 툭 떨어졌다 줄이 팽팽해지며 덜컥하는 것을 줄인다
+        [Tooltip("켜면 추가 바닥 위에 떨어질 때 미끄러지거나 튀지 않고 그 자리에 박힌다(메이스처럼)")]
+        [SerializeField] private bool plantOnLand = true; // 무거운 추는 바닥을 치면 그대로 멈춰야 묵직해 보인다
         [Tooltip("상한을 넘은 속도를 줄이는 데 걸리는 시간(초). 0이면 바로 자른다. 클수록 추가 툭 멈추지 않고 부드럽게 느려진다")]
         [SerializeField] private float speedCapSoftness = 0.15f; // 상한에서 뚝 끊겨 추가 수직으로 떨어지는 것을 막는다
         [Tooltip("우클릭을 뗀 뒤에도 이 시간(초) 동안은 빠른 스윙 상한을 유지한다. 내리찍다가 일찍 떼도 추가 힘을 잃지 않게")]
@@ -264,9 +261,6 @@ namespace Fishwing.Weapon
             float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(swingGuideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
             Vector2 gravityStep = Vector2.down * (gravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
 
-            // 줄이 느슨한 정도(0~1). 추가 낚싯대 끝에서 줄 길이의 97%보다 가까우면 느슨해지기 시작하고 85%면 1.
-            // 평소 모드에서 추가 천천히 넘어갈 때 줄이 늘어진 채 자유낙하하다 덜컥 멈추는 것을 막는 데 쓴다. 빠른 스윙에서는 쓰지 않는다.
-            float slack = Mathf.Clamp01((0.97f - Vector2.Distance(points[last], tip) / Mathf.Max(0.01f, lineLength)) / 0.12f) * (1f - capPower);
 
             invMass[0] = 0f; // 낚싯대 끝은 고정
             for (int i = 1; i <= last; i++)
@@ -275,7 +269,7 @@ namespace Fishwing.Weapon
             // 1) 관성 + 중력 (줄 마디와 끝 오브젝트의 공기 저항을 다르게)
             for (int i = 1; i <= last; i++)
             {
-                float drag = i == last ? weightDrag + slackDrag * slack : linkDrag;
+                float drag = i == last ? weightDrag : linkDrag;
                 Vector2 velocity = (points[i] - prevPoints[i]) * Mathf.Clamp01(1f - drag * dt);
                 if (act > 0f)
                 {
@@ -311,7 +305,7 @@ namespace Fishwing.Weapon
                     }
                 }
                 prevPoints[i] = points[i];
-                points[i] += velocity + (i == last ? gravityStep * (1f - (1f - slackGravityScale) * slack) : gravityStep);
+                points[i] += velocity + gravityStep;
             }
             prevPoints[0] = points[0];
             points[0] = tip;
@@ -450,7 +444,9 @@ namespace Fishwing.Weapon
                 pos = hits[i].centroid + normal * 0.005f;
                 float into = Vector2.Dot(velocity, normal);
                 if (into < 0f) velocity -= normal * into;
-                velocity *= 1f - groundFriction;
+                // 위에서 바닥에 떨어진 경우(바닥 면이 위를 향함) 메이스처럼 그 자리에 박는다. 벽이나 비탈은 예전처럼 미끄러진다.
+                if (plantOnLand && normal.y > 0.7f) velocity = Vector2.zero;
+                else velocity *= 1f - groundFriction;
                 prev = pos - velocity;
                 return;
             }
