@@ -7,7 +7,7 @@ namespace Fishwing.Player
     /// - 어깨(armPivot)를 축으로 마우스를 향해 회전한다.
     /// - maxTurnSpeed로 한 번에 돌 수 있는 속도를 막아, 마우스를 확 움직여도 팔이 무게감 있게 따라온다.
     /// - 팔은 머리 위쪽 swingArc(기본 200도) 안에서만 돈다. 발밑으로 지나가지 않고, 왼쪽과 오른쪽 사이는 항상 머리 위로 넘어간다.
-    /// - 낚싯대(rod)는 팔보다 rodLagTime만큼 늦게 따라온다. 실제 낚싯대가 휘청이듯 줄 시작점이 부드럽게 움직여, 줄이 천천히 휘며 따라온다.
+    /// - 낚싯대(rod)는 탄성 있는 막대처럼 스프링으로 팔을 따라온다. 휘두르면 뒤로 휘었다가, 팔이 멈추면 앞으로 튕겨 나가며 줄에 힘을 싣는다.
     /// - 마우스가 몸 왼쪽에 있으면 팔을 위아래로 뒤집어 낚싯대가 거꾸로 보이지 않게 한다. 낚싯대 끝이 순간이동하지 않게 짧은 시간에 걸쳐 뒤집는다.
     /// - 지금 회전 속도(AngularSpeed)를 공개해 나중에 휘두르는 속도 기반 공격력 배율에 쓴다.
     /// </summary>
@@ -17,8 +17,10 @@ namespace Fishwing.Player
     {
         [SerializeField] private Transform armPivot; // 어깨 위치의 회전축. 팔 그림과 낚싯대가 이 아래에 붙는다
         [SerializeField] private Transform rod; // 팔 끝에 붙은 낚싯대. 팔보다 늦게 따라오게 회전을 따로 준다. 비우면 늦춤 없이 팔과 같이 돈다
-        [Tooltip("낚싯대가 팔을 따라오는 데 걸리는 시간(초). 클수록 낚싯대가 휘청이고 줄이 느긋하게 움직인다")]
-        [SerializeField, Range(0f, 0.5f)] private float rodLagTime = 0.05f; // 낚싯대 휘청임 정도
+        [Tooltip("낚싯대 탄성. 클수록 뻣뻣해서 팔과 거의 같이 움직이고, 작을수록 많이 휘청인다")]
+        [SerializeField] private float rodStiffness = 250f; // 낚싯대가 원래 모양으로 돌아가려는 힘 (1/초^2)
+        [Tooltip("낚싯대 흔들림이 멈추는 정도. 작을수록 휘두른 뒤 앞뒤로 더 출렁인다")]
+        [SerializeField] private float rodDamping = 16f; // 낚싯대 진동을 줄이는 힘 (1/초)
         [SerializeField] private Camera aimCamera; // 마우스 좌표를 월드 좌표로 바꿀 카메라. 비우면 Camera.main
         [Tooltip("팔이 1초에 돌 수 있는 최대 각도. 작을수록 무겁게 느껴진다")]
         [SerializeField] private float maxTurnSpeed = 1080f; // 휘두르기 손맛 조절용 (도/초)
@@ -34,7 +36,7 @@ namespace Fishwing.Player
         private float currentAngle; // 지금 팔 각도(도, 0 = 오른쪽, 반시계 방향이 +)
         private float currentFromUp; // 바로 위(90도)를 0으로 잰 지금 팔 각도. +는 왼쪽, -는 오른쪽. 범위 제한을 이 값으로 계산한다
         private float rodFromUp; // 낚싯대가 실제로 향하는 각도(currentFromUp과 같은 기준). 팔 각도를 늦게 따라간다
-        private float rodVelocity; // SmoothDamp가 쓰는 낚싯대 회전 속도
+        private float rodVelocity; // 낚싯대가 휘는 속도(도/초). 스프링 계산에 쓴다
         private float rodBaseTilt; // 낚싯대가 팔에서 원래 꺾여 있는 각도(씬에 놓인 그대로). 늦춤은 이 각도에 더한다
 
         public float AimAngle => currentAngle; // 지금 팔 각도. 낚시(찌 던지기) 방향 등에 쓸 수 있다
@@ -105,9 +107,11 @@ namespace Fishwing.Player
         }
         #endregion
 
-        #region UpdateRodLag - 낚싯대 늦게 따라오기
+        #region UpdateRodLag - 낚싯대 탄성
         /// <summary>
-        /// 낚싯대 각도를 팔 각도 쪽으로 SmoothDamp로 천천히 옮기고, 그 차이만큼 낚싯대를 팔에서 더 꺾는다. LateUpdate가 팔을 돌린 뒤 호출한다.
+        /// 낚싯대 각도를 스프링(rodStiffness)과 감쇠(rodDamping)로 팔 각도 쪽으로 당기고, 그 차이만큼 낚싯대를 팔에서 더 꺾는다. LateUpdate가 팔을 돌린 뒤 호출한다.
+        /// 실제 낚싯대처럼 휘두를 때 뒤로 휘고, 팔이 멈추면 반대로 튕겨 그 힘이 줄과 추로 전달된다.
+        /// 프레임 시간이 길어도 스프링이 폭주하지 않게 4번으로 나눠 계산한다.
         /// FishingLine은 낚싯대 끝(RodTip)을 줄 시작점으로 쓰므로, 줄도 이 휘청임을 그대로 받는다.
         /// 이유: 줄 시작점만 따로 늦추면 줄이 낚싯대 끝에서 떨어져 보인다. 낚싯대 자체를 늦춰야 그림과 줄이 맞는다.
         /// 팔과 같은 "바로 위 기준" 각도로 계산해서, 낚싯대도 발밑으로 돌아가지 않는다.
@@ -118,9 +122,14 @@ namespace Fishwing.Player
         private void UpdateRodLag()
         {
             if (rod == null) return; // rod가 없으면 좌우 뒤집기도 하지 않는다
-            rodFromUp = rodLagTime > 0f
-                ? Mathf.SmoothDamp(rodFromUp, currentFromUp, ref rodVelocity, rodLagTime)
-                : currentFromUp;
+            const int SubSteps = 4;
+            float h = Time.deltaTime / SubSteps;
+            for (int i = 0; i < SubSteps; i++)
+            {
+                float accel = rodStiffness * (currentFromUp - rodFromUp) - rodDamping * rodVelocity;
+                rodVelocity += accel * h;
+                rodFromUp += rodVelocity * h;
+            }
             float lag = rodFromUp - currentFromUp; // 팔보다 뒤처진 각도
             rod.localRotation = Quaternion.Euler(0f, 0f, rodBaseTilt * flip + lag);
         }
