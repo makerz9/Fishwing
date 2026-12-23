@@ -1,0 +1,194 @@
+using Fishwing.Player;
+using UnityEngine;
+
+namespace Fishwing.CameraSystem
+{
+    /// <summary>
+    /// 플레이어를 천천히 따라가는 2D 카메라. 맵 경계(worldBounds) 밖은 보여주지 않는다.
+    ///
+    /// 상하 스크롤: 마지막으로 서 있던 바닥 높이(anchorY)를 기준으로 한다.
+    /// 자체 점프(airUpMargin 이내)로는 움직이지 않고, 그보다 높이 올라가거나 아래로 떨어지거나
+    /// 다른 높이에 착지했을 때만 따라간다.
+    ///
+    /// 떨림 방지:
+    /// - 플레이어 Rigidbody2D는 Interpolate라서 transform이 매 프레임 부드럽게 움직인다.
+    /// - 카메라는 LateUpdate에서(모든 이동이 끝난 뒤) 그 보간된 위치를 따라간다.
+    /// - FixedUpdate나 Update에서 카메라를 움직이면 물리 틱과 렌더 프레임이 어긋나서 캐릭터가 떨려 보인다.
+    /// </summary>
+    [RequireComponent(typeof(Camera))]
+    [DefaultExecutionOrder(1000)]
+    public class CameraFollow2D : MonoBehaviour
+    {
+        [SerializeField] private Transform target; // 따라갈 대상(플레이어). PlayerTestSceneBuilder가 연결한다
+        [SerializeField] private Vector2 offset = new Vector2(0f, 1.5f); // 대상에서 이만큼 옮긴 곳을 화면 중심으로 삼는다
+        [Tooltip("클수록 천천히 따라간다 (초)")]
+        [SerializeField] private Vector2 smoothTime = new Vector2(0.14f, 0.18f); // 좌우(x)/상하(y) 따라가는 빠르기
+        [Tooltip("바라보는 방향으로 조금 더 앞을 보여준다")]
+        [SerializeField] private float lookAhead = 1.5f; // 앞쪽을 미리 보여주는 거리(유닛). 0이면 쏠림 없음
+        [SerializeField] private float lookAheadSmoothTime = 0.24f; // 방향을 바꿀 때 앞쪽으로 옮겨 가는 시간(초)
+
+        [Header("상하 스크롤 완화")]
+        [Tooltip("공중에서 기준 높이보다 이만큼(유닛) 넘게 올라가야 위로 따라간다. 최대 점프 높이(3.2)보다 커야 한다")]
+        [SerializeField] private float airUpMargin = 3.6f; // 점프할 때마다 화면이 위아래로 흔들리는 것을 막는다
+        [Tooltip("공중에서 기준 높이보다 이만큼(유닛) 넘게 내려가면 아래로 따라간다")]
+        [SerializeField] private float airDownMargin = 0.5f; // 떨어질 때 아래쪽을 놓치지 않게 한다
+
+        [Header("맵 경계")]
+        [SerializeField] private bool clampToBounds = true; // 맵 밖을 보여주지 않을지 여부
+        [SerializeField] private Rect worldBounds = new Rect(-19.2f, -6f, 38.4f, 21.6f); // 카메라가 보여줄 수 있는 맵 범위
+
+        private Camera cam; // 화면 크기를 구해 경계를 계산하는 데 쓴다
+        private PlayerController2D player; // 방향, 착지 여부, 리스폰 알림을 받아 오는 곳
+        private float velX; // 좌우 SmoothDamp가 쓰는 현재 속도
+        private float velY; // 상하 SmoothDamp가 쓰는 현재 속도
+        private float anchorY; // 상하 스크롤의 기준 높이(마지막 바닥)
+        private float currentLookAhead; // 지금 앞쪽으로 옮겨 간 거리
+        private float lookAheadVel; // 앞쪽 보기 SmoothDamp가 쓰는 현재 속도
+
+        public Rect WorldBounds // 맵이 바뀔 때 밖에서 범위를 바꾸는 용도 (아직 쓰는 곳 없음)
+        {
+            get => worldBounds;
+            set => worldBounds = value;
+        }
+
+        #region Awake - 카메라와 대상 준비
+        /// <summary>
+        /// 카메라를 찾고 Inspector에 연결된 대상을 따라가기 시작한다. Unity가 시작할 때 한 번 호출한다.
+        /// 이유: 대상 연결을 SetTarget 한 곳에 모아, 시작할 때와 나중에 대상을 바꿀 때 같은 과정을 거치게 한다.
+        /// </summary>
+        private void Awake()
+        {
+            cam = GetComponent<Camera>();
+            SetTarget(target);
+        }
+        #endregion
+
+        #region OnDestroy - 리스폰 구독 해제
+        /// <summary>
+        /// 사라질 때 PlayerController2D.Respawned 구독을 풀어, 없어진 카메라가 호출되는 것을 막는다.
+        /// 이유: 구독을 남겨 두면 플레이어가 이미 사라진 카메라를 호출해 에러가 날 수 있다.
+        /// </summary>
+        private void OnDestroy()
+        {
+            if (player != null) player.Respawned -= SnapToTarget;
+        }
+        #endregion
+
+        #region SetTarget - 따라갈 대상 변경
+        /// <summary>
+        /// 따라갈 대상을 바꾼다. Awake가 호출하며, 밖에서 대상을 바꿀 때도 쓸 수 있다.
+        /// 대상의 PlayerController2D.Respawned에 SnapToTarget을 연결해, 리스폰하면 카메라가 바로 따라가게 한다.
+        /// 이유: 이전 대상의 구독을 먼저 풀어야 예전 플레이어의 리스폰에 카메라가 반응하지 않는다.
+        /// </summary>
+        public void SetTarget(Transform newTarget)
+        {
+            if (player != null) player.Respawned -= SnapToTarget;
+
+            target = newTarget;
+            player = target != null ? target.GetComponent<PlayerController2D>() : null;
+            if (player != null) player.Respawned += SnapToTarget;
+
+            SnapToTarget();
+        }
+        #endregion
+
+        #region LateUpdate - 카메라 이동
+        /// <summary>
+        /// 카메라를 대상 쪽으로 부드럽게 옮긴다. 모든 이동이 끝난 뒤 Unity가 매 프레임 호출한다.
+        /// 방향은 PlayerController2D.FacingDirection, 높이는 UpdateAnchorY, 맵 경계는 Clamp를 쓴다.
+        /// 이유: 플레이어 이동이 끝난 뒤 움직여야 한 프레임 늦은 위치를 따라가며 떨리는 것을 막을 수 있다.
+        /// SmoothDamp는 목표에 가까워질수록 느려져서 급하게 멈추지 않는다.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (target == null) return;
+
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+
+            if (player != null)
+                currentLookAhead = Mathf.SmoothDamp(currentLookAhead, player.FacingDirection * lookAhead,
+                    ref lookAheadVel, lookAheadSmoothTime, Mathf.Infinity, dt);
+
+            UpdateAnchorY();
+            Vector2 desired = Clamp(new Vector2(target.position.x + currentLookAhead, anchorY) + offset);
+            Vector3 pos = transform.position;
+            pos.x = Mathf.SmoothDamp(pos.x, desired.x, ref velX, smoothTime.x, Mathf.Infinity, dt);
+            pos.y = Mathf.SmoothDamp(pos.y, desired.y, ref velY, smoothTime.y, Mathf.Infinity, dt);
+
+            Vector2 clamped = Clamp(pos);
+            transform.position = new Vector3(clamped.x, clamped.y, pos.z);
+        }
+        #endregion
+
+        #region UpdateAnchorY - 상하 스크롤 기준 높이
+        /// <summary>
+        /// 상하 스크롤의 기준 높이(anchorY)를 정한다. LateUpdate가 매 프레임 호출한다.
+        /// 땅에서는(PlayerController2D.IsGrounded) 발 디딘 높이로, 공중에서는 여유 범위를 벗어난 만큼만 옮긴다.
+        /// 이유: 플레이어 높이를 그대로 따라가면 점프할 때마다 화면이 흔들려 어지럽기 때문이다.
+        /// 크게 튀어 오를 때는 화면 밖으로 나가지 않게 벗어난 만큼 따라간다.
+        /// </summary>
+        private void UpdateAnchorY()
+        {
+            float y = target.position.y;
+            anchorY = player == null || player.IsGrounded
+                ? y
+                : Mathf.Clamp(anchorY, y - airUpMargin, y + airDownMargin);
+        }
+        #endregion
+
+        #region SnapToTarget - 대상 위치로 즉시 이동
+        /// <summary>
+        /// 천천히 따라가지 않고 바로 대상 위치로 옮긴다.
+        /// 시작할 때 SetTarget이, 리스폰할 때 PlayerController2D.Respawned 이벤트가 호출한다.
+        /// 이유: 리스폰은 순간이동이라 부드럽게 따라가면 화면이 맵을 길게 훑는다. 남은 속도도 0으로 지워 옮긴 뒤 밀리지 않게 한다.
+        /// </summary>
+        public void SnapToTarget()
+        {
+            if (target == null) return;
+            if (cam == null) cam = GetComponent<Camera>();
+
+            currentLookAhead = player != null ? player.FacingDirection * lookAhead : 0f;
+            velX = velY = lookAheadVel = 0f;
+            anchorY = target.position.y;
+            Vector2 p = Clamp(new Vector2(target.position.x + currentLookAhead, anchorY) + offset);
+            transform.position = new Vector3(p.x, p.y, transform.position.z);
+        }
+        #endregion
+
+        #region Clamp - 맵 경계 안으로 제한
+        /// <summary>
+        /// 카메라가 맵 밖을 보여주지 않도록 위치를 worldBounds 안으로 제한한다.
+        /// LateUpdate와 SnapToTarget이 쓴다. 맵이 화면보다 작으면 맵 가운데에 맞춘다.
+        /// 이유: 카메라 위치는 화면 중심이므로 화면 절반 크기만큼 안쪽으로 제한해야 맵 밖이 보이지 않는다.
+        /// </summary>
+        private Vector2 Clamp(Vector2 p)
+        {
+            if (!clampToBounds) return p;
+
+            float halfH = cam.orthographicSize;
+            float halfW = halfH * cam.aspect;
+
+            p.x = worldBounds.width > halfW * 2f
+                ? Mathf.Clamp(p.x, worldBounds.xMin + halfW, worldBounds.xMax - halfW)
+                : worldBounds.center.x;
+            p.y = worldBounds.height > halfH * 2f
+                ? Mathf.Clamp(p.y, worldBounds.yMin + halfH, worldBounds.yMax - halfH)
+                : worldBounds.center.y;
+            return p;
+        }
+        #endregion
+
+        #region OnDrawGizmosSelected - 맵 범위 표시
+        /// <summary>
+        /// 카메라를 선택했을 때 Scene 뷰에 맵 범위를 노란 선으로 그린다. 범위를 눈으로 맞추기 위한 에디터용 표시다.
+        /// 이유: 숫자만 보고 맞추기 어려운 범위를 눈으로 확인하기 위해서이며, 게임 화면에는 나오지 않는다.
+        /// </summary>
+        private void OnDrawGizmosSelected()
+        {
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireCube(worldBounds.center, worldBounds.size);
+        }
+        #endregion
+    }
+}
