@@ -195,7 +195,10 @@ namespace Fishwing.Player
 
             if (flipWhenAimingLeft)
             {
-                bool left = Mathf.Abs(Mathf.DeltaAngle(currentAngle, 0f)) > 90f;
+                // 위팔이 아니라 팔 전체의 가운데 방향으로 판단한다. 위팔은 팔꿈치가 접힌 만큼(bend/2 x flip) 틀어져 있어서,
+                // 위팔로 판단하면 발밑을 볼 때 뒤집기가 서로를 바꿔 매 프레임 왔다 갔다 하며 손이 떨렸다.
+                float middleAngle = currentAngle + elbowBend * 0.5f * flip;
+                bool left = Mathf.Abs(Mathf.DeltaAngle(middleAngle, 0f)) > 90f;
                 flip = Mathf.MoveTowards(flip, left ? -1f : 1f, flipSpeed * Time.deltaTime);
             }
 
