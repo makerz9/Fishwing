@@ -9,6 +9,9 @@ namespace Fishwing.Weapon
     /// - 각 점은 "지금 위치 - 이전 위치"를 속도로 기억하므로, 낚싯대를 휘두른 힘이 관성으로 남아 끝이 날아간다.
     /// - 끝 오브젝트는 줄 마디보다 무겁게(weightMass) 계산해 철퇴처럼 묵직하게 끌려온다.
     /// - 줄 마디는 공기 저항(linkDrag)을 크게, 끝 오브젝트는 작게(weightDrag) 줘서 줄은 천천히 따라오고 추는 관성으로 날아간다.
+    /// - 휘두르는 동안에는 줄을 "낚싯대에서 이어져 뒤로 살짝 휜 곡선" 모양 쪽으로 부드럽게 당긴다(스윙 가이드).
+    ///   빨리 휘두를수록 더 휘고, 휘두르기가 멈추면 guideFadeTime에 걸쳐 힘이 빠져 다시 순수 물리로 매달린다.
+    ///   가만히 있거나 걸을 때는 가이드가 0이라 영향이 없다.
     /// - 마디는 당길 때만 길이를 맞춘다(느슨하면 그냥 처진다). 느슨한 줄을 억지로 펴면 지그재그로 꼬이기 때문이다.
     /// - 필요하면 maxBendAngle/bendStiffness로 꺾임을 더 막을 수 있다. 기본은 꺼 둔다: 추가 바닥에 놓이면 줄이 바닥에 눌려
     ///   스프링처럼 추를 튕겨 내기 때문이다.
@@ -32,15 +35,28 @@ namespace Fishwing.Weapon
         [Header("무게와 움직임")]
         [SerializeField] private float linkMass = 0.5f; // 줄 마디 하나의 무게. 가벼울수록 줄이 잘 휘고 채찍처럼 움직인다
         [SerializeField] private float weightMass = 2f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
-        [SerializeField] private float gravity = 15f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
-        [SerializeField, Range(0f, 30f)] private float linkDrag = 1f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
-        [SerializeField, Range(0f, 30f)] private float weightDrag = 0.5f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
+        [SerializeField] private float gravity = 40f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
+        [SerializeField, Range(0f, 30f)] private float linkDrag = 8f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
+        [SerializeField, Range(0f, 30f)] private float weightDrag = 2f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
         [SerializeField, Range(5f, 180f)] private float maxBendAngle = 180f; // 이웃 마디 사이 최대 꺾임(도). 180 = 제한 없음. 작게 하면 뻣뻣하지만 바닥에서 추가 튈 수 있다
-        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0.05f; // 줄을 곧게 펴려는 힘. 0 = 끔. 크면 바닥에서 추가 튈 수 있다
+        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0f; // 줄을 곧게 펴려는 힘. 0 = 끔. 크면 바닥에서 추가 튈 수 있다
         [SerializeField, Range(0f, 1f)] private float groundFriction = 0.5f; // 끝 오브젝트가 바닥에 닿았을 때 미끄러지는 속도를 줄이는 비율
         [SerializeField] private LayerMask groundMask = ~0; // 끝 오브젝트가 부딪힐 레이어
+
+        [Header("스윙 가이드 (휘두를 때 줄 모양)")]
+        [Tooltip("휘두를 때 줄을 곡선 모양으로 당기는 힘. 클수록 줄이 쭉 펴진 채 따라오고, 0이면 가이드 없음")]
+        [SerializeField, Range(0f, 1500f)] private float guideStrength = 400f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기
+        [Tooltip("이 회전 속도(도/초) 이상으로 휘두르면 가이드가 100% 걸린다")]
+        [SerializeField] private float guideFullSpeed = 250f; // 천천히 움직일 때는 가이드를 약하게 하려고
+        [Tooltip("휘두를 때 줄이 뒤로 휘는 최대 각도(도). 줄 전체에 걸쳐 나눠 휜다")]
+        [SerializeField, Range(0f, 180f)] private float maxGuideCurve = 70f; // 곡선 휨 정도의 상한
+        [Tooltip("회전 속도에 곱해 휨 각도를 정한다(초). 클수록 빨리 휘두를 때 더 많이 휜다")]
+        [SerializeField] private float curvePerSpeed = 0.25f; // 휨 = 회전 속도 x 이 값
+        [Tooltip("휘두르기를 멈춘 뒤 가이드가 0이 되기까지 걸리는 시간(초)")]
+        [SerializeField] private float guideFadeTime = 0.3f; // 멈춘 뒤 추가 바로 떨어지지 않고 자연스럽게 넘어가게
+        private const float CurveFollowTime = 0.06f; // 휨 각도가 목표를 따라가는 시간. 회전 속도가 튀어도 곡선이 떨리지 않게
 
         private const float StepTime = 1f / 240f; // 시뮬레이션 한 번의 시간. 작게 쪼개야 빠르게 휘둘러도 줄이 끊기거나 튀지 않는다
         private const int MaxStepsPerFrame = 16; // 프레임이 크게 끊겼을 때 계산이 몰리지 않게 막는 상한
@@ -54,6 +70,11 @@ namespace Fishwing.Weapon
         private float[] invMass; // 각 점의 1/무게. 0번은 낚싯대에 고정이라 0. 플레이 중 Inspector 값 변경을 반영하려고 매 단계 다시 채운다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 끝 오브젝트 충돌 검사 결과 재사용 배열
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
+        private Vector2[] guide; // 이번 단계 가이드 모양(각 점이 있어야 할 위치)
+        private Vector2[] guidePrev; // 직전 단계 가이드 모양. 차이가 곧 가이드가 움직이는 속도가 된다
+        private float lastRodAngle; // 지난 프레임 낚싯대 방향(도). 회전 속도 계산용
+        private float guideAmount; // 지금 가이드 세기(0~1)
+        private float guideCurve; // 지금 휨 각도(도, 부호 있음)
         private Vector2 lastTipPosition; // 지난 프레임 낚싯대 끝 위치. 이번 프레임 사이를 잘게 나눠 따라가려고 기억한다
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private bool initialized; // 줄을 처음 늘어뜨렸는지
@@ -108,6 +129,11 @@ namespace Fishwing.Weapon
             }
             line.positionCount = count;
             lastTipPosition = tip;
+            lastRodAngle = RodAngle();
+            guide = new Vector2[count];
+            guidePrev = null; // 첫 단계에서 지금 가이드로 채운다
+            guideAmount = 0f;
+            guideCurve = 0f;
             accumulator = 0f;
             WeightVelocity = Vector2.zero;
             initialized = true;
@@ -134,10 +160,20 @@ namespace Fishwing.Weapon
 
             int last = points.Length - 1;
             Vector2 weightBefore = points[last];
+            float rodAngle = RodAngle();
+            float rodTurn = Mathf.DeltaAngle(lastRodAngle, rodAngle);
+            float omega = steps > 0 ? rodTurn / (steps * StepTime) : 0f; // 낚싯대 회전 속도(도/초, 부호 있음)
             for (int s = 1; s <= steps; s++)
-                Simulate(Vector2.Lerp(lastTipPosition, tip, (float)s / steps));
+            {
+                float t = (float)s / steps;
+                Simulate(Vector2.Lerp(lastTipPosition, tip, t), lastRodAngle + rodTurn * t, omega);
+            }
             points[0] = tip; // 남은 시간이 있어도 그리는 시작점은 지금 낚싯대 끝에 맞춘다
-            lastTipPosition = tip;
+            if (steps > 0)
+            {
+                lastTipPosition = tip; // 계산한 단계가 없으면 움직임을 다음 프레임으로 넘긴다
+                lastRodAngle = rodAngle;
+            }
 
             if (steps > 0) WeightVelocity = (points[last] - weightBefore) / (steps * StepTime);
 
@@ -155,12 +191,17 @@ namespace Fishwing.Weapon
         /// 이유: Verlet 방식은 속도를 따로 저장하지 않고 이전 위치와의 차이로 관성을 만들어, 마디 길이를 강제로 맞춰도 폭발하지 않고 안정적이다.
         /// 길이를 맞출 때 무게 비율(invMass)로 나눠 움직이므로, 무거운 끝 오브젝트는 덜 끌려가고 가벼운 줄 마디가 더 많이 휜다.
         /// </summary>
-        private void Simulate(Vector2 tip)
+        private void Simulate(Vector2 tip, float rodAngle, float omega)
         {
             float dt = StepTime;
-            Vector2 gravityStep = Vector2.down * (gravity * dt * dt);
             int last = points.Length - 1;
             Vector2 weightStart = points[last];
+
+            UpdateGuide(tip, rodAngle, omega, dt);
+            float act = guideAmount;
+            float k = guideStrength * act;
+            float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
+            Vector2 gravityStep = Vector2.down * (gravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
 
             invMass[0] = 0f; // 낚싯대 끝은 고정
             for (int i = 1; i <= last; i++)
@@ -171,6 +212,11 @@ namespace Fishwing.Weapon
             {
                 float drag = i == last ? weightDrag : linkDrag;
                 Vector2 velocity = (points[i] - prevPoints[i]) * Mathf.Clamp01(1f - drag * dt);
+                if (act > 0f)
+                {
+                    velocity += (guide[i] - points[i]) * (k * dt * dt); // 가이드 위치로 당기기
+                    velocity += ((guide[i] - guidePrev[i]) - velocity) * follow; // 가이드와 같은 속도로 맞추기 (튕김 방지)
+                }
                 prevPoints[i] = points[i];
                 points[i] += velocity + gravityStep;
             }
@@ -208,6 +254,53 @@ namespace Fishwing.Weapon
 
             // 3) 끝 오브젝트 충돌
             CollideWeight(weightStart, ref points[last], ref prevPoints[last]);
+        }
+        #endregion
+
+        #region UpdateGuide - 스윙 가이드 모양 계산
+        /// <summary>
+        /// 낚싯대 회전 속도로 가이드 세기와 휨 각도를 정하고, 낚싯대 끝에서 이어지는 곡선 모양(guide)을 만든다. Simulate가 단계마다 맨 먼저 호출한다.
+        /// 이유: 무게와 공기 저항만으로는 줄이 처지거나 접혀서, 실제 낚시처럼 낚싯대에서 쭉 이어져 살짝 뒤처지는 모양이 나오지 않는다.
+        /// 휘두를 때만 그 모양 쪽으로 스프링처럼 당기고, 멈추면 서서히 풀어 순수 물리로 돌아간다.
+        /// 휨 방향은 회전 반대쪽이라, 줄이 낚싯대보다 늦게 따라오는 것처럼 보인다.
+        /// </summary>
+        private void UpdateGuide(Vector2 tip, float rodAngle, float omega, float dt)
+        {
+            float want = guideFullSpeed > 0f ? Mathf.Min(1f, Mathf.Abs(omega) / guideFullSpeed) : 0f;
+            if (guideStrength <= 0f) want = 0f;
+            guideAmount = want >= guideAmount
+                ? want
+                : Mathf.Max(want, guideAmount - dt / Mathf.Max(0.01f, guideFadeTime));
+
+            float targetCurve = Mathf.Clamp(omega * curvePerSpeed, -maxGuideCurve, maxGuideCurve);
+            guideCurve += (targetCurve - guideCurve) * Mathf.Min(1f, dt / CurveFollowTime);
+
+            if (guidePrev != null && guidePrev.Length == guide.Length)
+                System.Array.Copy(guide, guidePrev, guide.Length); // 지난 단계 모양을 기억해 두고 새로 계산한다
+
+            int n = points.Length - 1;
+            float segment = lineLength / segmentCount;
+            guide[0] = tip;
+            for (int i = 1; i <= n; i++)
+            {
+                float a = (rodAngle - guideCurve * (i - 0.5f) / n) * Mathf.Deg2Rad;
+                guide[i] = guide[i - 1] + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * segment;
+            }
+
+            if (guidePrev == null || guidePrev.Length != guide.Length)
+                guidePrev = (Vector2[])guide.Clone(); // 첫 단계: 지난 모양이 없으니 지금 모양으로 (가이드 속도 0)
+        }
+        #endregion
+
+        #region RodAngle - 낚싯대 방향
+        /// <summary>
+        /// 낚싯대가 가리키는 방향(도)을 구한다. RodTip은 Rod의 자식이라 rodTip.right가 곧 낚싯대 방향이다. LateUpdate와 ResetRope가 호출한다.
+        /// 이유: 팔이 아니라 낚싯대 방향을 써야 PlayerArmAim의 낚싯대 늦춤(rodLagTime)까지 가이드에 반영된다.
+        /// </summary>
+        private float RodAngle()
+        {
+            Vector2 dir = rodTip.right;
+            return Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
         }
         #endregion
 
