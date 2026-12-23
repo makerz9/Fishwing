@@ -62,6 +62,8 @@ namespace Fishwing.Player
         [SerializeField] private bool flipByMoveKeys = true; // 마우스로 휘두를 때마다 팔이 뒤집히면 궤도가 꼬여서, 이동 방향으로만 정한다
         [SerializeField] private bool flipWhenAimingLeft = true; // flipByMoveKeys가 꺼져 있을 때만: 왼쪽을 조준하면 팔을 뒤집는다
         [Tooltip("좌우로 뒤집는 속도. 1초에 scale이 바뀌는 양 (2 = 뒤집기 전체가 1초)")]
+        [Tooltip("A/D로 돌아설 때 팔이 뒤집히는 속도. 2 = 0.5초에 다 뒤집힘. 크면 낚싯대 끝이 순식간에 반대편으로 넘어가 추가 한 바퀴 휙 돈다")]
+        [SerializeField] private float turnAroundSpeed = 3f; // 12일 때는 0.17초 만에 뒤집혀 추가 0.2초 만에 고리를 그리며 돌았다. 3이면 약 0.7초
         [SerializeField] private float flipSpeed = 12f; // 한 번에 뒤집으면 낚싯대 끝이 순간이동해 줄 끝 추가 튕기므로 천천히 뒤집는다
 
         private float facing = 1f; // A/D로 정한 바라보는 방향(1 = 오른쪽, -1 = 왼쪽). flipByMoveKeys일 때 flip이 이 값으로 간다
@@ -219,7 +221,7 @@ namespace Fishwing.Player
                 // A/D를 누를 때만 방향을 정한다. 손을 떼면 마지막 방향을 그대로 둔다.
                 float moveX = input.MoveX;
                 if (Mathf.Abs(moveX) > 0.1f) facing = Mathf.Sign(moveX);
-                flip = Mathf.MoveTowards(flip, facing, flipSpeed * Time.deltaTime);
+                flip = Mathf.MoveTowards(flip, facing, turnAroundSpeed * Time.deltaTime);
             }
             else if (flipWhenAimingLeft)
             {
