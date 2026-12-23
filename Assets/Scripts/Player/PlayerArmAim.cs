@@ -6,6 +6,7 @@ namespace Fishwing.Player
     /// 몸통과 따로 달린 팔(armPivot)을 마우스 쪽으로 돌린다. 낚싯대는 팔의 자식이라 팔과 함께 돈다.
     /// - 어깨(armPivot)를 축으로 마우스를 향해 회전한다.
     /// - maxTurnSpeed로 한 번에 돌 수 있는 속도를 막아, 마우스를 확 움직여도 팔이 무게감 있게 따라온다.
+    /// - 팔은 머리 위쪽 swingArc(기본 200도) 안에서만 돈다. 발밑으로 지나가지 않고, 왼쪽과 오른쪽 사이는 항상 머리 위로 넘어간다.
     /// - 마우스가 몸 왼쪽에 있으면 팔을 위아래로 뒤집어 낚싯대가 거꾸로 보이지 않게 한다. 낚싯대 끝이 순간이동하지 않게 짧은 시간에 걸쳐 뒤집는다.
     /// - 지금 회전 속도(AngularSpeed)를 공개해 나중에 휘두르는 속도 기반 공격력 배율에 쓴다.
     /// </summary>
@@ -17,12 +18,15 @@ namespace Fishwing.Player
         [SerializeField] private Camera aimCamera; // 마우스 좌표를 월드 좌표로 바꿀 카메라. 비우면 Camera.main
         [Tooltip("팔이 1초에 돌 수 있는 최대 각도. 작을수록 무겁게 느껴진다")]
         [SerializeField] private float maxTurnSpeed = 1080f; // 휘두르기 손맛 조절용 (도/초)
+        [Tooltip("팔이 움직일 수 있는 범위(도). 바로 위를 가운데로 양쪽 절반씩. 180 = 수평까지, 200 = 수평보다 10도 아래까지, 360 = 제한 없음")]
+        [SerializeField, Range(90f, 360f)] private float swingArc = 200f; // 팔이 발밑을 지나가지 않게 막는 범위
         [SerializeField] private bool flipWhenAimingLeft = true; // 왼쪽을 볼 때 팔을 뒤집어 낚싯대가 뒤집혀 보이지 않게 한다
         [Tooltip("좌우로 뒤집는 속도. 1초에 scale이 바뀌는 양 (2 = 뒤집기 전체가 1초)")]
         [SerializeField] private float flipSpeed = 12f; // 한 번에 뒤집으면 낚싯대 끝이 순간이동해 줄 끝 추가 튕기므로 천천히 뒤집는다
 
         private PlayerInputReader input; // 마우스 화면 좌표를 읽어 오는 곳
         private float currentAngle; // 지금 팔 각도(도, 0 = 오른쪽, 반시계 방향이 +)
+        private float currentFromUp; // 바로 위(90도)를 0으로 잰 지금 팔 각도. +는 왼쪽, -는 오른쪽. 범위 제한을 이 값으로 계산한다
 
         public float AimAngle => currentAngle; // 지금 팔 각도. 낚시(찌 던지기) 방향 등에 쓸 수 있다
         public float AngularSpeed { get; private set; } // 이번 프레임 팔 회전 속도(도/초, 부호 없음). 공격력 속도 배율에 쓸 예정
@@ -43,7 +47,8 @@ namespace Fishwing.Player
                 enabled = false;
                 return;
             }
-            currentAngle = armPivot.eulerAngles.z;
+            currentFromUp = Mathf.Clamp(Mathf.DeltaAngle(90f, armPivot.eulerAngles.z), -swingArc * 0.5f, swingArc * 0.5f);
+            currentAngle = 90f + currentFromUp;
         }
         #endregion
 
@@ -52,7 +57,9 @@ namespace Fishwing.Player
         /// 마우스 월드 좌표를 구해 그쪽으로 팔을 돌린다. Unity가 매 프레임, 카메라 이동 뒤에 호출한다.
         /// FishingLine은 이 뒤(실행 순서 1200)에 낚싯대 끝 위치를 읽어 줄을 그린다.
         /// 이유: 카메라가 움직이기 전에 계산하면 마우스 월드 좌표가 한 프레임 늦어 팔이 미세하게 떨린다.
-        /// MoveTowardsAngle을 쓰면 -180/180 경계를 넘을 때도 짧은 쪽으로 돈다.
+        /// 각도를 "바로 위에서 얼마나 기울었나"로 바꿔 계산한다. 이 값은 머리 위를 지나 연속으로 이어지므로,
+        /// 그 안에서 MoveTowards로 움직이면 왼쪽과 오른쪽 사이를 항상 머리 위로 넘어가고 발밑을 지나는 짧은 길은 쓰지 않는다.
+        /// 마우스가 범위 밖(발밑)에 있으면 팔이 지금 있는 쪽의 끝에서 멈춘다. 그래야 마우스가 발밑을 좌우로 지날 때 팔이 반대편으로 튀지 않는다.
         /// </summary>
         private void LateUpdate()
         {
@@ -65,9 +72,15 @@ namespace Fishwing.Player
             if (toMouse.sqrMagnitude < 0.0001f) return; // 마우스가 어깨 위에 있으면 방향이 없으므로 그대로 둔다
 
             float targetAngle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
-            float previous = currentAngle;
-            currentAngle = Mathf.MoveTowardsAngle(currentAngle, targetAngle, maxTurnSpeed * Time.deltaTime);
-            AngularSpeed = Time.deltaTime > 0f ? Mathf.Abs(Mathf.DeltaAngle(previous, currentAngle)) / Time.deltaTime : 0f;
+            float half = swingArc * 0.5f;
+            float targetFromUp = Mathf.DeltaAngle(90f, targetAngle);
+            if (Mathf.Abs(targetFromUp) > half)
+                targetFromUp = currentFromUp >= 0f ? half : -half; // 발밑이면 지금 쪽 끝에 머문다
+
+            float previous = currentFromUp;
+            currentFromUp = Mathf.MoveTowards(currentFromUp, targetFromUp, maxTurnSpeed * Time.deltaTime);
+            currentAngle = 90f + currentFromUp;
+            AngularSpeed = Time.deltaTime > 0f ? Mathf.Abs(currentFromUp - previous) / Time.deltaTime : 0f;
 
             armPivot.rotation = Quaternion.Euler(0f, 0f, currentAngle);
 
