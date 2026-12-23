@@ -8,7 +8,7 @@ namespace Fishwing.Enemy
     /// <summary>
     /// 괴물고기 청새치. 물속에서 플레이어와 먼 자리로 헤엄쳐 가 조준하고, 높이 튀어 올라 위에서 플레이어를 덮친 뒤 그대로 물로 들어간다.
     /// 튀어 오른 동안 찌에 맞으면 떨어져서 땅 위에서 퍼덕이며 플레이어 쪽으로 튀어 다닌다. 물에 빠지면 다시 물속으로 돌아간다.
-    /// 물속에서는 맞지 않는다. 몸이 닿으면 플레이어가 맞는다(PlayerHurt). 체력이 다 떨어지면 사라졌다가 물속에서 다시 나온다.
+    /// 물속에서는 맞지 않는다. 몸이 닿으면 플레이어가 맞는다(PlayerHurt). 체력이 다 떨어지면 사라진다. 새 청새치는 SpawnManager가 만든다.
     /// 그림은 자식 Visual의 SpriteRenderer에 넣는다. 크기와 충돌체는 시작할 때 그림에 맞춰 정한다.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
@@ -64,8 +64,6 @@ namespace Fishwing.Enemy
         [SerializeField] private float leapKnock = 12f;
         [Tooltip("땅에서 부딪힌 플레이어가 밀려나는 속도 (가로, 세로)(유닛/초)")]
         [SerializeField] private Vector2 groundKnock = new Vector2(8f, 6f);
-        [Tooltip("쓰러진 뒤 물속에서 다시 나오기까지 시간(초)")]
-        [SerializeField] private float respawnDelay = 3f;
         [SerializeField] private Color flashColor = new Color(1f, 0.55f, 0.55f); // 맞은 순간 색
 
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
@@ -128,8 +126,9 @@ namespace Fishwing.Enemy
 
         #region Start - 플레이어 찾기와 지형 모으기
         /// <summary>
-        /// 플레이어와 허수아비와는 몸끼리 부딪히지 않게 하고, 뚫고 지나갈 지형을 모은 뒤 물속에서 시작한다. Unity가 첫 프레임 전에 호출한다.
+        /// 플레이어, 허수아비, 다른 괴물고기와는 몸끼리 부딪히지 않게 하고, 뚫고 지나갈 지형을 모은 뒤 물속에서 시작한다. Unity가 첫 프레임 전에 호출한다.
         /// 이유: 몸이 부딪히면 꿰뚫지 못하고 플레이어를 밀어 버린다. 닿았는지는 거리로 따로 잰다.
+        /// SpawnManager가 여러 마리를 만들므로 서로도 통과해야 한다. 나중에 태어난 쪽이 먼저 있던 쪽을 모두 무시하면 모든 짝이 처리된다.
         /// 지형 = 리지드바디가 없는 단단한 충돌체(발판, 벽). 레이어를 새로 만들지 않아도 된다.
         /// </summary>
         private void Start()
@@ -145,9 +144,9 @@ namespace Fishwing.Enemy
             foreach (var c in FindObjectsByType<Collider2D>())
             {
                 if (c.attachedRigidbody == null && !c.isTrigger) terrain.Add(c);
-                else if (c.GetComponent<HitDummy>() != null) Physics2D.IgnoreCollision(body, c); // 허수아비에 걸려 도약이 꺾이지 않게
+                else if (c != body && c.GetComponent<IHittable>() != null) Physics2D.IgnoreCollision(body, c); // 허수아비나 다른 괴물고기에 걸려 도약이 꺾이지 않게
             }
-            Respawn(rb.position.x);
+            EnterWater(rb.position.x);
         }
         #endregion
 
@@ -329,16 +328,15 @@ namespace Fishwing.Enemy
 
         #region DeadStep - 쓰러져 사라지기
         /// <summary>
-        /// 줄어들며 흐려지다 숨고, respawnDelay가 지나면 물속에서 다시 나온다. FixedUpdate가 호출한다.
-        /// 이유: 아직 적 스폰 웨이브가 없어서, 계속 시험해 볼 수 있게 혼자 다시 나온다.
+        /// 줄어들며 흐려지다 오브젝트째 사라진다. FixedUpdate가 호출한다.
+        /// 이유: 새로 나오는 것은 SpawnManager가 맡는다. 혼자 되살아나면 스폰 간격과 최대 수가 맞지 않는다.
         /// </summary>
         private void DeadStep()
         {
             float t = Mathf.Clamp01(stateTime / DieTime);
             if (visual != null) visual.localScale = visualScale * (1f - t);
             if (sprite != null) sprite.color = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * (1f - t));
-            if (stateTime >= DieTime + respawnDelay)
-                Respawn(Random.Range(swimRangeX.x, swimRangeX.y));
+            if (stateTime >= DieTime) Destroy(gameObject);
         }
         #endregion
 
@@ -422,16 +420,14 @@ namespace Fishwing.Enemy
         }
         #endregion
 
-        #region Respawn - 물속에서 다시 나오기
+        #region EnterWater - 물속에서 시작하기
         /// <summary>
-        /// 체력을 채우고 x 위치의 물속에서 헤엄치기부터 다시 시작한다. Start와 DeadStep이 호출한다.
-        /// 이유: 쓰러질 때 바꾼 크기와 색을 되돌려야 다음 판이 처음과 같다.
+        /// 체력을 채우고 x 위치의 물속에서 헤엄치기 시작한다. Start가 호출한다.
+        /// 이유: SpawnManager는 대강의 자리만 정한다. 헤엄칠 깊이와 범위는 청새치가 알고 있으므로 여기서 맞춘다.
         /// </summary>
-        private void Respawn(float x)
+        private void EnterWater(float x)
         {
             hp = maxHp;
-            if (visual != null) visual.localScale = visualScale;
-            if (sprite != null) sprite.color = baseColor;
             Vector2 pos = new Vector2(Mathf.Clamp(x, swimRangeX.x, swimRangeX.y), SwimY);
             rb.position = pos;
             transform.position = pos;
