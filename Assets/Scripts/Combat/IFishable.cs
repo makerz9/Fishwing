@@ -1,0 +1,33 @@
+using UnityEngine;
+
+namespace Fishwing.Combat
+{
+    /// <summary>
+    /// 찌로 낚을 수 있는 대상. 괴물고기(MarlinEnemy)가 붙인다.
+    /// FishingCatch는 이것만 보고 낚으므로 낚을 수 있는 몬스터가 늘어도 낚는 쪽 코드는 그대로다.
+    /// 순서: Hook(멈춤) > 힘겨루기 동안 매 프레임 Struggle > 실패면 Escape(하던 대로), 성공이면 BecomeWeapon(찌에 붙음).
+    /// </summary>
+    public interface IFishable
+    {
+        /// <summary>지금 낚일 수 있는지. 죽는 중이거나 이미 낚였으면 false</summary>
+        bool CanBeHooked { get; }
+
+        /// <summary>힘겨루기에서 빨간 바가 차오르는 빠르기 배율(1 = 기본). 센 물고기일수록 크다</summary>
+        float FightStrength { get; }
+
+        /// <summary>화면에 보여 줄 이름</summary>
+        string DisplayName { get; }
+
+        /// <summary>찌에 걸린 순간 하던 움직임을 기억하고 그 자리에 멈춘다</summary>
+        void Hook();
+
+        /// <summary>힘겨루기 동안 걸린 자리에서 offset만큼 옮겨진 곳에 있는다. 플레이어가 당기면 끌려오는 연출에 쓴다</summary>
+        void Struggle(Vector2 offset);
+
+        /// <summary>낚시에 실패해 풀려난다. 걸린 자리로 돌아가 Hook 직전의 움직임을 그대로 이어 간다</summary>
+        void Escape();
+
+        /// <summary>낚였다. 몬스터로서의 동작을 모두 멈추고 holder(찌)의 자식이 되어 무기가 된다. forwardAngle은 찌 그림의 앞 방향 보정(도)</summary>
+        void BecomeWeapon(Transform holder, float forwardAngle);
+    }
+}

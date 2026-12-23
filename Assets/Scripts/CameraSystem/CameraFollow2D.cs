@@ -35,6 +35,10 @@ namespace Fishwing.CameraSystem
         [Tooltip("공중에서 기준 높이보다 이만큼(유닛) 넘게 내려가면 아래로 따라간다")]
         [SerializeField] private float airDownMargin = 0.5f; // 떨어질 때 아래쪽을 놓치지 않게 한다
 
+        [Header("줌 (낚시)")]
+        [Tooltip("줌을 켜고 끌 때 화면 크기가 바뀌는 시간(초)")]
+        [SerializeField] private float zoomTime = 0.25f; // 너무 빠르면 화면이 튀고, 느리면 힘겨루기가 시작돼도 멀리 보인다
+
         [Header("맵 경계")]
         [SerializeField] private bool clampToBounds = true; // 맵 밖을 보여주지 않을지 여부
         [SerializeField] private Rect worldBounds = new Rect(-19.2f, -6f, 38.4f, 21.6f); // 카메라가 보여줄 수 있는 맵 범위
@@ -46,6 +50,11 @@ namespace Fishwing.CameraSystem
         private float anchorY; // 상하 스크롤의 기준 높이(마지막 바닥)
         private float currentLookAhead; // 지금 앞쪽으로 옮겨 간 거리
         private float lookAheadVel; // 앞쪽 보기 SmoothDamp가 쓰는 현재 속도
+        private float baseSize; // 줌하지 않을 때 화면 크기(orthographicSize)
+        private float zoomSize; // 줌할 때 화면 크기. FishingCatch가 정한다
+        private float zoomAmount; // 지금 줌 정도(0 = 평소, 1 = 다 줌함)
+        private bool zooming; // 줌을 켰는지
+        private Vector2 focusPoint; // 줌할 때 플레이어와 함께 화면에 담을 곳(낚인 물고기)
 
         public Rect WorldBounds // 맵이 바뀔 때 밖에서 범위를 바꾸는 용도 (아직 쓰는 곳 없음)
         {
@@ -61,6 +70,7 @@ namespace Fishwing.CameraSystem
         private void Awake()
         {
             cam = GetComponent<Camera>();
+            baseSize = cam.orthographicSize;
             SetTarget(target);
         }
         #endregion
@@ -108,6 +118,8 @@ namespace Fishwing.CameraSystem
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
+            float zoom = UpdateZoom(); // 줌 정도(0~1). 0이면 평소 그대로
+
             if (followTight)
             {
                 // 딱 붙어 따라가기: 플레이어 위치 그대로(맵 경계만 지킴). 화면이 플레이어와 같이 움직여 마우스 조준이 흔들리지 않는다.
@@ -115,6 +127,7 @@ namespace Fishwing.CameraSystem
                 transform.position = new Vector3(tight.x, tight.y, transform.position.z);
                 velX = velY = 0f;
                 anchorY = target.position.y; // 끄고 다시 켤 때 튀지 않게 기준 높이도 맞춰 둔다
+                BlendToFocus(zoom);
                 return;
             }
 
@@ -130,6 +143,56 @@ namespace Fishwing.CameraSystem
 
             Vector2 clamped = Clamp(pos);
             transform.position = new Vector3(clamped.x, clamped.y, pos.z);
+            BlendToFocus(zoom);
+        }
+        #endregion
+
+        #region ZoomTo / EndZoom - 낚시 줌 켜고 끄기
+        /// <summary>
+        /// 화면을 size 크기로 줌하고 플레이어와 point 사이를 비춘다. FishingCatch가 힘겨루기 동안 매 프레임 호출한다.
+        /// 이유: 매 프레임 물고기 위치를 받아야 물고기가 흔들려도 화면 안에 있다.
+        /// </summary>
+        public void ZoomTo(Vector2 point, float size)
+        {
+            if (!zooming && zoomAmount <= 0f) baseSize = cam.orthographicSize; // Inspector에서 바꾼 크기도 존중한다
+            zooming = true;
+            focusPoint = point;
+            zoomSize = size;
+        }
+
+        /// <summary>
+        /// 원래 화면 크기와 따라가기로 돌아간다. FishingCatch가 낚시가 끝나면 호출한다.
+        /// </summary>
+        public void EndZoom() => zooming = false;
+        #endregion
+
+        #region UpdateZoom - 줌 진행
+        /// <summary>
+        /// 줌 정도를 zoomTime에 걸쳐 바꾸고 화면 크기를 맞춘다. LateUpdate가 위치를 정하기 전에 호출한다.
+        /// 이유: 화면 크기가 바뀌면 맵 경계(Clamp)도 달라지므로 크기를 먼저 정하고 위치를 맞춘다.
+        /// </summary>
+        private float UpdateZoom()
+        {
+            if (!zooming && zoomAmount <= 0f) return 0f;
+            float step = zoomTime > 0f ? Time.unscaledDeltaTime / zoomTime : 1f;
+            zoomAmount = Mathf.MoveTowards(zoomAmount, zooming ? 1f : 0f, step);
+            float t = zoomAmount * zoomAmount * (3f - 2f * zoomAmount); // 부드럽게 시작하고 멈춘다
+            cam.orthographicSize = Mathf.Lerp(baseSize, zoomSize, t);
+            return t;
+        }
+        #endregion
+
+        #region BlendToFocus - 플레이어와 물고기 사이 비추기
+        /// <summary>
+        /// 평소 따라가기로 정한 위치를 줌 정도만큼 플레이어와 물고기 가운데로 옮긴다. LateUpdate가 마지막에 호출한다.
+        /// 이유: 줌이 풀리는 동안에도 섞어 주어야 화면이 플레이어 쪽으로 툭 튀지 않고 미끄러져 돌아간다.
+        /// </summary>
+        private void BlendToFocus(float t)
+        {
+            if (t <= 0f) return;
+            Vector2 middle = Vector2.Lerp(target.position, focusPoint, 0.5f); // 플레이어와 물고기 가운데
+            Vector2 pos = Clamp(Vector2.Lerp(transform.position, middle, t));
+            transform.position = new Vector3(pos.x, pos.y, transform.position.z);
         }
         #endregion
 

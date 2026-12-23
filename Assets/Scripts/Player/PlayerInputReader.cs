@@ -6,7 +6,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, Space 점프, F 상호작용, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이).
+    /// A/D 이동, Space 점프, F 상호작용, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 중 A/D 연타(ReelLeft/ReelRight).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -22,12 +22,17 @@ namespace Fishwing.Player
         private InputAction powerSwing; // 우클릭. 누르고 있는 동안 빠른 스윙 상태
         private InputAction swingBurst; // 좌클릭. 누르면 휘두르기가 잠깐 빨라지고, 꾹 누르면 반복된다
         private InputAction lineLength; // 마우스 스크롤. 줄을 풀고 감는다
+        private InputAction reelLeft; // 낚시 중 A(왼쪽 화살표). 이동과 따로 두어야 이동을 막아도 연타를 읽을 수 있다
+        private InputAction reelRight; // 낚시 중 D(오른쪽 화살표)
+
+        /// <summary>켜면 이동과 점프 입력을 0으로 본다. 낚시 중에 FishingCatch가 켠다</summary>
+        public bool MoveLocked { get; set; } // A/D를 연타해도 캐릭터가 걷거나 팔이 뒤집히지 않게
 
         /// <summary>-1(왼쪽) ~ 1(오른쪽)</summary>
-        public float MoveX => move != null ? move.ReadValue<float>() : 0f; // 좌우 입력값. PlayerController2D가 이동 속도를 정할 때 읽는다
+        public float MoveX => move != null && !MoveLocked ? move.ReadValue<float>() : 0f; // 좌우 입력값. PlayerController2D가 이동 속도를 정할 때 읽는다
 
         /// <summary>점프 키를 누르고 있는 중인지</summary>
-        public bool JumpHeld => jump != null && jump.IsPressed(); // 점프 높이 조절용. PlayerController2D가 읽는다
+        public bool JumpHeld => jump != null && !MoveLocked && jump.IsPressed(); // 점프 높이 조절용. PlayerController2D가 읽는다
 
         /// <summary>빠른 스윙 버튼(우클릭)을 누르고 있는지</summary>
         public bool PowerSwingHeld => powerSwing != null && powerSwing.IsPressed(); // PlayerArmAim이 팔/추 속도를 올릴지 정할 때 읽는다
@@ -43,6 +48,12 @@ namespace Fishwing.Player
 
         /// <summary>이번 프레임에 스크롤한 칸 수. 위로 굴리면 +, 안 굴리면 0</summary>
         public float LineScroll => lineLength != null ? lineLength.ReadValue<float>() : 0f; // FishingLine이 줄 길이를 바꿀 때 읽는다
+
+        /// <summary>낚시 연타: A를 이번 프레임에 눌렀는지</summary>
+        public bool ReelLeftPressed => reelLeft != null && reelLeft.WasPressedThisFrame(); // FishingCatch가 힘겨루기에서 읽는다
+
+        /// <summary>낚시 연타: D를 이번 프레임에 눌렀는지</summary>
+        public bool ReelRightPressed => reelRight != null && reelRight.WasPressedThisFrame(); // FishingCatch가 힘겨루기에서 읽는다
 
         public event Action JumpPressed; // 점프를 누른 순간 알림. PlayerController2D가 구독
         public event Action InteractPressed; // 상호작용을 누른 순간 알림. PlayerActionSlots가 구독
@@ -72,6 +83,8 @@ namespace Fishwing.Player
             powerSwing = map.FindAction("PowerSwing", true);
             swingBurst = map.FindAction("SwingBurst", true);
             lineLength = map.FindAction("LineLength", true);
+            reelLeft = map.FindAction("ReelLeft", true);
+            reelRight = map.FindAction("ReelRight", true);
             skills = new[]
             {
                 map.FindAction("Skill1", true),
@@ -120,7 +133,10 @@ namespace Fishwing.Player
         /// 점프 키 입력을 JumpPressed 이벤트로 바꿔 보낸다. PlayerController2D.OnJumpPressed로 이어진다.
         /// 이유: Input System 타입을 여기서만 다루면, 다른 스크립트는 키 설정이 바뀌어도 고칠 필요가 없다.
         /// </summary>
-        private void OnJump(InputAction.CallbackContext _) => JumpPressed?.Invoke();
+        private void OnJump(InputAction.CallbackContext _)
+        {
+            if (!MoveLocked) JumpPressed?.Invoke(); // 낚시 중에는 뛰지 않는다
+        }
         #endregion
 
         #region OnInteract - 상호작용 입력 전달

@@ -159,6 +159,27 @@ namespace Fishwing.EditorTools
         }
         #endregion
 
+        #region AddFishingToOpenScene - 열린 씬에 낚시 넣기
+        /// <summary>
+        /// 지금 열린 씬의 찌에 낚시(FishingCatch)를 붙인다. 메뉴에서 실행하며, 이미 있으면 건드리지 않는다. 저장은 직접 한다(Ctrl+S).
+        /// 이유: 붙이지 않아도 실행하면 자동으로 붙지만, 그러면 Inspector에서 맞춘 값이 저장되지 않는다.
+        /// </summary>
+        [MenuItem("Fishwing/열린 씬에 낚시 넣기")]
+        public static void AddFishingToOpenScene()
+        {
+            var line = Object.FindAnyObjectByType<FishingLine>(); // 낚시를 붙일 찌
+            if (line == null)
+            {
+                Debug.LogError("열린 씬에 찌(FishingLine)가 없습니다. 플레이어 테스트 씬을 먼저 열어 주세요.");
+                return;
+            }
+            if (line.GetComponent<FishingCatch>() == null) Undo.AddComponent<FishingCatch>(line.gameObject);
+            EditorSceneManager.MarkSceneDirty(line.gameObject.scene);
+            Selection.activeGameObject = line.gameObject;
+            Debug.Log("찌에 낚시를 넣었습니다. Ctrl+S로 씬을 저장하세요.");
+        }
+        #endregion
+
         #region AddSkillTest - 스킬 칸, 연출, 허수아비 붙이기
         /// <summary>
         /// 찌에 MaceSkillSlots(때리기 판정 WeightHitter는 자동으로 붙음), 카메라에 HitFeedback을 붙이고 허수아비를 세운다.
@@ -179,6 +200,7 @@ namespace Fishwing.EditorTools
                 list.GetArrayElementAtIndex(2).objectReferenceValue = sweep;
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
+            if (line.GetComponent<FishingCatch>() == null) line.gameObject.AddComponent<FishingCatch>(); // 물고기가 없으면 스킬 대신 낚시
             if (cam.GetComponent<HitFeedback>() == null) cam.gameObject.AddComponent<HitFeedback>();
             if (Object.FindAnyObjectByType<HitDummy>() != null) return;
 
