@@ -31,7 +31,7 @@ namespace Fishwing.Weapon
         [Header("줄")]
         [SerializeField] private float lineLength = 3.6f; // 줄 전체 길이(유닛). 물고기 데이터가 생기면 물고기마다 바꾼다
         [SerializeField, Range(2, 40)] private int segmentCount = 14; // 줄 마디 수. 많을수록 부드럽게 휘지만 계산이 늘어난다
-        [SerializeField, Range(1, 40)] private int constraintIterations = 12; // 마디 길이를 맞추는 반복 횟수. 적으면 줄이 고무줄처럼 늘어난다
+        [SerializeField, Range(1, 80)] private int constraintIterations = 40; // 마디 길이를 맞추는 반복 횟수. 적으면 줄이 고무줄처럼 늘어난다
 
         [Header("무게와 움직임")]
         [SerializeField] private float linkMass = 0.1f; // 줄 마디 하나의 무게. 가벼울수록 줄이 잘 휘고 채찍처럼 움직인다
