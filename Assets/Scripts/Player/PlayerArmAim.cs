@@ -32,7 +32,7 @@ namespace Fishwing.Player
         [Tooltip("우클릭을 누르고 있을 때(빠른 스윙) 팔이 1초에 돌 수 있는 최대 각도")]
         [SerializeField] private float swingTopSpeed = 640f; // 공격할 때 휘두르는 최고 속도(도/초). 너무 빠르면 막 흔들기만 해도 추가 늘 빨라진다
         [Tooltip("팔이 빨라지는 정도(도/초^2). 작을수록 출발이 묵직하다. 0 = 바로 최고 속도(예전 방식)")]
-        [SerializeField] private float swingAcceleration = 3000f; // 무거운 걸 휘두르듯 처음엔 버티다 점점 빨라지게. 4000보다 많이 낮추면 내리찍기가 헛칠 수 있다
+        [SerializeField] private float swingAcceleration = 3000f; // 무거운 걸 휘두르듯 처음엔 버티다 점점 빨라지게. 낮출수록 막 흔들 때 약해진다
         [Tooltip("평소 속도 = 빠른 스윙 속도 x 이 비율. 팔 회전 속도와 추 최고 속도에 같이 쓴다")]
         [SerializeField, Range(0.1f, 1f)] private float normalSwingRatio = 0.75f; // 평소에도 땅을 칠 만큼은 세게, 공격보다는 확실히 약하게
         [Tooltip("평소와 빠른 스윙 사이를 오가는 데 걸리는 시간(초)")]
