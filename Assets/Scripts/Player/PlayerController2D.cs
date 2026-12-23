@@ -15,11 +15,11 @@ namespace Fishwing.Player
     public class PlayerController2D : MonoBehaviour
     {
         [Header("이동")]
-        [SerializeField] private float moveSpeed = 8f;
-        [SerializeField] private float groundAcceleration = 80f;
-        [SerializeField] private float groundDeceleration = 100f;
-        [SerializeField] private float airAcceleration = 50f;
-        [SerializeField] private float airDeceleration = 30f;
+        [SerializeField] private float moveSpeed = 12f;
+        [SerializeField] private float groundAcceleration = 120f;
+        [SerializeField] private float groundDeceleration = 150f;
+        [SerializeField] private float airAcceleration = 75f;
+        [SerializeField] private float airDeceleration = 45f;
 
         [Header("점프")]
         [Tooltip("키를 maxHoldTime 이상 눌렀을 때의 점프 높이(유닛)")]

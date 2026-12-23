@@ -549,9 +549,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.CameraSystem.CameraFollow2D
   target: {fileID: 1638768360}
   offset: {x: 0, y: 1.5}
-  smoothTime: {x: 0.35, y: 0.45}
+  smoothTime: {x: 0.175, y: 0.225}
   lookAhead: 1.5
-  lookAheadSmoothTime: 0.6
+  lookAheadSmoothTime: 0.3
   airUpMargin: 3.6
   airDownMargin: 0.5
   clampToBounds: 1
@@ -854,11 +854,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 83eb2bb4df75441aae8a9b7767ad7291, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Player.PlayerController2D
-  moveSpeed: 8
-  groundAcceleration: 80
-  groundDeceleration: 100
-  airAcceleration: 50
-  airDeceleration: 30
+  moveSpeed: 12
+  groundAcceleration: 120
+  groundDeceleration: 150
+  airAcceleration: 75
+  airDeceleration: 45
   maxJumpHeight: 3.2
   maxHoldTime: 0.5
   minJumpHeightRatio: 0.25
