@@ -5,7 +5,7 @@ namespace Fishwing.Player
     /// <summary>
     /// 몸통과 따로 달린 팔(armPivot)을 마우스 쪽으로 돌린다. 낚싯대는 팔의 자식이라 팔과 함께 돈다.
     /// - 어깨(armPivot)를 축으로 마우스를 향해 회전한다.
-    /// - 팔 회전 속도는 우클릭을 누르는 동안(빠른 스윙) swingTurnSpeed이고, 평소에는 그 normalSpeedRatio(70%)배다.
+    /// - 팔 회전 속도는 우클릭을 누르는 동안(빠른 스윙) attackTurnSpeed이고, 평소에는 그 normalSwingRatio(75%)배다.
     ///   평소와 공격을 따로 맞추면 한쪽이 너무 약해지거나 너무 거칠어져서, 하나의 값과 비율로 묶었다. FishingLine도 같은 비율을 쓴다.
     ///   두 속도 사이는 powerBlendTime에 걸쳐 부드럽게 바뀐다. PowerAmount(0~1)는 FishingLine이 추 속도 상한을 고를 때 읽는다.
     /// - 기본은 팔이 360도 자유롭게 돈다(마우스 쪽으로 가까운 방향으로). limitSwingArc를 켜면 머리 위쪽 swingArc 안에서만 돌고,
@@ -26,9 +26,9 @@ namespace Fishwing.Player
         [SerializeField] private float rodDamping = 16f; // 낚싯대 진동을 줄이는 힘 (1/초)
         [SerializeField] private Camera aimCamera; // 마우스 좌표를 월드 좌표로 바꿀 카메라. 비우면 Camera.main
         [Tooltip("우클릭을 누르고 있을 때(빠른 스윙) 팔이 1초에 돌 수 있는 최대 각도")]
-        [SerializeField] private float swingTurnSpeed = 1300f; // 공격할 때 시원하게 휘두르는 속도(도/초)
+        [SerializeField] private float attackTurnSpeed = 1080f; // 공격할 때 시원하게 휘두르는 속도(도/초)
         [Tooltip("평소 속도 = 빠른 스윙 속도 x 이 비율. 팔 회전 속도와 추 최고 속도에 같이 쓴다")]
-        [SerializeField, Range(0.1f, 1f)] private float normalSpeedRatio = 0.7f; // 평소에도 땅을 칠 만큼은 세게, 공격보다는 확실히 약하게
+        [SerializeField, Range(0.1f, 1f)] private float normalSwingRatio = 0.75f; // 평소에도 땅을 칠 만큼은 세게, 공격보다는 확실히 약하게
         [Tooltip("평소와 빠른 스윙 사이를 오가는 데 걸리는 시간(초)")]
         [SerializeField] private float powerBlendTime = 0.1f; // 버튼을 누르고 떼는 순간 팔이 툭 튀지 않게
         [Tooltip("켜면 팔이 swingArc 범위 안에서만 돈다. 끄면 360도 자유롭게 돈다")]
@@ -49,7 +49,7 @@ namespace Fishwing.Player
         private float rodVelocity; // 낚싯대가 휘는 속도(도/초). 스프링 계산에 쓴다
         private float rodBaseTilt; // 낚싯대가 팔에서 원래 꺾여 있는 각도(씬에 놓인 그대로). 늦춤은 이 각도에 더한다
 
-        public float NormalSpeedRatio => normalSpeedRatio; // FishingLine이 평소 추 최고 속도를 정할 때 읽는다
+        public float NormalSpeedRatio => normalSwingRatio; // FishingLine이 평소 추 최고 속도를 정할 때 읽는다
         public float PowerAmount => powerAmount; // 빠른 스윙 정도(0~1). FishingLine이 추 속도 상한을 고를 때 읽는다
         public float AimAngle => currentAngle; // 지금 팔 각도. 낚시(찌 던지기) 방향 등에 쓸 수 있다
         public float AngularSpeed { get; private set; } // 이번 프레임 팔 회전 속도(도/초, 부호 없음). 공격력 속도 배율에 쓸 예정
@@ -100,7 +100,7 @@ namespace Fishwing.Player
             float targetAngle = Mathf.Atan2(toMouse.y, toMouse.x) * Mathf.Rad2Deg;
             float blendStep = powerBlendTime > 0f ? Time.deltaTime / powerBlendTime : 1f;
             powerAmount = Mathf.MoveTowards(powerAmount, input.PowerSwingHeld ? 1f : 0f, blendStep);
-            float maxTurnSpeed = swingTurnSpeed * Mathf.Lerp(normalSpeedRatio, 1f, powerAmount); // 이번 프레임 팔 최고 속도
+            float maxTurnSpeed = attackTurnSpeed * Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 이번 프레임 팔 최고 속도
 
             float previous = currentFromUp;
             float targetFromUp = Mathf.DeltaAngle(90f, targetAngle);

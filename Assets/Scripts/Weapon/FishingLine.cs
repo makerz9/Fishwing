@@ -49,8 +49,8 @@ namespace Fishwing.Weapon
         [SerializeField] private float weightMass = 300f; // 끝 오브젝트 무게. 무거울수록 관성이 커서 더 멀리 날아가고 늦게 멈춘다
         [SerializeField] private float gravity = 30f; // 중력 가속도(유닛/초^2). 클수록 추가 빨리 처진다
         [SerializeField, Range(0f, 30f)] private float linkDrag = 2f; // 줄 마디의 공기 저항. 클수록 줄이 낚싯대를 천천히 따라온다
-        [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 평소에는 PlayerArmAim의 Normal Speed Ratio(70%)배. 0 = 제한 없음")]
-        [SerializeField] private float swingMaxWeightSpeed = 78f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 눈에 안 보일 만큼 빨라지는 것을 막는다
+        [Tooltip("우클릭 빠른 스윙 중 추의 최고 속도(유닛/초). 평소에는 PlayerArmAim의 Normal Swing Ratio(75%)배. 0 = 제한 없음")]
+        [SerializeField] private float attackMaxWeightSpeed = 65f; // 줄 끝 속도 = 팔 회전 속도 x 길이라 긴 줄에서 눈에 안 보일 만큼 빨라지는 것을 막는다
         [Tooltip("켜면 추가 바닥 위에 떨어질 때 미끄러지거나 튀지 않고 그 자리에 박힌다(메이스처럼)")]
         [SerializeField] private bool plantOnLand = true; // 무거운 추는 바닥을 치면 그대로 멈춰야 묵직해 보인다
         [Tooltip("상한을 넘은 속도를 줄이는 데 걸리는 시간(초). 0이면 바로 자른다. 클수록 추가 툭 멈추지 않고 부드럽게 느려진다")]
@@ -267,7 +267,7 @@ namespace Fishwing.Weapon
             Vector2 weightStart = points[last];
 
             UpdateGuide(tip, rodAngle, omega, dt);
-            // 가이드는 평소와 공격이 같은 값을 쓴다. 차이는 팔 속도와 추 최고 속도(normalSpeedRatio)뿐이라, 평소도 공격의 70% 느낌이 난다.
+            // 가이드는 평소와 공격이 같은 값을 쓴다. 차이는 팔 속도와 추 최고 속도(normalSwingRatio)뿐이라, 평소도 공격의 75% 느낌이 난다.
             float act = useSwingGuide ? guideAmount * swingGuideBlend : 0f; // 가이드 세기 x 섞는 비율
             float k = swingGuideStrength * act;
             float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(swingGuideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
@@ -300,9 +300,9 @@ namespace Fishwing.Weapon
                 }
                 if (i == last)
                 {
-                    bool noLimit = swingMaxWeightSpeed <= 0f;
+                    bool noLimit = attackMaxWeightSpeed <= 0f;
                     float ratio = armAim != null ? armAim.NormalSpeedRatio : 1f; // 평소 = 공격 x 비율 (팔 속도와 같은 비율)
-                    float maxSpeed = swingMaxWeightSpeed * Mathf.Lerp(ratio, 1f, capPower);
+                    float maxSpeed = attackMaxWeightSpeed * Mathf.Lerp(ratio, 1f, capPower);
                     if (!noLimit && maxSpeed > 0f)
                     {
                         // 추 최고 속도 제한 (중력은 아래에서 따로 더함). 넘친 만큼만 speedCapSoftness에 걸쳐 줄여서,
