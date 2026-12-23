@@ -31,7 +31,6 @@ namespace Fishwing.EditorTools
         private static readonly Rect WorldBounds = new Rect(-19.2f, -6f, 38.4f, 21.6f);
 
         private static readonly Color GroundColor = new Color(0.62f, 0.42f, 0.27f);
-        private static readonly Color PlatformColor = new Color(0.75f, 0.55f, 0.35f);
         private static readonly Color WallColor = new Color(0.3f, 0.25f, 0.22f);
         private static readonly Color WaterColor = new Color(0.45f, 0.78f, 0.92f, 0.85f);
         private static readonly Color PlayerColor = new Color(0.95f, 0.45f, 0.2f);
@@ -95,18 +94,9 @@ namespace Fishwing.EditorTools
             Block(parent, "MainPlatform_LegL", square, new Vector2(-15.5f, -3.5f), new Vector2(1f, 1f), GroundColor);
             Block(parent, "MainPlatform_LegR", square, new Vector2(13.5f, -3.5f), new Vector2(1f, 1f), GroundColor);
 
-            // 위로 올라가는 발판들 (세로 스크롤 테스트). 간격 3유닛 < 최대 점프 4유닛, > 짧은 점프 2유닛
-            Block(parent, "Step_1", square, new Vector2(-7f, 0.5f), new Vector2(5f, 0.5f), PlatformColor);
-            Block(parent, "Step_2", square, new Vector2(-1f, 3.5f), new Vector2(4f, 0.5f), PlatformColor);
-            Block(parent, "Step_3", square, new Vector2(5.5f, 6.5f), new Vector2(5f, 0.5f), PlatformColor);
-            Block(parent, "Step_4", square, new Vector2(12f, 9.5f), new Vector2(4f, 0.5f), PlatformColor);
-            Block(parent, "Step_5", square, new Vector2(4f, 12.5f), new Vector2(7f, 0.5f), PlatformColor);
-            Block(parent, "Step_Low", square, new Vector2(8f, 0f), new Vector2(3f, 0.5f), PlatformColor);
-
-            // 맵 양옆 벽과 천장
+            // 맵 양옆 벽
             Block(parent, "Wall_Left", square, new Vector2(left + 0.25f, (bottom + top) * 0.5f + 1f), new Vector2(0.5f, WorldBounds.height - 2f), WallColor);
             Block(parent, "Wall_Right", square, new Vector2(right - 0.25f, (bottom + top) * 0.5f + 1f), new Vector2(0.5f, WorldBounds.height - 2f), WallColor);
-            Block(parent, "Ceiling", square, new Vector2(0f, top - 0.25f), new Vector2(WorldBounds.width, 0.5f), WallColor);
         }
 
         private static GameObject BuildPlayer(Sprite square, PhysicsMaterial2D material, InputActionAsset actions, Vector2 position)
