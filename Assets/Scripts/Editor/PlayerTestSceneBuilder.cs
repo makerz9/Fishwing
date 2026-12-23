@@ -38,19 +38,35 @@ namespace Fishwing.EditorTools
         [MenuItem("Fishwing/플레이어 테스트 씬 만들기")]
         public static void Build()
         {
+            if (File.Exists(ScenePath) && !EditorUtility.DisplayDialog(
+                    "플레이어 테스트 씬 만들기",
+                    $"{ScenePath} 씬이 이미 있습니다.\n다시 만들면 이 씬에서 직접 바꾼 내용이 사라집니다.",
+                    "덮어쓰기", "취소"))
+                return;
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-            ApplyResolutionSettings();
+            BuildScene();
+        }
+
+        /// <summary>확인 창 없이 씬을 만든다. 기존 씬은 덮어쓰고 GUID(.meta)는 유지한다.</summary>
+        private static void BuildScene()
+        {
+            if (!File.Exists(TemplateScenePath))
+            {
+                Debug.LogError($"원본 씬이 없습니다: {TemplateScenePath}");
+                return;
+            }
             if (AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath) == null)
             {
                 Debug.LogError($"입력 액션 파일이 없습니다: {InputActionsPath}");
                 return;
             }
 
-            // SampleScene을 복사해서 카메라/Global Light 2D 설정을 그대로 쓴다.
-            if (File.Exists(ScenePath)) AssetDatabase.DeleteAsset(ScenePath);
-            AssetDatabase.CopyAsset(TemplateScenePath, ScenePath);
-            Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            ApplyResolutionSettings();
+
+            // SampleScene을 열어서 카메라/Global Light 2D 설정을 그대로 쓰고, 마지막에 ScenePath로 저장한다.
+            // 기존 씬을 지우지 않으므로 GUID가 바뀌지 않고, 중간에 실패해도 기존 씬이 남는다.
+            Scene scene = EditorSceneManager.OpenScene(TemplateScenePath, OpenSceneMode.Single);
 
             // OpenScene(Single)이 아직 참조되지 않은 에셋을 언로드하므로, 에셋은 씬을 연 뒤에 로드한다.
             Sprite square = GetOrCreateSquareSprite();
@@ -73,8 +89,11 @@ namespace Fishwing.EditorTools
             so.FindProperty("worldBounds").rectValue = WorldBounds;
             so.ApplyModifiedPropertiesWithoutUndo();
 
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+            {
+                Debug.LogError($"씬을 저장하지 못했습니다: {ScenePath}");
+                return;
+            }
             AddToBuildSettings(ScenePath);
             Selection.activeGameObject = player;
             Debug.Log($"플레이어 테스트 씬을 만들었습니다: {ScenePath}");
@@ -199,8 +218,17 @@ namespace Fishwing.EditorTools
         private static void AddToBuildSettings(string path)
         {
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            if (scenes.Any(s => s.path == path)) return;
-            scenes.Insert(0, new EditorBuildSettingsScene(path, true));
+            var entry = new EditorBuildSettingsScene(path, true); // 현재 GUID로 만들어진다
+            int index = scenes.FindIndex(s => s.path == path);
+            if (index >= 0)
+            {
+                entry.enabled = scenes[index].enabled;
+                scenes[index] = entry;
+            }
+            else
+            {
+                scenes.Insert(0, entry);
+            }
             EditorBuildSettings.scenes = scenes.ToArray();
         }
     }
