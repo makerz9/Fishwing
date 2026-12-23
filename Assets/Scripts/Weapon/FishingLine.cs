@@ -9,7 +9,9 @@ namespace Fishwing.Weapon
     /// - 각 점은 "지금 위치 - 이전 위치"를 속도로 기억하므로, 낚싯대를 휘두른 힘이 관성으로 남아 끝이 날아간다.
     /// - 끝 오브젝트는 줄 마디보다 무겁게(weightMass) 계산해 철퇴처럼 묵직하게 끌려온다.
     /// - 줄 마디는 공기 저항(linkDrag)을 크게, 끝 오브젝트는 작게(weightDrag) 줘서 줄은 천천히 따라오고 추는 관성으로 날아간다.
-    /// - 이웃한 마디 사이 각도를 maxBendAngle까지만 허용하고 bendStiffness로 조금씩 펴서, 줄이 적당히만 휘고 꼬이지 않는다.
+    /// - 마디는 당길 때만 길이를 맞춘다(느슨하면 그냥 처진다). 느슨한 줄을 억지로 펴면 지그재그로 꼬이기 때문이다.
+    /// - 필요하면 maxBendAngle/bendStiffness로 꺾임을 더 막을 수 있다. 기본은 꺼 둔다: 추가 바닥에 놓이면 줄이 바닥에 눌려
+    ///   스프링처럼 추를 튕겨 내기 때문이다.
     /// - 끝 오브젝트만 바닥/벽과 부딪힌다 (CircleCast). 줄 마디는 충돌하지 않는다.
     /// - LineRenderer로 낚싯대 끝부터 끝 오브젝트까지 모든 점을 이어 그린다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
@@ -35,8 +37,8 @@ namespace Fishwing.Weapon
         [SerializeField, Range(0f, 30f)] private float weightDrag = 2f; // 끝 오브젝트의 공기 저항. 작을수록 휘두른 힘을 오래 갖고 날아간다
 
         [Header("휘는 정도")]
-        [SerializeField, Range(5f, 180f)] private float maxBendAngle = 25f; // 이웃 마디 사이 최대 꺾임(도). 작을수록 줄이 뻣뻣하고 꼬이지 않는다
-        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0.2f; // 줄을 곧게 펴려는 힘. 클수록 휘었다가 빨리 펴진다
+        [SerializeField, Range(5f, 180f)] private float maxBendAngle = 180f; // 이웃 마디 사이 최대 꺾임(도). 180 = 제한 없음. 작게 하면 뻣뻣하지만 바닥에서 추가 튈 수 있다
+        [SerializeField, Range(0f, 1f)] private float bendStiffness = 0f; // 줄을 곧게 펴려는 힘. 0 = 끔. 크면 바닥에서 추가 튈 수 있다
         [SerializeField, Range(0f, 1f)] private float groundFriction = 0.5f; // 끝 오브젝트가 바닥에 닿았을 때 미끄러지는 속도를 줄이는 비율
         [SerializeField] private LayerMask groundMask = ~0; // 끝 오브젝트가 부딪힐 레이어
 
@@ -178,14 +180,15 @@ namespace Fishwing.Weapon
             // 2) 마디 길이와 꺾임 맞추기
             float segment = lineLength / segmentCount;
             float minSpan = 2f * segment * Mathf.Cos(maxBendAngle * 0.5f * Mathf.Deg2Rad); // 한 칸 건너 점 사이 최소 거리 = 최대 꺾임
+            bool bendOn = maxBendAngle < 179.9f || bendStiffness > 0f;
             for (int iter = 0; iter < constraintIterations; iter++)
             {
-                LimitBend(minSpan);
+                if (bendOn) LimitBend(minSpan);
                 for (int i = 0; i < last; i++)
                 {
                     Vector2 delta = points[i + 1] - points[i];
                     float dist = delta.magnitude;
-                    if (dist < 0.0001f) continue;
+                    if (dist <= segment) continue; // 느슨한 마디는 밀어내지 않는다 (당길 때만 팽팽)
                     float wSum = invMass[i] + invMass[i + 1];
                     if (wSum <= 0f) continue;
                     Vector2 correction = delta * ((dist - segment) / (dist * wSum));
