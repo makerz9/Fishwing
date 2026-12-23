@@ -6,7 +6,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, Space 점프, F 상호작용, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙).
+    /// A/D 이동, Space 점프, F 상호작용, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -20,6 +20,7 @@ namespace Fishwing.Player
         private InputAction[] skills; // 스킬 3개(Z/X/C). 배열 순서가 스킬 번호가 된다
         private InputAction aim; // 마우스 화면 좌표. PlayerArmAim이 팔을 돌릴 방향을 정할 때 읽는다
         private InputAction powerSwing; // 우클릭. 누르고 있는 동안 빠른 스윙 상태
+        private InputAction swingBurst; // 좌클릭. 누르면 휘두르기가 잠깐 빨라지고, 꾹 누르면 반복된다
 
         /// <summary>-1(왼쪽) ~ 1(오른쪽)</summary>
         public float MoveX => move != null ? move.ReadValue<float>() : 0f; // 좌우 입력값. PlayerController2D가 이동 속도를 정할 때 읽는다
@@ -29,6 +30,12 @@ namespace Fishwing.Player
 
         /// <summary>빠른 스윙 버튼(우클릭)을 누르고 있는지</summary>
         public bool PowerSwingHeld => powerSwing != null && powerSwing.IsPressed(); // PlayerArmAim이 팔/추 속도를 올릴지 정할 때 읽는다
+
+        /// <summary>순간 가속 버튼(좌클릭)을 이번 프레임에 눌렀는지</summary>
+        public bool SwingBurstPressed => swingBurst != null && swingBurst.WasPressedThisFrame(); // PlayerArmAim이 순간 가속을 시작할 때 읽는다
+
+        /// <summary>순간 가속 버튼(좌클릭)을 누르고 있는지</summary>
+        public bool SwingBurstHeld => swingBurst != null && swingBurst.IsPressed(); // 꾹 누르면 반복해서 터지게 PlayerArmAim이 읽는다
 
         /// <summary>마우스의 화면 좌표(픽셀)</summary>
         public Vector2 AimScreenPosition => aim != null ? aim.ReadValue<Vector2>() : Vector2.zero; // 팔 조준용. PlayerArmAim이 월드 좌표로 바꿔 쓴다
@@ -59,6 +66,7 @@ namespace Fishwing.Player
             interact = map.FindAction("Interact", true);
             aim = map.FindAction("Aim", true);
             powerSwing = map.FindAction("PowerSwing", true);
+            swingBurst = map.FindAction("SwingBurst", true);
             skills = new[]
             {
                 map.FindAction("Skill1", true),
