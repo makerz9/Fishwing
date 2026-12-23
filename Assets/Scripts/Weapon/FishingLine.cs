@@ -47,7 +47,7 @@ namespace Fishwing.Weapon
 
         [Header("스윙 가이드 (휘두를 때 줄 모양)")]
         [Tooltip("휘두를 때 줄을 곡선 모양으로 당기는 힘. 클수록 줄이 쭉 펴진 채 따라오고, 0이면 가이드 없음")]
-        [SerializeField, Range(0f, 1500f)] private float guideStrength = 400f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기
+        [SerializeField, Range(0f, 1500f)] private float guideStrength = 200f; // 스윙 중 줄 모양을 잡아 주는 스프링 세기
         [Tooltip("이 회전 속도(도/초) 이상으로 휘두르면 가이드가 100% 걸린다")]
         [SerializeField] private float guideFullSpeed = 250f; // 천천히 움직일 때는 가이드를 약하게 하려고
         [Tooltip("휘두를 때 줄이 뒤로 휘는 최대 각도(도). 줄 전체에 걸쳐 나눠 휜다")]
@@ -55,7 +55,7 @@ namespace Fishwing.Weapon
         [Tooltip("회전 속도에 곱해 휨 각도를 정한다(초). 클수록 빨리 휘두를 때 더 많이 휜다")]
         [SerializeField] private float curvePerSpeed = 0.25f; // 휨 = 회전 속도 x 이 값
         [Tooltip("휘두르기를 멈춘 뒤 가이드가 0이 되기까지 걸리는 시간(초)")]
-        [SerializeField] private float guideFadeTime = 0.15f; // 멈춘 뒤 추가 바로 떨어지지 않고 자연스럽게 넘어가게
+        [SerializeField] private float guideFadeTime = 0.1f; // 멈춘 뒤 추가 바로 떨어지지 않고 자연스럽게 넘어가게
         private const float CurveFollowTime = 0.06f; // 휨 각도가 목표를 따라가는 시간. 회전 속도가 튀어도 곡선이 떨리지 않게
 
         private const float StepTime = 1f / 240f; // 시뮬레이션 한 번의 시간. 작게 쪼개야 빠르게 휘둘러도 줄이 끊기거나 튀지 않는다
@@ -75,7 +75,7 @@ namespace Fishwing.Weapon
         private float lastRodAngle; // 지난 프레임 낚싯대 방향(도). 회전 속도 계산용
         private float guideAmount; // 지금 가이드 세기(0~1)
         private float guideCurve; // 지금 휨 각도(도, 부호 있음)
-        private bool guideReleasing; // 휘두르기가 끝나 가이드가 풀리는 중인지. 이때는 추의 속도를 건드리지 않는다
+        private float swingSign = 1f; // 마지막으로 휘두른 방향(+1 반시계, -1 시계). 가이드가 이 방향으로만 밀게 한다
         private Vector2 lastTipPosition; // 지난 프레임 낚싯대 끝 위치. 이번 프레임 사이를 잘게 나눠 따라가려고 기억한다
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private bool initialized; // 줄을 처음 늘어뜨렸는지
@@ -201,8 +201,7 @@ namespace Fishwing.Weapon
             UpdateGuide(tip, rodAngle, omega, dt);
             float act = guideAmount;
             float k = guideStrength * act;
-            // 가이드 속도에 맞추는 정도 (임계 감쇠). 풀리는 중에는 0: 낚싯대가 멈췄다고 추까지 붙잡으면 관성이 죽어 수직으로 뚝 떨어진다
-            float follow = guideReleasing ? 0f : Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt);
+            float follow = Mathf.Min(1f, 2f * Mathf.Sqrt(guideStrength) * act * dt); // 가이드 속도에 맞추는 정도 (임계 감쇠)
             Vector2 gravityStep = Vector2.down * (gravity * (1f - 0.8f * act) * dt * dt); // 휘두르는 중에는 덜 처지게
 
             invMass[0] = 0f; // 낚싯대 끝은 고정
@@ -216,8 +215,18 @@ namespace Fishwing.Weapon
                 Vector2 velocity = (points[i] - prevPoints[i]) * Mathf.Clamp01(1f - drag * dt);
                 if (act > 0f)
                 {
-                    velocity += (guide[i] - points[i]) * (k * dt * dt); // 가이드 위치로 당기기
-                    velocity += ((guide[i] - guidePrev[i]) - velocity) * follow; // 가이드와 같은 속도로 맞추기 (튕김 방지)
+                    Vector2 push = (guide[i] - points[i]) * (k * dt * dt); // 가이드 위치로 당기기
+                    push += ((guide[i] - guidePrev[i]) - velocity) * follow; // 가이드와 같은 속도로 맞추기 (떨림 방지)
+                    // 한 방향 가이드: 휘두르는 방향(낚싯대 끝을 도는 접선)으로는 밀기만 하고 브레이크는 걸지 않는다.
+                    // 낚싯대가 느려지거나 멈출 때 추까지 붙잡으면 관성이 죽어 궤적 끝이 수직으로 뚝 꺾이기 때문이다.
+                    Vector2 radial = points[i] - tip;
+                    if (radial.sqrMagnitude > 0.000001f)
+                    {
+                        Vector2 tangent = new Vector2(-radial.y, radial.x).normalized * swingSign;
+                        float along = Vector2.Dot(push, tangent);
+                        if (along < 0f) push -= tangent * along;
+                    }
+                    velocity += push;
                 }
                 prevPoints[i] = points[i];
                 points[i] += velocity + gravityStep;
@@ -270,7 +279,7 @@ namespace Fishwing.Weapon
         {
             float want = guideFullSpeed > 0f ? Mathf.Min(1f, Mathf.Abs(omega) / guideFullSpeed) : 0f;
             if (guideStrength <= 0f) want = 0f;
-            guideReleasing = want < guideAmount;
+            if (Mathf.Abs(omega) > 60f) swingSign = Mathf.Sign(omega);
             guideAmount = want >= guideAmount
                 ? want
                 : Mathf.Max(want, guideAmount - dt / Mathf.Max(0.01f, guideFadeTime));
