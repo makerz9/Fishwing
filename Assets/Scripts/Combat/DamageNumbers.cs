@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Fishwing.Combat
 {
     /// <summary>
-    /// 맞은 자리에 데미지와 속도 배율(%)을 띄우는 기능. 빠르게 때릴수록 글자가 크고 붉어진다.
+    /// 맞은 자리에 데미지와 속도 배율(%)을 띄우는 기능. 빠르게 때릴수록 글자가 크고 붉어지고, 치명타는 노란색으로 "치명타!"를 붙인다.
     /// WeightHitter가 대상을 맞힌 순간 Show로 부른다. 처음 부를 때 스스로 만들어지므로 씬에 붙이지 않아도 된다.
     /// </summary>
     public class DamageNumbers : MonoBehaviour
@@ -17,6 +17,7 @@ namespace Fishwing.Combat
             public Vector2 Position; // 맞은 자리(월드)
             public string Text; // 보여 줄 글자
             public float Heat; // 배율이 최대에 가까운 정도(0~1). 크기와 색을 정한다
+            public bool Critical; // 치명타였는지. 색을 정한다
             public float Age; // 나타난 뒤 지난 시간(초)
         }
 
@@ -25,6 +26,7 @@ namespace Fishwing.Combat
         private const float StartHeight = 0.6f; // 맞은 자리보다 위에서 시작하는 높이(유닛). 대상을 가리지 않게
         private static readonly Color SlowColor = Color.white; // 100%일 때 색
         private static readonly Color FastColor = new Color(1f, 0.35f, 0.1f); // 최대 배율일 때 색
+        private static readonly Color CriticalColor = new Color(1f, 0.9f, 0.1f); // 치명타 색. 속도 색(흰색~주황색)과 헷갈리지 않게
 
         private static DamageNumbers instance; // 씬에 하나만 두는 숫자 담당
         private readonly List<Entry> entries = new List<Entry>(); // 지금 떠 있는 숫자들
@@ -33,17 +35,18 @@ namespace Fishwing.Combat
         #region Show - 숫자 띄우기
         /// <summary>
         /// position에 데미지와 배율을 띄운다. WeightHitter의 Hit이 정말 맞았을 때만 호출한다.
-        /// heat(0~1)는 배율이 최대에 가까운 정도다.
+        /// ratio는 속도 배율이고 치명타 배율은 들어 있지 않다. heat(0~1)는 배율이 최대에 가까운 정도, critical은 치명타였는지다.
         /// 이유: 담당 오브젝트가 없으면 여기서 만들어서, 이미 저장한 씬에서도 메뉴를 누르지 않고 바로 보인다.
         /// </summary>
-        public static void Show(Vector2 position, float damage, float ratio, float heat)
+        public static void Show(Vector2 position, float damage, float ratio, float heat, bool critical)
         {
             if (instance == null) instance = new GameObject("DamageNumbers").AddComponent<DamageNumbers>();
             instance.entries.Add(new Entry
             {
                 Position = position + Vector2.up * StartHeight,
-                Text = $"{damage:0.#}  ({ratio * 100f:0}%)",
+                Text = $"{damage:0.#}  ({ratio * 100f:0}%)" + (critical ? "  치명타!" : ""),
                 Heat = Mathf.Clamp01(heat),
+                Critical = critical,
             });
         }
         #endregion
@@ -84,7 +87,7 @@ namespace Fishwing.Combat
                 style.fontSize = Mathf.Max(12, Mathf.RoundToInt(Screen.height / 1080f * Mathf.Lerp(30f, 58f, entry.Heat)));
                 float alpha = Mathf.Clamp01((1f - t) * 2f); // 앞 절반은 또렷하게, 뒤 절반에 사라진다
                 var rect = new Rect(screen.x - 300f, Screen.height - screen.y - 50f, 600f, 100f);
-                Color color = Color.Lerp(SlowColor, FastColor, entry.Heat);
+                Color color = entry.Critical ? CriticalColor : Color.Lerp(SlowColor, FastColor, entry.Heat);
 
                 style.normal.textColor = new Color(0f, 0f, 0f, alpha);
                 GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), entry.Text, style);

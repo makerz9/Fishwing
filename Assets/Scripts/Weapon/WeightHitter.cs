@@ -1,4 +1,5 @@
 using Fishwing.Combat;
+using Fishwing.Data;
 using UnityEngine;
 
 namespace Fishwing.Weapon
@@ -6,7 +7,7 @@ namespace Fishwing.Weapon
     /// <summary>
     /// 찌가 지나간 길에 있는 대상(IHittable: 허수아비, 괴물고기)을 때린다. 휘두르기와 스킬이 같이 쓴다.
     /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
-    /// 속도 배율: 데미지 = 기본 데미지(baseDamage) × 속도 배율(SpeedMultiplier, 100%부터). 맞힌 자리에 DamageNumbers로 보여 준다.
+    /// 속도 배율: 빠르게 때릴수록 배율(SpeedMultiplier, 100%부터)이 커진다. 공격력, 무기 데미지, 치명타까지 합친 최종 데미지는 DamageCalculator가 계산한다. 맞힌 자리에 DamageNumbers로 보여 준다.
     /// 줄 길이 보정: 줄이 길면 맞히기 어려운 대신, 데미지를 계산할 때 찌가 실제보다 빠른 것으로 친다(LengthSpeedBonus). 찌의 움직임은 그대로다.
     /// 문지르기 반감: 스킬 없이 바닥에 닿은 채 끌리는 찌(FishingLine.IsDragged)는 배율에 dragMultiplier를 곱한다. 바닥에 대고 왔다 갔다 하기보다 휘두르거나 스킬을 쓰게 하려고.
     /// </summary>
@@ -24,8 +25,10 @@ namespace Fishwing.Weapon
         [SerializeField] private float extraRadius = 0.2f; // 보기에 스친 것도 맞게 해야 답답하지 않다
 
         [Header("데미지")]
-        [Tooltip("배율이 100%일 때 데미지")]
-        [SerializeField] private float baseDamage = 10f; // 물고기 데이터(#5)가 생기면 물고기마다 바꾼다
+        [Tooltip("무기 데이터(Assets/02.Data/ScriptableData/Fish_Enemy). 넣으면 데미지와 치명타를 여기서 읽는다. 비우면 Base Damage를 쓰고 치명타는 없다")]
+        [SerializeField] private FishWeaponData weapon; // 지금은 손으로 넣어 시험한다. 적 무기화를 만들면 잡은 물고기의 데이터가 Weapon으로 들어온다
+        [Tooltip("무기 데이터 칸이 비어 있을 때 쓰는 무기 데미지")]
+        [SerializeField] private float baseDamage = 10f; // 데이터 없이도 때리는 것을 시험할 수 있게
         // 아래 두 값은 이름을 새로 지었다. 옛 이름의 값(200%, 속도 50)이 열려 있던 씬에 남으면 코드의 기본값이 무시되기 때문이다
         [Tooltip("가장 빠르게 때렸을 때 배율. 4 = 400%")]
         [SerializeField, Min(1f)] private float topSpeedMultiplier = 4f; // 빠르게 휘두른 보상. 1이면 속도와 상관없이 늘 같다
@@ -43,6 +46,7 @@ namespace Fishwing.Weapon
         private const float ShockLaunch = 14f; // 충격파 한가운데에서 튀어 오르는 속도(유닛/초)
 
         private FishingLine line; // 찌 속도를 읽는 곳
+        private IAttackable attacker; // 찌를 휘두르는 캐릭터(피아, 원양, 부부). 공격력을 읽는다. 안 붙어 있으면 null
         private CircleCollider2D circle; // 찌 크기를 읽는 곳
         private LineRenderer lineRenderer; // 충격 표시가 빌려 쓸 재질을 가진 줄
         private ContactFilter2D filter; // 트리거를 거르는 조건
@@ -52,6 +56,8 @@ namespace Fishwing.Weapon
         private float lastSpeed; // 지난 프레임 찌 속도(유닛/초). 바닥에 박히면 속도가 0이 되므로 충격파는 박히기 직전 속도를 쓴다
 
         public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾸고, 준비 동작에는 0(때리지 않음)으로 둔다
+
+        public FishWeaponData Weapon { get => weapon; set => weapon = value; } // 들고 있는 무기의 데이터. 무기를 바꾸는 쪽이 넣는다. null이면 baseDamage를 쓴다
 
         public float LengthSpeedBonus => Mathf.Lerp(1f, longLineSpeedBonus, line.LengthRatio); // 지금 줄 길이의 속도 보정(1부터). 데미지 계산과 MaceSkillSlots의 안내 글자가 읽는다
 
@@ -67,6 +73,17 @@ namespace Fishwing.Weapon
             lineRenderer = GetComponent<LineRenderer>();
             filter = new ContactFilter2D { useTriggers = false };
             lastPosition = transform.position;
+        }
+        #endregion
+
+        #region Start - 휘두르는 캐릭터 찾기
+        /// <summary>
+        /// 팔이 붙은 플레이어에서 공격력을 읽을 캐릭터를 찾는다. Unity가 이 컴포넌트가 켜진 뒤 첫 프레임 전에 호출한다.
+        /// 이유: 팔(line.Arm)은 FishingLine의 Awake가 끝나야 알 수 있어서 Awake가 아니라 Start에서 찾는다.
+        /// </summary>
+        private void Start()
+        {
+            if (line.Arm != null) attacker = line.Arm.GetComponent<IAttackable>();
         }
         #endregion
 
@@ -140,14 +157,16 @@ namespace Fishwing.Weapon
 
         #region Hit - 대상 하나 때리기
         /// <summary>
-        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, 기본 데미지 × multiplier만큼 데미지를 준 뒤 연출과 숫자를 낸다. LateUpdate와 Shockwave가 호출한다.
+        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, DamageCalculator가 계산한 데미지를 준 뒤 연출과 숫자를 낸다. LateUpdate와 Shockwave가 호출한다.
+        /// 대상마다 따로 계산하므로 한 번에 여럿을 때리면 치명타도 저마다 따로 난다.
         /// 이유: 맞았는지는 대상이 정하고(TryHit), 정말 맞았을 때만 멈칫해야 헛친 것과 구분된다.
         /// </summary>
         private void Hit(Collider2D other, Vector2 launch, float strength, float multiplier)
         {
-            float damage = baseDamage * multiplier; // 이번에 줄 데미지
-            if (!other.TryGetComponent(out IHittable target) || !target.TryHit(launch, damage)) return;
-            DamageNumbers.Show(other.bounds.center, damage, multiplier, Mathf.InverseLerp(1f, topSpeedMultiplier, multiplier));
+            if (!other.TryGetComponent(out IHittable target)) return;
+            DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier); // 이번에 줄 데미지와 치명타 여부
+            if (!target.TryHit(launch, damage.Amount)) return;
+            DamageNumbers.Show(other.bounds.center, damage.Amount, multiplier, Mathf.InverseLerp(1f, topSpeedMultiplier, multiplier), damage.IsCritical);
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(other.bounds.center, strength, 0.6f + strength * 0.6f, Color.white, lineRenderer.sharedMaterial);
         }

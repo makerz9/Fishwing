@@ -13,7 +13,7 @@ namespace Fishwing.Data
     /// <summary>
     /// 물고기 무기 한 종류의 스탯(표 3000번대: 고등어, 대구, 장어, 청새치...). CSV 한 줄이 에셋 하나가 된다.
     /// 플레이 중에 변하지 않는 값만 둔다. 닳은 내구도는 들고 있는 물고기마다 따로 세어야 한다(같은 고등어 두 마리가 에셋 하나를 같이 쓰기 때문).
-    /// CsvDataImporter가 Apply로 값을 채운다. 적(EnemyBase)이 damage와 hp를 공격력과 체력으로 읽는다. 무기 쪽인 WeightHitter와 FishingLine에는 아직 연결하지 않았다(조작감 유지).
+    /// CsvDataImporter가 Apply로 값을 채운다. 적(EnemyBase)이 damage와 hp를 공격력과 체력으로 읽는다. 무기로는 WeightHitter의 Weapon 칸에 넣으면 DamageCalculator가 데미지와 치명타를 읽는다. 무게와 내구도는 아직 연결하지 않았다(조작감 유지).
     /// </summary>
     [CreateAssetMenu(menuName = "Fishwing/데이터/물고기 무기", fileName = "FishWeapon")]
     public class FishWeaponData : ScriptableObject
@@ -27,7 +27,7 @@ namespace Fishwing.Data
         [SerializeField] private Sprite image; // 표에는 글자만 적을 수 있어서 Apply가 건드리지 않는다. CSV를 다시 가져와도 그대로 남는다
 
         [Header("공격")]
-        [SerializeField] private float damage = 10f; // 속도 배율이 100%일 때 데미지. WeightHitter의 baseDamage를 대신할 값
+        [SerializeField] private float damage = 10f; // 속도 배율이 100%일 때 데미지. WeightHitter의 baseDamage 대신 쓰인다
         [Tooltip("치명타 확률(%). 20 = 20%")]
         [SerializeField] private float criticalChance = 10f; // 표에 적은 그대로 % 단위로 둔다
         [Tooltip("치명타 배율(%). 150 = 1.5배")]
