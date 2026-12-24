@@ -6,7 +6,7 @@ namespace Fishwing.Combat
     /// </summary>
     public interface IAttackable
     {
-        /// <summary>공격력. 플레이어는 무기 데미지에 더한다: (AttackPower + 무기 데미지) x 배율 x 치명타. 적은 몸이 무기라 이 값이 그대로 데미지다</summary>
+        /// <summary>공격력. 플레이어는 무기 데미지에 더한다: (AttackPower + 무기 데미지) x 배율 x 치명타. 적은 몸이 무기라 무기 데미지를 더하지 않는다: AttackPower x 치명타</summary>
         float AttackPower { get; }
     }
 }

@@ -28,7 +28,7 @@ namespace Fishwing.Combat
     /// <summary>
     /// 데미지가 얼마인지 정하는 곳. 데미지 공식은 모두 여기에 둔다.
     /// - 플레이어가 찌로 때릴 때(Swing): (공격력 + 무기 데미지) x 배율 x 치명타. WeightHitter가 부른다.
-    /// - 적이 몸으로 들이받을 때(Touch): 적의 공격력. EnemyBase가 부른다.
+    /// - 적이 몸으로 들이받을 때(Touch): 적의 공격력 x 치명타. EnemyBase가 부른다.
     /// 여기서는 계산만 하고, 체력을 깎는 일은 맞는 쪽의 CharacterBase.TakeDamage가 한다.
     /// 이름이 TakeDamage가 아닌 이유: CharacterBase에 같은 이름의 함수가 있어서, 캐릭터와 적 안에서 TakeDamage라고 쓰면 C#이 클래스가 아니라 그 함수로 읽는다.
     /// static인 이유: 기억할 값이 없는 계산기라서, 씬에 붙이거나 연결하지 않고 어디서든 바로 부르면 된다.
@@ -48,24 +48,35 @@ namespace Fishwing.Combat
         {
             float attackPower = attacker != null ? attacker.AttackPower : 0f; // 캐릭터의 공격력
             float weaponDamage = weapon != null ? weapon.Damage : bareDamage; // 무기의 데미지
-            bool critical = weapon != null && RollCritical(weapon.CriticalChance); // 이번에 치명타가 났는지
-            float criticalRate = critical ? weapon.CriticalMultiplier / Percent : 1f; // 치명타가 아니면 그대로
-            return new DamageResult((attackPower + weaponDamage) * multiplier * criticalRate, critical);
+            return ApplyCritical((attackPower + weaponDamage) * multiplier, weapon);
         }
         #endregion
 
         #region Touch - 몸으로 들이받은 데미지
         /// <summary>
         /// 적이 몸으로 들이받은 데미지를 계산한다. EnemyBase의 TouchPlayer가 부른다.
-        /// 지금은 공격력 그대로다. 몸이 곧 무기라서 무기 데미지를 또 더하면 두 번 세게 된다.
-        /// 한 줄인데도 함수로 둔 이유: 나중에 적의 데미지만 줄이거나 방어력을 넣을 때 여기만 고치면 모든 적에 적용된다.
+        /// 치명타가 나면 공격력에 치명타 배율을 곱하고, 아니면 공격력 그대로다. body(그 물고기의 데이터)가 없으면 치명타도 없다.
+        /// 속도 배율을 넣지 않는 이유: 속도 보상은 플레이어가 잘 휘둘렀을 때 주는 것이라 적에게는 쓰지 않는다.
+        /// 무기 데미지를 더하지 않는 이유: 적은 몸이 곧 무기라서 공격력이 이미 표의 damage다. 또 더하면 두 번 세게 된다.
         /// </summary>
-        public static float Touch(IAttackable attacker) => attacker.AttackPower;
+        public static DamageResult Touch(IAttackable attacker, FishWeaponData body) => ApplyCritical(attacker.AttackPower, body);
+        #endregion
+
+        #region ApplyCritical - 치명타 적용
+        /// <summary>
+        /// 치명타를 뽑아서 났으면 데미지에 표의 치명타 배율을 곱한다. Swing과 Touch가 마지막에 부른다.
+        /// 이유: 플레이어와 적의 치명타 규칙이 같아서 한 곳에만 둔다. 데이터가 없으면 확률을 알 수 없으므로 치명타가 나지 않는다.
+        /// </summary>
+        private static DamageResult ApplyCritical(float damage, FishWeaponData data)
+        {
+            bool critical = data != null && RollCritical(data.CriticalChance); // 이번에 치명타가 났는지
+            return new DamageResult(critical ? damage * data.CriticalMultiplier / Percent : damage, critical);
+        }
         #endregion
 
         #region RollCritical - 치명타 뽑기
         /// <summary>
-        /// chance(%) 확률로 true를 돌려준다. Swing이 부른다.
+        /// chance(%) 확률로 true를 돌려준다. ApplyCritical이 부른다.
         /// 100 이상을 따로 보는 이유: Random.value는 0부터 1까지이고 1도 나올 수 있어서, 비교만 하면 확률 100%도 아주 드물게 빗나간다.
         /// </summary>
         private static bool RollCritical(float chance) => chance >= Percent || Random.value * Percent < chance;
