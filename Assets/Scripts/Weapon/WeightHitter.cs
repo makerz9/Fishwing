@@ -8,6 +8,7 @@ namespace Fishwing.Weapon
     /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
     /// 속도 배율: 데미지 = 기본 데미지(baseDamage) × 속도 배율(SpeedMultiplier, 100%부터). 맞힌 자리에 DamageNumbers로 보여 준다.
     /// 줄 길이 보정: 줄이 길면 맞히기 어려운 대신, 데미지를 계산할 때 찌가 실제보다 빠른 것으로 친다(LengthSpeedBonus). 찌의 움직임은 그대로다.
+    /// 문지르기 반감: 스킬 없이 바닥에 닿은 채 끌리는 찌(FishingLine.IsDragged)는 배율에 dragMultiplier를 곱한다. 바닥에 대고 왔다 갔다 하기보다 휘두르거나 스킬을 쓰게 하려고.
     /// </summary>
     [RequireComponent(typeof(FishingLine), typeof(CircleCollider2D))]
     [DefaultExecutionOrder(1300)] // FishingLine(1200)이 찌를 옮긴 뒤에 지나간 길을 검사하려고
@@ -33,6 +34,9 @@ namespace Fishwing.Weapon
 
         [Tooltip("줄이 가장 길 때 데미지 계산에 쓰는 속도를 몇 배로 칠지. 1.6 = 160%, 1 = 보정 없음")]
         [SerializeField, Min(1f)] private float longLineSpeedBonus = 1.6f; // 긴 줄은 맞히기 어렵고 빠르게 휘두르면 찌가 손을 못 따라와서, 그만큼 보상한다
+
+        [Tooltip("찌를 바닥에 문지르며 때렸을 때 속도 배율에 곱하는 값. 0.5 = 절반, 1 = 반감 없음")]
+        [SerializeField, Range(0f, 1f)] private float dragMultiplier = 0.5f; // 문지르기만 해도 크게 휘두른 것만큼 아파서 다른 행동을 할 이유가 없었다
 
         private const float MaxPath = 6f; // 한 프레임에 이보다 멀리 갔으면 순간이동으로 보고 때리지 않는다(유닛)
         private const float MinLift = 0.35f; // 맞은 대상이 위로 뜨는 최소 비율. 바닥에 눌리지 않고 날아가 보이게
@@ -79,6 +83,7 @@ namespace Fishwing.Weapon
         /// 지난 프레임 위치에서 지금 위치까지 원으로 훑어 닿은 대상을 때린다. Unity가 매 프레임 호출한다.
         /// 같은 대상을 연달아 때리지 않는 것은 대상의 TryHit이 막는다.
         /// 이유: 빠른 찌는 한 프레임에 1유닛 넘게 움직여서, 지금 위치만 보면 대상을 건너뛴다.
+        /// 바닥에 문지르는 중이면 배율을 dragMultiplier만큼 줄인다. 속도가 아니라 마지막 배율을 줄여야 빠르게 문질러도 정확히 절반이 된다.
         /// </summary>
         private void LateUpdate()
         {
@@ -95,9 +100,11 @@ namespace Fishwing.Weapon
             Vector2 dir = line.WeightVelocity / speed; // 찌가 날아가는 방향
             dir.y = Mathf.Max(dir.y, MinLift);
             Vector2 launch = dir.normalized * (Mathf.Lerp(launchSpeed.x, launchSpeed.y, strength) * Power);
+            float multiplier = SpeedMultiplier(speed); // 이번 프레임의 데미지 배율
+            if (line.IsDragged) multiplier *= dragMultiplier; // 충격파(Shockwave)는 이 줄을 거치지 않아 내려찍기는 줄지 않는다
             int count = Physics2D.CircleCast(from, radius, path.normalized, filter, hits, path.magnitude);
             for (int i = 0; i < count; i++)
-                Hit(hits[i].collider, launch, strength * Mathf.Max(1f, Power), SpeedMultiplier(speed));
+                Hit(hits[i].collider, launch, strength * Mathf.Max(1f, Power), multiplier);
         }
         #endregion
 
