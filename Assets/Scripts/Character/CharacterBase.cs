@@ -6,7 +6,7 @@ namespace Fishwing.Character
 {
     /// <summary>
     /// 모든 캐릭터의 부모. 체력, 맞기, 회복, 쓰러짐처럼 플레이어와 적이 똑같이 하는 일만 둔다.
-    /// 상속 순서: CharacterBase > PlayerCharacter(플레이어 공용) > Pia, Wonyang, Bubu. 적(#39)도 이것을 상속받는다.
+    /// 상속 순서: CharacterBase > PlayerCharacter(플레이어 공용) > Pia, Wonyang, Bubu. 적은 CharacterBase > EnemyBase(적 공용) > MarlinEnemy.
     /// 이동과 휘두르기는 적이 하지 않으므로 여기 두지 않고 PlayerCharacter에 둔다.
     /// </summary>
     [DisallowMultipleComponent] // 한 오브젝트에 피아와 원양이 같이 붙으면 체력이 둘이 된다

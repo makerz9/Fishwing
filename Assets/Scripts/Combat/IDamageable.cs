@@ -5,7 +5,7 @@ namespace Fishwing.Combat
     /// <summary>
     /// 체력이 있어서 데미지를 받는 대상. CharacterBase가 구현하므로 상속받은 캐릭터는 모두 데미지를 받을 수 있다.
     /// 때리는 쪽은 상대가 피아인지 적인지 몰라도 이것만 찾아 TakeDamage를 부르면 된다.
-    /// IHittable(찌에 맞으면 날아감, 허수아비 포함)과 하는 일이 비슷하다. 적 스크립트(#39)를 만들 때 하나로 합칠지 정한다.
+    /// IHittable(찌에 맞는 대상)과 합치지 않는다. 플레이어도 IDamageable이라, 합치면 휘두른 찌가 플레이어 자신을 때린다.
     /// </summary>
     public interface IDamageable
     {

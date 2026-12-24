@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Fishwing.Combat
 {
     /// <summary>
-    /// 찌로 낚을 수 있는 대상. 괴물고기(MarlinEnemy)가 붙인다.
+    /// 찌로 낚을 수 있는 대상. 적(EnemyBase)이 붙인다.
     /// FishingCatch는 이것만 보고 낚으므로 낚을 수 있는 몬스터가 늘어도 낚는 쪽 코드는 그대로다.
     /// 순서: Hook(멈춤) > 힘겨루기 동안 매 프레임 Struggle > 실패면 Escape(하던 대로), 성공이면 BecomeWeapon(찌에 붙음).
     /// </summary>

@@ -252,7 +252,7 @@ namespace Fishwing.Character
         #region TestTakeDamage - Inspector에서 맞아 보기
         /// <summary>
         /// 플레이 중에 데미지를 한 번 받고 남은 체력을 Console에 쓴다. Inspector에서 컴포넌트의 점 세 개 메뉴로 실행한다.
-        /// 이유: 적이 아직 데미지를 주지 않아서, 체력과 쓰러짐을 미리 확인할 방법이 필요하다.
+        /// 이유: 적에게 맞을 때까지 기다리지 않고 체력과 쓰러짐을 바로 확인하려고.
         /// </summary>
         [ContextMenu("데미지 10 받아 보기 (플레이 중)")]
         private void TestTakeDamage()
