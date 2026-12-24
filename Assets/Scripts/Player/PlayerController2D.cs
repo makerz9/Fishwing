@@ -17,6 +17,8 @@ namespace Fishwing.Player
     {
         [Header("이동")]
         [SerializeField] private float moveSpeed = 9.6f; // 최고 이동 속도(유닛/초)
+        [Tooltip("달리는 속도(유닛/초). 캐릭터 데이터가 있으면 표의 runSpeed를 쓴다")]
+        [SerializeField] private float runSpeed = 13f; // Running이 켜진 동안의 최고 속도
         [SerializeField] private float groundAcceleration = 96f; // 땅에서 최고 속도까지 빨라지는 정도
         [SerializeField] private float groundDeceleration = 120f; // 땅에서 키를 뗐을 때 멈추는 정도
         [SerializeField] private float airAcceleration = 60f; // 공중에서 방향을 바꾸거나 빨라지는 정도 (땅보다 둔하게)
@@ -59,7 +61,7 @@ namespace Fishwing.Player
         private float knockbackTimer; // 맞고 밀려나는 남은 시간(초). 이 동안은 좌우 입력과 점프를 받지 않는다
 
         private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
-        private float MoveSpeed => Data != null ? Data.MoveSpeed : moveSpeed; // 캐릭터의 걷는 속도. 매번 읽어서 플레이 중에 캐릭터를 바꿔도 바로 적용된다
+        private float MoveSpeed => Running ? (Data != null ? Data.RunSpeed : runSpeed) : (Data != null ? Data.MoveSpeed : moveSpeed); // 달리면 달리는 속도, 아니면 걷는 속도. 매번 읽어서 플레이 중에 캐릭터를 바꿔도 바로 적용된다
         private float JumpHeight => Data != null ? Data.JumpPower * maxHoldTime * 0.5f : maxJumpHeight; // jumpPower는 뛰는 순간의 속도(v0)라서 아래 공식 v0 = 2H/T를 뒤집어 높이로 바꾼다. 12.8이면 3.2
 
         // 점프 공식 (H = 최대 높이, T = maxHoldTime, r = minJumpHeightRatio)
@@ -71,6 +73,7 @@ namespace Fishwing.Player
         private float ReleaseGravity => 2f * JumpHeight / (minJumpHeightRatio * maxHoldTime * maxHoldTime); // 올라가다 키를 뗐을 때의 중력
         private float FallGravity => 2f * maxJumpHeight / (maxHoldTime * maxHoldTime) * fallGravityScale; // 내려올 때의 중력. 캐릭터의 점프 높이를 쓰면 낮게 뛰는 캐릭터가 둥둥 떠서 내려온다
 
+        public bool Running { get; set; } // 달리는 중인지. SP가 있는지 아는 PlayerCharacter가 켜고 끈다. 여기서는 속도만 바꾼다
         public bool IsGrounded { get; private set; } // 땅에 서 있는지. CameraFollow2D가 상하 스크롤 기준을 정할 때 쓴다
         public int FacingDirection { get; private set; } = 1; // 바라보는 방향(1 오른쪽, -1 왼쪽). CameraFollow2D가 앞쪽을 보여줄 때 쓴다
         public Vector2 Velocity => rb.linearVelocity; // 현재 속도를 밖에서 읽는 용도 (아직 쓰는 곳 없음)

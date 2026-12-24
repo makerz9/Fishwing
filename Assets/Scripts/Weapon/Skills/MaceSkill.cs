@@ -40,6 +40,8 @@ namespace Fishwing.Weapon
         [SerializeField] private string displayName = "스킬"; // 화면 왼쪽 위 안내에 보이는 이름
         [Tooltip("스킬이 끝난 뒤 다시 쓸 수 있을 때까지 시간(초)")]
         [SerializeField] private float cooldown = 0.3f; // 강한 스킬만 계속 쓰는 것을 막는다
+        [Tooltip("쓸 때마다 드는 SP. 0이면 공짜")]
+        [SerializeField, Min(0f)] private float spCost = 15f; // 스킬만 계속 쓰지 않고 휘두르기와 섞어 쓰게
         [Tooltip("때리는 힘 배율. 1 = 휘두르기와 같음")]
         [SerializeField] private float hitPower = 1f; // 스킬마다 날려 보내는 세기를 다르게
         [Tooltip("스킬 동안 찌의 최고 속도(유닛/초)")]
@@ -50,6 +52,7 @@ namespace Fishwing.Weapon
 
         public string DisplayName => displayName; // MaceSkillSlots의 화면 안내가 읽는다
         public float Cooldown => cooldown; // MaceSkillSlots가 재사용 시간을 셀 때 읽는다
+        public float SpCost => spCost; // MaceSkillSlots가 스킬을 시작할 때 이만큼 SP를 쓴다
         public float HitPower => hitPower; // WeightHitter에 전달된다
         public float MaxWeightSpeed => maxWeightSpeed; // FishingLine의 속도 상한으로 전달된다
         public float WeightForce => weightForce; // FishingLine이 찌를 끌고 가는 힘으로 전달된다
