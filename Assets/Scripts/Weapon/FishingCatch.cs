@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Fishwing.Weapon
 {
     /// <summary>
-    /// 낚시. 물고기를 들고 있지 않은 찌가 적(IFishable)에 닿으면 힘겨루기를 시작하고, 이기면 그 물고기가 찌에 붙어 무기가 된다.
+    /// 낚시. 물고기를 들고 있지 않은 찌를 휘둘러 적(IFishable)을 맞히면 힘겨루기를 시작하고, 이기면 그 물고기가 찌에 붙어 무기가 된다.
     /// - 빈 찌: 스킬(MaceSkillSlots)과 때리기(WeightHitter)를 끈다. 찌는 휘두를 수 있지만 낚는 도구일 뿐이다.
+    ///   휘둘러서 잔상(흰색, 주황색)이 나올 때만 낚인다. 살짝 닿거나 물고기가 와서 부딪힌 것은 무시한다.
     /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. 빨간 바가 오른쪽에서 왼쪽으로 차오르고, A/D를 번갈아 연타하면 밀어낸다.
     ///   빨간 바가 다 차면 실패(물고기는 하던 대로 다시 움직인다), 다 밀어내면 성공.
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다.
@@ -144,7 +145,7 @@ namespace Fishwing.Weapon
 
         #region Update - 상태마다 진행
         /// <summary>
-        /// 빈 찌면 닿은 물고기를 찾고, 힘겨루기 중이면 연타를 읽어 바를 움직인다. Unity가 매 프레임 호출한다.
+        /// 빈 찌면 휘둘러 맞힌 물고기를 찾고, 힘겨루기 중이면 연타를 읽어 바를 움직인다. Unity가 매 프레임 호출한다.
         /// 이유: FishingLine(LateUpdate)이 찌를 옮기기 전에 Pin을 불러야 이번 프레임에 찌가 붙잡힌다.
         /// </summary>
         private void Update()
@@ -162,15 +163,18 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region TryHook - 닿은 물고기 낚기
+        #region TryHook - 휘둘러 맞힌 물고기 낚기
         /// <summary>
         /// 지난 프레임부터 지금까지 찌가 지나간 길에 낚을 수 있는 물고기가 있으면 힘겨루기를 시작한다. Update가 빈 찌일 때 호출한다.
         /// 이유: 빠르게 휘두른 찌는 한 프레임에 1유닛 넘게 움직여, 지금 위치만 보면 물고기를 건너뛴다. 스킬을 쓰는 중에는 낚지 않는다.
+        /// 찌를 휘둘러 잔상이 나올 때만(FishingLine.IsSwungFast) 낚는다. 이유: 닿기만 해도 낚이면 걷거나 가만히 있을 때도 낚시가 시작돼 버린다.
+        /// 빈 찌의 잔상과 기준이 똑같아서, 지금 낚을 수 있는지 플레이어가 눈으로 알 수 있다.
         /// </summary>
         private void TryHook(float dt)
         {
             rehookLeft -= dt;
             if (slots != null && slots.enabled && slots.IsActive) return;
+            if (!line.IsSwungFast) return; // 휘두르지 않은 찌는 부딪혀도 낚지 않는다
             Vector2 from = lastPosition;
             Vector2 path = (Vector2)transform.position - from;
             float radius = (bobberCircle != null ? bobberCircle.radius * Mathf.Abs(transform.lossyScale.x) : 0.2f) + hookExtraRadius;
@@ -365,7 +369,7 @@ namespace Fishwing.Weapon
             style.normal.textColor = Color.black;
             string text = state == State.Holding
                 ? $"물고기 무기: {fish?.DisplayName}" + (releaseWithInteract ? "  (F로 놓기)" : "")
-                : "빈 찌: 적에게 찌를 닿게 하면 낚시" + (emptyCanAttack ? "" : "  (스킬 없음)");
+                : "빈 찌: 휘둘러서 적을 맞히면 낚시" + (emptyCanAttack ? "" : "  (스킬 없음)");
             float top = slots != null && slots.enabled ? style.fontSize * 4.2f : 0f; // 스킬 안내가 보이면 그 아래에
             GUI.Label(new Rect(16f, 12f + top, Screen.width, style.fontSize * 1.6f), text, style);
         }

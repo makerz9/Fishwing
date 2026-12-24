@@ -11,6 +11,7 @@ namespace Fishwing.Weapon
     ///   살짝 움직이거나 걸을 때는 켜지지 않고, 켜져도 휘두른 것보다 빠르게 튀어 나가지 않는다.
     /// - 줄 길이(UpdateLength): 마우스 스크롤로 minLength~maxLength 사이에서 바꾼다. 스킬을 쓰는 동안에는 멈췄다가 끝나면 이어서 바뀐다.
     /// - 스킬(DriveWeight): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 자리로 찌를 끌고 간다. 이때 휘두르기와 순간 가속은 쉰다.
+    /// - 휘둘러 날아가는 중(IsSwungFast, UpdateSwungFast): 휘두른 찌가 trailMinSpeed보다 빠른 동안이다. 빈 찌는 이때만 잔상이 나오고, FishingCatch가 이 값을 읽어 이때만 물고기를 낚는다.
     /// - 낚시(Pin): 낚시 힘겨루기 동안 FishingCatch가 찌를 물고기 자리에 붙잡아 둔다. 줄은 팽팽하게 떨린다.
     /// - 방향(FaceDirection): 빈 찌는 움직이는 방향이나 매달린 방향을 본다. 든 물고기(SetHeldFish)는 평소에 아래로 매달려 흔들리고, 칼 계열은 휘두르거나 스킬을 쓸 때 플레이어 바깥쪽을 본다.
     /// - 줄 그림: 낚싯대 끝과 찌 사이를 잇는 가벼운 점들이다. 출렁이기만 하고 찌에는 힘을 주지 않는다.
@@ -33,7 +34,7 @@ namespace Fishwing.Weapon
         [SerializeField] private float trailTime = 0.15f; // 잔상이 남는 시간(초)
         [SerializeField] private float trailWidth = 0.35f; // 잔상 시작 굵기(유닛). 끝으로 갈수록 0
         [SerializeField] private Color trailColor = new Color(1f, 1f, 1f, 0.6f); // 잔상 색. 끝으로 갈수록 투명
-        [Tooltip("추가 이 속도(유닛/초)보다 빠를 때만 잔상을 남긴다")]
+        [Tooltip("추가 이 속도(유닛/초)보다 빠를 때만 잔상을 남긴다. 빈 찌는 휘둘러서 잔상이 나올 때만 물고기를 낚으므로, 올리면 더 세게 휘둘러야 낚인다")]
         [SerializeField] private float trailMinSpeed = 12f; // 가만히 흔들릴 때는 잔상을 안 남기려고
 
         [Header("방향")]
@@ -157,6 +158,8 @@ namespace Fishwing.Weapon
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private float groundedTimer; // 바닥에 닿은 뒤 남은 시간(초). 0보다 크면 바닥에 놓인 것으로 본다
         private bool initialized; // 줄을 처음 늘어뜨렸는지
+        private bool swingFlight; // 빨라진 뒤로 한 번이라도 휘둘렀는지. 느려지면 꺼진다. 휘두르기가 끝나고 관성으로 날아가는 동안을 이어 준다
+        private bool swungFast; // 이번 프레임에 찌가 휘둘러져 빠르게 날아갔는지. UpdateSwungFast가 정한다
         private bool pinned; // 이번 프레임에 낚시가 찌를 붙잡아 두는지. Pin이 켜고 LateUpdate가 끈다
         private Vector2 pinPosition; // 붙잡힌 찌 자리(월드)
         private bool heldOutward; // 든 물고기가 공격할 때 바깥쪽을 보는지
@@ -173,6 +176,7 @@ namespace Fishwing.Weapon
         public Rigidbody2D Body => rb; // 찌의 물리. 공격 판정에서 읽을 예정
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
         public float Speed => weightVelocity.magnitude; // 찌 속력. 공격력 계산에서 읽을 예정
+        public bool IsSwungFast => swungFast; // 휘두른 찌가 잔상(흰색, 주황색)이 나올 만큼 빠른지. FishingCatch가 낚을 수 있는지 볼 때 읽는다
         private Vector2 Facing => Quaternion.Euler(0f, 0f, transform.eulerAngles.z - faceAngleOffset) * Vector2.right; // 지금 찌가 보는 방향
         public float FaceAngleOffset => faceAngleOffset; // 찌 그림의 앞 방향 보정(도). 낚은 물고기를 찌 앞 방향에 맞춰 붙일 때 FishingCatch가 읽는다
 
@@ -259,9 +263,11 @@ namespace Fishwing.Weapon
                 HoldPinned(shoulder);
                 pinned = false;
                 driven = false;
+                swingFlight = swungFast = false; // 붙잡힌 찌는 멈춰 있다
                 return;
             }
 
+            bool wasFast = Speed > trailMinSpeed; // 움직이기 전에 빨랐는지. UpdateSwungFast에 넘긴다
             accumulator += Time.deltaTime;
             int steps = Mathf.Min(Mathf.FloorToInt(accumulator / StepTime), MaxStepsPerFrame);
             accumulator = steps == MaxStepsPerFrame ? 0f : accumulator - steps * StepTime;
@@ -288,6 +294,9 @@ namespace Fishwing.Weapon
                 hasLastPlace = driven;
             }
 
+            bool isFast = Speed > trailMinSpeed; // 지금 빠른지. 잔상을 켜는 기준
+            UpdateSwungFast(wasFast, isFast);
+
             rb.position = weightPosition;
             transform.position = weightPosition;
             int last = points.Length - 1;
@@ -299,7 +308,7 @@ namespace Fishwing.Weapon
             if (trail != null)
             {
                 trail.enabled = showTrail;
-                trail.emitting = showTrail && Speed > trailMinSpeed;
+                trail.emitting = showTrail && isFast && (swungFast || driveSkill != null || heldReach > 0f); // 빈 찌는 낚을 수 있을 때만. 물고기나 스킬은 예전처럼 빠르기만 하면 나온다
                 trail.time = trailTime;
                 trail.widthMultiplier = trailWidth * Mathf.Lerp(1f, BurstTrailWidth, armAim.BurstAmount); // 순간 가속이 눈에 보이게 굵어진다
                 Color color = Color.Lerp(trailColor, burstTrailColor, armAim.BurstAmount); // 순간 가속 색으로 바꾼다
@@ -313,6 +322,21 @@ namespace Fishwing.Weapon
             }
             if (!driven) extraRope = Mathf.MoveTowards(extraRope, 0f, PullBackSpeed * Time.deltaTime); // 찌르기가 끊겨도 줄은 원래 길이로
             driven = false;
+        }
+        #endregion
+
+        #region UpdateSwungFast - 휘둘러 날아가는 중인지
+        /// <summary>
+        /// 찌가 빠르고, 빨라진 뒤로 휘두르기(swingAmount)나 순간 가속(BurstAmount)이 한 번이라도 있었으면 swungFast를 켠다. LateUpdate가 계산 뒤에 호출하고, 잔상과 FishingCatch(낚시)가 읽는다.
+        /// 이유: 속도만 보면 걷거나 점프하다 찌가 출렁여도 기준을 넘는다. 반대로 휘두르는 순간만 보면 관성으로 마저 날아가는 찌가 빠지므로, 느려질 때까지 이어 준다.
+        /// 움직이기 전에 빨랐던 것(wasFast)도 인정한다. 이유: 바닥에 박힌 프레임은 끝난 속도가 0이라, 바닥 근처의 물고기를 맞혀도 놓치게 된다.
+        /// </summary>
+        private void UpdateSwungFast(bool wasFast, bool isFast)
+        {
+            bool moved = wasFast || isFast; // 이번 프레임에 빠르게 움직인 적이 있는지
+            if (moved && (swingAmount > 0f || armAim.BurstAmount > 0f)) swingFlight = true;
+            swungFast = moved && swingFlight;
+            if (!isFast) swingFlight = false; // 느려졌으면 다음에는 다시 휘둘러야 한다
         }
         #endregion
 
