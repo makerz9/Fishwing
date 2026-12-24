@@ -71,8 +71,8 @@ namespace Fishwing.Weapon
         [SerializeField] private float attackMaxWeightSpeed = 65f; // 눈으로 따라갈 수 없을 만큼 빨라지는 것을 막는다
         [Tooltip("찌의 공기 저항(1/초). 클수록 흔들림이 빨리 멈춘다")]
         [SerializeField] private float swingDrag = 1.2f; // 진자처럼 오래 흔들리지 않고 묵직하게 가라앉게
-        [Tooltip("찌 무게. 무거울수록 팔이 느리게 돌고 천천히 빨라진다. 1 = 기본")]
-        [SerializeField, Range(0.2f, 5f)] private float weight = 1f; // 물고기 데이터가 생기면 물고기마다 바꾼다
+        [Tooltip("찌 무게. 무거울수록 팔이 느리게 돌고 천천히 빨라진다. 1 = 기본. 물고기를 들면 그 물고기의 무게가 여기에 곱해진다")]
+        [SerializeField, Range(0.2f, 5f)] private float weight = 1f; // 빈 찌의 무게이자 모든 물고기에 곱하는 값. 전체를 한꺼번에 무겁게 하거나 가볍게 할 때 쓴다
         [Tooltip("줄이 팽팽해질 때 찌를 당기는 최대 힘(유닛/초^2). 작을수록 채일 때 부드럽게 끌려온다")]
         [SerializeField] private float linePull = 400f; // 느슨하던 줄이 펴지는 순간 찌가 툭 튀지 않게
         [Tooltip("켜면 찌가 바닥에 떨어질 때 미끄러지지 않고 그 자리에 박힌다(메이스처럼)")]
@@ -165,6 +165,7 @@ namespace Fishwing.Weapon
         private Vector2 pinPosition; // 붙잡힌 찌 자리(월드)
         private bool heldOutward; // 든 물고기가 공격할 때 바깥쪽을 보는지
         private float heldReach; // 든 물고기의 붙는 점에서 머리 끝까지 거리(유닛). 0이면 빈 찌
+        private float heldWeight = 1f; // 든 물고기의 무게 배율. 빈 찌는 1이라 예전과 같다
         private float heldSide = 1f; // 든 물고기가 바닥에 누울 때 머리가 갈 쪽(1 오른쪽, -1 왼쪽). 낚싯대가 있는 쪽을 따라간다
         private float outwardLeft; // 바깥쪽을 볼 남은 시간(초)
         private float faceTurnSpeed; // 지금 찌가 도는 속도(도/초). SmoothDampAngle이 이어서 쓴다
@@ -175,6 +176,7 @@ namespace Fishwing.Weapon
         public float RopeLength => currentLength; // 지금 줄 길이. 스킬이 찌 자리를 정할 때 읽는다
         public float LengthRatio => Mathf.InverseLerp(minLength, maxLength, currentLength); // 줄 길이 비율(가장 짧으면 0, 가장 길면 1). WeightHitter가 속도 보정에 읽는다
         public bool IsDragged => driveSkill == null && groundedTimer > GroundedMemory - DragMemory; // 스킬 없이 바닥에 닿아 끌리는 중인지. WeightHitter가 데미지를 반감할 때 읽는다
+        private float TotalWeight => weight * heldWeight; // 팔에 알려 줄 무게. 찌 무게에 든 물고기의 무게를 곱한다
         private float CurrentRope => currentLength + extraRope; // 지금 줄 길이. 찌르기 때는 더 길다
         public Rigidbody2D Body => rb; // 찌의 물리. 공격 판정에서 읽을 예정
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
@@ -276,7 +278,7 @@ namespace Fishwing.Weapon
             accumulator = steps == MaxStepsPerFrame ? 0f : accumulator - steps * StepTime;
             groundedTimer -= Time.deltaTime;
 
-            armAim.CarryWeight = weight;
+            armAim.CarryWeight = TotalWeight;
             Vector2 tipNow = armAim.TipOffset; // 이번 프레임 낚싯대 끝(어깨 기준)
             if (!driven) driveSkill = null;
             if (!hasLastPlace) lastPlace = drivePlace;
@@ -363,7 +365,7 @@ namespace Fishwing.Weapon
         /// </summary>
         private void HoldPinned(Vector2 shoulder)
         {
-            armAim.CarryWeight = weight;
+            armAim.CarryWeight = TotalWeight;
             Vector2 tipNow = armAim.TipOffset;
             Vector2 tip = shoulder + tipNow;
             weightPosition = pinPosition;
@@ -641,11 +643,13 @@ namespace Fishwing.Weapon
 
         #region SetHeldFish - 든 물고기에 맞추기
         /// <summary>
-        /// 든 물고기가 공격할 때 바깥쪽을 보는지와 머리까지의 길이를 받는다. FishingCatch가 물고기를 붙이거나 놓을 때 호출한다.
-        /// 이유: 방향은 찌가 정하지만 어떻게 보여야 하는지는 물고기마다 다르다. 빈 찌는 (false, 0)이다.
+        /// 든 물고기가 공격할 때 바깥쪽을 보는지, 머리까지의 길이, 무게 배율을 받는다. FishingCatch가 물고기를 붙이거나 놓을 때 호출한다.
+        /// 이유: 방향과 무게는 찌가 처리하지만 값은 물고기마다 다르다. 빈 찌는 (false, 0, 1)이다.
+        /// 무게를 weight에 덮어쓰지 않고 따로 두는 이유: 놓았을 때 Inspector에서 맞춰 둔 찌 무게로 그대로 돌아가야 한다.
         /// </summary>
-        public void SetHeldFish(bool pointOutward, float headReach)
+        public void SetHeldFish(bool pointOutward, float headReach, float weightRatio)
         {
+            heldWeight = Mathf.Max(0.1f, weightRatio); // 표에 0을 적어도 팔 속도 계산이 망가지지 않게
             heldOutward = pointOutward;
             heldReach = headReach;
             outwardLeft = 0f;

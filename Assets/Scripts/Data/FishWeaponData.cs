@@ -13,7 +13,7 @@ namespace Fishwing.Data
     /// <summary>
     /// 물고기 무기 한 종류의 스탯(표 3000번대: 고등어, 대구, 장어, 청새치...). CSV 한 줄이 에셋 하나가 된다.
     /// 플레이 중에 변하지 않는 값만 둔다. 닳은 내구도는 들고 있는 물고기마다 따로 세어야 한다(같은 고등어 두 마리가 에셋 하나를 같이 쓰기 때문).
-    /// CsvDataImporter가 Apply로 값을 채운다. 적(EnemyBase)이 damage와 hp를 공격력과 체력으로 읽는다. 무기로는 WeightHitter의 Weapon 칸에 넣으면 DamageCalculator가 데미지와 치명타를 읽는다. 무게와 내구도는 아직 연결하지 않았다(조작감 유지).
+    /// CsvDataImporter가 Apply로 값을 채운다. 적(EnemyBase)이 damage와 hp를 공격력과 체력으로 읽는다. 무기로는 낚는 순간 FishingCatch가 이 에셋을 WeightHitter의 Weapon에 넣어 DamageCalculator가 데미지와 치명타를 읽고, 무게는 FishingLine에, 내구도는 FishingCatch에 쓰인다.
     /// </summary>
     [CreateAssetMenu(menuName = "Fishwing/데이터/물고기 무기", fileName = "FishWeapon")]
     public class FishWeaponData : ScriptableObject
@@ -35,7 +35,7 @@ namespace Fishwing.Data
 
         [Header("무게와 내구도")]
         [Tooltip("표에 적은 무게. 클수록 팔이 느려진다")]
-        [SerializeField] private float weight = 1f; // 표의 값 그대로다. FishingLine에 넣을 때 얼마나 줄일지는 연결할 때 정한다
+        [SerializeField] private float weight = 1f; // 표의 값 그대로다. 휘두를 때 얼마나 느껴질지는 FishingCatch의 weightFeel이 정한다
         [Tooltip("최대 내구도. 0이 되면 부서진다")]
         [SerializeField] private float maxHp = 10f; // 부딪칠 때마다 닳는 내구도의 시작값
 
