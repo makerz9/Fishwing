@@ -11,7 +11,7 @@ namespace Fishwing.Enemy
     /// 상속 순서: CharacterBase(체력) > EnemyBase(적 공용) > MarlinEnemy(청새치).
     /// 새 물고기는 이것을 상속받아 DataId, DisplayName, Act(움직임)만 만들면 된다.
     /// 적과 무기는 같은 데이터(FishWeaponData)를 쓴다. 적일 때 hp는 체력, damage는 몸에 닿았을 때 주는 데미지다.
-    /// 그림은 자식 Visual의 SpriteRenderer에 넣는다. 크기와 충돌체는 시작할 때 그림에 맞춰 정한다.
+    /// 그림은 데이터의 image를 자식 Visual의 SpriteRenderer에 넣어 보여 준다. image가 비어 있으면 Visual에 원래 있던 그림을 쓴다. 크기와 충돌체는 시작할 때 그림에 맞춰 정한다.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
     public abstract class EnemyBase : CharacterBase, IAttackable, IHittable, IFishable
@@ -19,7 +19,7 @@ namespace Fishwing.Enemy
         private enum Phase { Free, Hooked, Caught } // 자유롭게 움직임, 힘겨루기 중, 무기가 됨. 쓰러짐은 CharacterBase의 IsDead를 본다
 
         [Header("데이터")]
-        [Tooltip("물고기 표 에셋(3000번대). 체력과 공격력을 여기서 읽는다. 비어 있으면 아래 두 값을 쓴다")]
+        [Tooltip("물고기 표 에셋(3000번대). 체력, 공격력, 그림을 여기서 읽는다. 비어 있으면 아래 두 값과 Visual에 넣어 둔 그림을 쓴다")]
         [SerializeField] private FishWeaponData data; // 무기로 들었을 때와 같은 에셋이라 표만 고치면 둘 다 바뀐다
         [Tooltip("데이터 칸이 비어 있을 때 쓰는 체력")]
         [SerializeField, Min(1f)] private float defaultMaxHP = 30f; // 데이터 없이 시험할 때도 시작하자마자 쓰러지지 않게
@@ -88,7 +88,7 @@ namespace Fishwing.Enemy
         #region Awake - 준비
         /// <summary>
         /// 컴포넌트를 찾고, 넣은 데이터가 이 물고기의 것인지 확인하고, 크기를 그림에 맞춘 뒤 체력을 채운다. Unity가 시작할 때 한 번 호출한다.
-        /// 이유: Inspector에서 그림만 바꿔 끼워도 길이와 판정이 그대로 맞게 실행할 때 계산한다. 체력을 채우는 것은 base.Awake()가 한다.
+        /// 이유: 데이터에서 그림만 바꿔 끼워도 길이와 판정이 그대로 맞게 실행할 때 계산한다. 체력을 채우는 것은 base.Awake()가 한다.
         /// </summary>
         protected override void Awake()
         {
@@ -97,6 +97,7 @@ namespace Fishwing.Enemy
             Sprite = GetComponentInChildren<SpriteRenderer>();
             visual = Sprite != null && Sprite.transform != transform ? Sprite.transform : null;
             if (Sprite != null) baseColor = Sprite.color;
+            if (Sprite != null && data != null && data.Image != null) Sprite.sprite = data.Image; // FitToSprite가 새 그림의 크기를 재도록 먼저 바꾼다
             if (visual != null) visualScale = visual.localScale; // 그림이 없어 FitToSprite가 건너뛰어도 0이 되지 않게
 
             Body.constraints = RigidbodyConstraints2D.FreezeRotation; // 기울기는 코드로 정한다. 부딪혀 마구 돌지 않게

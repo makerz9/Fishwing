@@ -22,6 +22,10 @@ namespace Fishwing.Data
         [SerializeField] private string displayName; // 화면에 보일 이름. Object.name(에셋 이름)과 헷갈리지 않게 이름을 다르게 지었다
         [SerializeField] private WeaponType type; // 계열. 충격파 같은 계열 특성을 고를 때 쓴다
 
+        [Header("그림")]
+        [Tooltip("이 물고기의 그림. 적으로 나올 때와 무기로 들었을 때 같이 쓴다. CSV에는 없으므로 여기에 직접 끌어다 넣는다")]
+        [SerializeField] private Sprite image; // 표에는 글자만 적을 수 있어서 Apply가 건드리지 않는다. CSV를 다시 가져와도 그대로 남는다
+
         [Header("공격")]
         [SerializeField] private float damage = 10f; // 속도 배율이 100%일 때 데미지. WeightHitter의 baseDamage를 대신할 값
         [Tooltip("치명타 확률(%). 20 = 20%")]
@@ -45,6 +49,7 @@ namespace Fishwing.Data
         public int Id => id;
         public string DisplayName => displayName;
         public WeaponType Type => type;
+        public Sprite Image => image;
         public float Damage => damage;
         public float CriticalChance => criticalChance;
         public float CriticalMultiplier => criticalMultiplier;
@@ -58,7 +63,7 @@ namespace Fishwing.Data
         #region Apply - 표 한 줄을 값으로 옮기기
         /// <summary>
         /// CSV 한 줄의 값을 이 에셋에 넣는다. 에디터에서 CsvDataImporter만 호출한다. 플레이 중에는 부르지 않는다.
-        /// 지금 값을 같이 넘기는 이유: 빈칸이면 그 값이 그대로 남는다.
+        /// 지금 값을 같이 넘기는 이유: 빈칸이면 그 값이 그대로 남는다. 그림(image)은 표에 없으므로 여기서 다루지 않는다.
         /// </summary>
         public void Apply(CsvRow row)
         {
