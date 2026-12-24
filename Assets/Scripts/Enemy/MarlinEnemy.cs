@@ -74,7 +74,9 @@ namespace Fishwing.Enemy
         [SerializeField] private float struggleAngle = 18f; // 걸려서 몸을 비트는 모습
 
         [Header("무기로 들었을 때")]
-        [Tooltip("켜면 칼처럼 플레이어 바깥쪽을 본다. 끄면 움직이는 방향을 본다")]
+        [Tooltip("찌에 붙는 점. x = 꼬리 끝에서 머리 쪽으로 들어온 정도(0 꼬리 끝, 0.5 가운데, 1 주둥이 끝), y = 그림 기준점에서 위로(유닛)")]
+        [SerializeField] private Vector2 gripPoint = new Vector2(0.08f, 0f); // 칼 계열은 꼬리보다 조금 안쪽을 쥔다. 물고기마다 다르게
+        [Tooltip("켜면 휘두를 때와 스킬을 쓸 때 칼처럼 플레이어 바깥쪽을 본다. 끄면 늘 찌가 보는 방향을 따른다")]
         [SerializeField] private bool pointsOutward = true; // 청새치는 칼 계열이라 주둥이가 칼끝이다
 
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
@@ -369,6 +371,7 @@ namespace Fishwing.Enemy
         public float FightStrength => fightStrength;
         public string DisplayName => "청새치";
         public bool PointsOutward => pointsOutward;
+        public float HeadReach => bodyLength * (1f - gripPoint.x);
 
         /// <summary>
         /// 하던 상태와 속도, 기울기를 기억하고 그 자리에 멈춘다. FishingCatch가 빈 찌가 닿은 순간 호출한다.
@@ -414,7 +417,7 @@ namespace Fishwing.Enemy
         }
 
         /// <summary>
-        /// 몬스터로서의 동작(헤엄, 공격, 맞기, 물리)을 모두 멈추고 holder(찌)에 붙는다. 머리가 찌의 앞 방향을 보게 돌린다. FishingCatch가 낚시에 성공하면 호출한다.
+        /// 몬스터로서의 동작(헤엄, 공격, 맞기, 물리)을 모두 멈추고 holder(찌)에 붙는다. 머리가 찌의 앞 방향을 보게 돌리고, 붙는 점(gripPoint)이 찌 가운데에 오게 옮긴다. FishingCatch가 낚시에 성공하면 호출한다.
         /// 이유: 찌는 크기가 작게 줄어 있으므로 그만큼 키워서 붙여야 원래 크기로 보인다. 이 컴포넌트도 끄므로 SpawnManager는 이 청새치를 계속 센다(놓으면 사라진다).
         /// </summary>
         public void BecomeWeapon(Transform holder, float forwardAngle)
@@ -426,8 +429,12 @@ namespace Fishwing.Enemy
             transform.SetParent(holder, false);
             Vector3 parentScale = holder.lossyScale;
             transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.x)), 1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.y)), 1f);
-            transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.Euler(0f, 0f, -forwardAngle); // 찌는 앞 방향에 forwardAngle을 더해 돌므로 빼야 오른쪽(+X)이 앞이 된다
+            // 붙는 점을 물고기 기준(오른쪽 = 머리)으로 구한 뒤, 그 점이 찌 자리에 오도록 물고기를 반대로 민다
+            float middle = 0f; // 물고기 기준점에서 그림 가운데까지 거리. 그림의 기준점이 가운데가 아닐 때 보정한다
+            if (sprite != null && sprite.sprite != null) middle = sprite.sprite.bounds.center.x * Mathf.Abs(visualScale.x) * (spriteFacesRight ? 1f : -1f);
+            Vector3 grip = new Vector3(middle + bodyLength * (gripPoint.x - 0.5f), gripPoint.y, 0f);
+            transform.localPosition = transform.localRotation * -Vector3.Scale(grip, transform.localScale);
             facing = 1;
             if (visual != null)
             {
