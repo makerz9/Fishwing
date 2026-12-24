@@ -10,15 +10,15 @@ namespace Fishwing.EditorTools
 {
     /// <summary>
     /// 메뉴 Fishwing > CSV에서 데이터 가져오기.
-    /// Assets/Data/Csv 폴더의 CSV를 모두 읽어 플레이어(PlayerData)와 물고기 무기(FishWeaponData) 에셋을 만들거나 갱신한다.
+    /// Assets/02.Data/CSV 폴더의 CSV를 모두 읽어 플레이어(PlayerData)와 물고기 무기(FishWeaponData) 에셋을 만들거나 갱신한다.
     /// 무슨 표인지는 파일 이름이 아니라 열 이름으로 구분한다. id가 같은 에셋은 새로 만들지 않고 값만 바꿔서, 씬이나 프리팹에 넣어 둔 연결이 끊기지 않는다.
     /// 게임 중에 CSV를 읽지 않고 에디터에서 미리 바꾸는 이유: 빌드에 CSV를 넣지 않아도 되고, 잘못 적은 칸을 플레이하기 전에 알 수 있다.
     /// </summary>
     public static class CsvDataImporter
     {
-        private const string CsvFolder = "Assets/Data/Csv"; // 내려받은 CSV를 넣는 폴더
-        private const string PlayerFolder = "Assets/Data/Players"; // 플레이어 에셋을 만드는 폴더
-        private const string WeaponFolder = "Assets/Data/FishWeapons"; // 물고기 무기 에셋을 만드는 폴더
+        private const string CsvFolder = "Assets/02.Data/CSV"; // 내려받은 CSV를 넣는 폴더
+        private const string PlayerFolder = "Assets/02.Data/Players"; // 플레이어 에셋을 만드는 폴더
+        private const string WeaponFolder = "Assets/02.Data/FishWeapons"; // 물고기 무기 에셋을 만드는 폴더
         private const string DialogTitle = "CSV에서 데이터 가져오기"; // 결과 창 제목
 
         #region ImportAll - 메뉴에서 실행
