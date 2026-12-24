@@ -25,10 +25,11 @@ namespace Fishwing.Weapon
         [Header("데미지")]
         [Tooltip("배율이 100%일 때 데미지")]
         [SerializeField] private float baseDamage = 10f; // 물고기 데이터(#5)가 생기면 물고기마다 바꾼다
+        // 아래 두 값은 이름을 새로 지었다. 옛 이름의 값(200%, 속도 50)이 열려 있던 씬에 남으면 코드의 기본값이 무시되기 때문이다
         [Tooltip("가장 빠르게 때렸을 때 배율. 4 = 400%")]
-        [SerializeField, Min(1f)] private float maxSpeedMultiplier = 4f; // 빠르게 휘두른 보상. 1이면 속도와 상관없이 늘 같다
+        [SerializeField, Min(1f)] private float topSpeedMultiplier = 4f; // 빠르게 휘두른 보상. 1이면 속도와 상관없이 늘 같다
         [Tooltip("이 속도(유닛/초)에서 최대 배율이 된다. 작을수록 살살 휘둘러도 최대가 된다")]
-        [SerializeField] private float fullDamageSpeed = 85f; // 스킬의 최고 속도. 짧은 줄로 그냥 휘두르면(최고 약 49) 250%쯤까지라서 휘두르기도 스킬도 빠른 만큼 차이가 난다
+        [SerializeField] private float topDamageSpeed = 85f; // 스킬의 최고 속도. 짧은 줄로 그냥 휘두르면(최고 약 49) 250%쯤까지라서 휘두르기도 스킬도 빠른 만큼 차이가 난다
 
         [Tooltip("줄이 가장 길 때 데미지 계산에 쓰는 속도를 몇 배로 칠지. 1.6 = 160%, 1 = 보정 없음")]
         [SerializeField, Min(1f)] private float longLineSpeedBonus = 1.6f; // 긴 줄은 맞히기 어렵고 빠르게 휘두르면 찌가 손을 못 따라와서, 그만큼 보상한다
@@ -102,14 +103,14 @@ namespace Fishwing.Weapon
 
         #region SpeedMultiplier - 속도 배율
         /// <summary>
-        /// 찌 속도에 줄 길이 보정(LengthSpeedBonus)을 곱한 뒤 데미지 배율로 바꾼다. 보정한 속도가 minHitSpeed일 때 1(100%), fullDamageSpeed부터 maxSpeedMultiplier다. LateUpdate와 Shockwave가 호출한다.
+        /// 찌 속도에 줄 길이 보정(LengthSpeedBonus)을 곱한 뒤 데미지 배율로 바꾼다. 보정한 속도가 minHitSpeed일 때 1(100%), topDamageSpeed부터 topSpeedMultiplier다. LateUpdate와 Shockwave가 호출한다.
         /// 이유: 때릴 수 있는 가장 느린 속도를 100%로 두어, 약하게 맞아도 기본 데미지는 보장하고 빠를수록 보상만 더한다.
         /// 최대에 닿는 속도를 스킬의 최고 속도에 맞춰, 그 아래에서는 언제나 더 빠를수록 더 아프다.
-        /// 보정을 배율이 아니라 속도에 곱하는 이유: 빠르게 휘두를수록 보정의 이득도 커지고, 최대 배율(maxSpeedMultiplier)은 넘지 않는다.
+        /// 보정을 배율이 아니라 속도에 곱하는 이유: 빠르게 휘두를수록 보정의 이득도 커지고, 최대 배율(topSpeedMultiplier)은 넘지 않는다.
         /// 때릴 수 있는지(minHitSpeed)와 날리는 힘은 실제 속도로 정한다. 긴 줄을 끌고 다니다 스친 것이 공격이 되면 안 되기 때문이다.
         /// </summary>
         private float SpeedMultiplier(float speed)
-            => Mathf.Lerp(1f, maxSpeedMultiplier, Mathf.InverseLerp(minHitSpeed, fullDamageSpeed, speed * LengthSpeedBonus));
+            => Mathf.Lerp(1f, topSpeedMultiplier, Mathf.InverseLerp(minHitSpeed, topDamageSpeed, speed * LengthSpeedBonus));
         #endregion
 
         #region Shockwave - 바닥 충격파
@@ -139,7 +140,7 @@ namespace Fishwing.Weapon
         {
             float damage = baseDamage * multiplier; // 이번에 줄 데미지
             if (!other.TryGetComponent(out IHittable target) || !target.TryHit(launch, damage)) return;
-            DamageNumbers.Show(other.bounds.center, damage, multiplier, Mathf.InverseLerp(1f, maxSpeedMultiplier, multiplier));
+            DamageNumbers.Show(other.bounds.center, damage, multiplier, Mathf.InverseLerp(1f, topSpeedMultiplier, multiplier));
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(other.bounds.center, strength, 0.6f + strength * 0.6f, Color.white, lineRenderer.sharedMaterial);
         }
