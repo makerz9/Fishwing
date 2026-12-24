@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e65516ad1ea4959957c045b88f31fa2, type: 3}
+  m_Name: 3004_blowfish
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.FishWeaponData
+  id: 3004
+  displayName: blowfish
+  type: 1
+  damage: 5
+  criticalChance: 10
+  criticalMultiplier: 200
+  weight: 3
+  maxHp: 40
+  cost: 10
+  concept: "\uCCA0\uD1F4"
+  flavorText: "\uAC74\uB4DC\uB9B4\uC218\uB85D \uC810\uC810 \uBD80\uD480\uC5B4\uC624\uB974\uB2E4 \uD3ED\uBC1C\uD569\uB2C8\uB2E4."
+  ability: "\uBCF5\uC5B4: \uACF5\uACA9\uD560\uC218\uB85D \uC810\uC810 \uCEE4\uC9C0\uB2E4 \uD3ED\uBC1C\uD55C\uB2E4 - \uCDA9\uB3CC\uB9C8\uB2E4 1\uB2E8\uACC4\uC529 \uCD1D 10\uB2E8\uACC4 / \uCDA9\uB3CC\uB9C8\uB2E4 \uB370\uBBF8\uC9C0 2\uC529 \uC99D\uAC00 / 10\uB2E8\uACC4\uC5D0\uC11C \uB354 \uCDA9\uB3CC\uD558\uBA74 \uD604\uC7AC \uB370\uBBF8\uC9C0\uC758 500%\uB85C \uD3ED\uBC1C / 3\uCD08\uB3D9\uC548 \uCDA9\uB3CC \uC548\uD558\uBA74 \uCD08\uB2F9 1\uB2E8\uACC4\uC529 \uC904\uC5B4\uB4EC"
