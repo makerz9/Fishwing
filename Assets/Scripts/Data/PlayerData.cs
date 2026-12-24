@@ -13,6 +13,7 @@ namespace Fishwing.Data
     {
         [SerializeField] private int id; // 표의 번호. 다시 가져올 때 같은 에셋을 찾는 기준
         [SerializeField] private string displayName; // 화면에 보일 이름. Object.name(에셋 이름)과 헷갈리지 않게 이름을 다르게 지었다
+        [SerializeField, TextArea(2, 6)] private string flavorText; // 화면에 보여 줄 소개 글. 캐릭터 선택 화면에서 쓸 예정
 
         [Header("체력과 스테미나")]
         [SerializeField] private float maxHP = 100f; // 최대 체력
@@ -40,6 +41,7 @@ namespace Fishwing.Data
         // 아래는 다른 스크립트가 읽는 값. 밖에서 고칠 수 없게 읽기만 열어 둔다
         public int Id => id;
         public string DisplayName => displayName;
+        public string FlavorText => flavorText;
         public float MaxHP => maxHP;
         public float MaxSP => maxSP;
         public float HpRegen => hpRegen;
@@ -59,6 +61,7 @@ namespace Fishwing.Data
         {
             id = row.GetInt("id", id);
             displayName = row.GetText("name");
+            flavorText = row.GetText("flavorText");
             maxHP = row.GetFloat("maxHP", maxHP);
             maxSP = row.GetFloat("maxSP", maxSP);
             hpRegen = row.GetFloat("hpRegen", hpRegen);

@@ -38,6 +38,7 @@ namespace Fishwing.Data
         [Header("상점과 메모")]
         [SerializeField] private int cost = 5; // 상점 가격
         [SerializeField] private string concept; // 컨셉 메모(단검, 철퇴...). 게임 계산에는 쓰지 않는다
+        [SerializeField, TextArea(2, 6)] private string flavorText; // 화면에 보여 줄 소개 글. 플레이어에게 보이는 글이라 메모(ability)와 나눴다
         [SerializeField, TextArea(2, 6)] private string ability; // 능력 설명 메모. 능력 동작은 코드로 따로 만든다
 
         // 아래는 다른 스크립트가 읽는 값. 밖에서 고칠 수 없게 읽기만 열어 둔다
@@ -51,6 +52,7 @@ namespace Fishwing.Data
         public float MaxHp => maxHp;
         public int Cost => cost;
         public string Concept => concept;
+        public string FlavorText => flavorText;
         public string Ability => ability;
 
         #region Apply - 표 한 줄을 값으로 옮기기
@@ -70,6 +72,7 @@ namespace Fishwing.Data
             maxHp = row.GetFloat("hp", maxHp);
             cost = row.GetInt("Cost", cost);
             concept = row.GetText("컨셉");
+            flavorText = row.GetText("flavorText");
             ability = row.GetText("능력");
         }
         #endregion
