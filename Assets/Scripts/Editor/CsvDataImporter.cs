@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Fishwing.Data;
+using UnityEditor;
+using UnityEngine;
+
+namespace Fishwing.EditorTools
+{
+    /// <summary>
+    /// 메뉴 Fishwing > CSV에서 데이터 가져오기.
+    /// Assets/Data/Csv 폴더의 CSV를 모두 읽어 플레이어(PlayerData)와 물고기 무기(FishWeaponData) 에셋을 만들거나 갱신한다.
+    /// 무슨 표인지는 파일 이름이 아니라 열 이름으로 구분한다. id가 같은 에셋은 새로 만들지 않고 값만 바꿔서, 씬이나 프리팹에 넣어 둔 연결이 끊기지 않는다.
+    /// 게임 중에 CSV를 읽지 않고 에디터에서 미리 바꾸는 이유: 빌드에 CSV를 넣지 않아도 되고, 잘못 적은 칸을 플레이하기 전에 알 수 있다.
+    /// </summary>
+    public static class CsvDataImporter
+    {
+        private const string CsvFolder = "Assets/Data/Csv"; // 내려받은 CSV를 넣는 폴더
+        private const string PlayerFolder = "Assets/Data/Players"; // 플레이어 에셋을 만드는 폴더
+        private const string WeaponFolder = "Assets/Data/FishWeapons"; // 물고기 무기 에셋을 만드는 폴더
+        private const string DialogTitle = "CSV에서 데이터 가져오기"; // 결과 창 제목
+
+        #region ImportAll - 메뉴에서 실행
+        /// <summary>
+        /// CSV 폴더의 파일을 하나씩 읽고 결과를 창과 Console에 보여 준다. 메뉴를 누르면 호출된다.
+        /// 파일 하나가 잘못돼도 나머지는 계속 읽는다. 이유: 문제를 한 번에 다 보여 줘야 여러 번 다시 누르지 않는다.
+        /// </summary>
+        [MenuItem("Fishwing/CSV에서 데이터 가져오기")]
+        private static void ImportAll()
+        {
+            Directory.CreateDirectory(CsvFolder);
+            string[] files = Directory.GetFiles(CsvFolder, "*.csv");
+            if (files.Length == 0)
+            {
+                AssetDatabase.Refresh(); // 방금 만든 폴더가 Project 창에 보이게
+                EditorUtility.DisplayDialog(DialogTitle, $"{CsvFolder} 폴더에 CSV 파일을 넣고 다시 눌러 주세요.", "확인");
+                return;
+            }
+
+            var problems = new List<string>(); // 모든 파일의 문제. 끝에 한꺼번에 보여 준다
+            int count = 0; // 만들거나 갱신한 에셋 수
+            foreach (string file in files)
+            {
+                string fileName = Path.GetFileName(file);
+                try
+                {
+                    CsvTable table = CsvTable.Parse(ReadText(file));
+                    if (!table.HasColumn("id")) table.Problems.Add("id 열이 없어 건너뜁니다. 첫 줄이 열 이름인지 확인해 주세요.");
+                    else if (table.HasColumn("damage")) count += ImportRows<FishWeaponData>(table, WeaponFolder, d => d.Id, (d, row) => d.Apply(row));
+                    else if (table.HasColumn("maxHP")) count += ImportRows<PlayerData>(table, PlayerFolder, d => d.Id, (d, row) => d.Apply(row));
+                    else table.Problems.Add("무슨 표인지 몰라 건너뜁니다. 무기 표에는 damage, 플레이어 표에는 maxHP 열이 있어야 합니다.");
+                    foreach (string problem in table.Problems) problems.Add($"{fileName} {problem}");
+                }
+                catch (DecoderFallbackException)
+                {
+                    problems.Add($"{fileName}: UTF-8이 아니라 한글이 깨집니다. 엑셀이면 'CSV UTF-8' 형식으로 저장해 주세요.");
+                }
+                catch (IOException e)
+                {
+                    problems.Add($"{fileName}: 파일을 읽지 못했습니다. {e.Message}");
+                }
+            }
+
+            AssetDatabase.SaveAssets();
+            foreach (string problem in problems) Debug.LogWarning($"[CSV] {problem}");
+            string result = $"에셋 {count}개를 만들거나 갱신했습니다.";
+            Debug.Log($"[CSV] {result}");
+            if (problems.Count > 0) result += $"\n확인할 곳이 {problems.Count}군데 있습니다. Console 창을 봐 주세요.";
+            EditorUtility.DisplayDialog(DialogTitle, result, "확인");
+        }
+        #endregion
+
+        #region ReadText - 파일 읽기
+        /// <summary>
+        /// 파일을 UTF-8 글자로 읽는다. ImportAll이 호출한다.
+        /// UTF-8이 아니면 일부러 예외를 낸다(throwOnInvalidBytes). 이유: 그냥 읽으면 한글이 깨진 채로 에셋에 저장된다.
+        /// FileShare.ReadWrite로 여는 이유: 엑셀이 파일을 열어 두고 있어도 읽을 수 있다.
+        /// </summary>
+        private static string ReadText(string path)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var reader = new StreamReader(stream, new UTF8Encoding(false, true)))
+                return reader.ReadToEnd();
+        }
+        #endregion
+
+        #region ImportRows - 줄마다 에셋 만들기
+        /// <summary>
+        /// 표의 줄마다 id가 같은 에셋을 찾아 값을 바꾸고, 없으면 새로 만든다. 처리한 에셋 수를 돌려준다. ImportAll이 호출한다.
+        /// 제네릭(T)으로 만든 이유: 플레이어와 무기가 하는 일이 똑같아서 한 번만 쓰면 된다. id를 읽는 법과 값을 넣는 법만 getId, apply로 받는다.
+        /// 표에서 지운 줄의 에셋은 지우지 않고 알려만 준다. 이유: 어딘가에서 쓰고 있으면 연결이 끊긴다.
+        /// </summary>
+        private static int ImportRows<T>(CsvTable table, string folder, Func<T, int> getId, Action<T, CsvRow> apply) where T : ScriptableObject
+        {
+            Directory.CreateDirectory(folder);
+            AssetDatabase.Refresh(); // 새 폴더를 Unity가 알아야 그 안에 에셋을 만들 수 있다
+            var existing = new Dictionary<int, T>(); // 이미 있는 에셋. id로 찾는다
+            foreach (string guid in AssetDatabase.FindAssets($"t:{typeof(T).Name}", new[] { folder }))
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<T>(AssetDatabase.GUIDToAssetPath(guid));
+                if (asset != null) existing[getId(asset)] = asset;
+            }
+
+            var done = new HashSet<int>(); // 이번에 처리한 id. 같은 id가 두 번 나오면 뒤의 줄이 앞의 줄을 덮어쓰므로 막는다
+            foreach (CsvRow row in table.Rows)
+            {
+                int id = row.GetInt("id", 0);
+                if (id <= 0) continue; // 빈칸이나 글자는 GetInt가 이미 문제로 적었다
+                if (!done.Add(id))
+                {
+                    table.Problems.Add($"id {id}가 두 번 나옵니다. 먼저 나온 줄만 씁니다.");
+                    continue;
+                }
+
+                bool isNew = !existing.TryGetValue(id, out T data);
+                if (isNew) data = ScriptableObject.CreateInstance<T>();
+                apply(data, row);
+                if (isNew) AssetDatabase.CreateAsset(data, $"{folder}/{id}_{SafeName(row.GetText("name"))}.asset");
+                else EditorUtility.SetDirty(data); // 값이 바뀐 것을 알려야 SaveAssets가 파일에 저장한다
+            }
+
+            foreach (int id in existing.Keys)
+                if (!done.Contains(id)) table.Problems.Add($"id {id}는 에셋이 있지만 표에 없습니다. 필요 없으면 {folder}에서 직접 지워 주세요.");
+            return done.Count;
+        }
+        #endregion
+
+        #region SafeName - 파일 이름으로 바꾸기
+        /// <summary>
+        /// 이름의 공백과 파일 이름에 쓸 수 없는 글자를 _로 바꾼다. ImportRows가 새 에셋의 파일 이름을 만들 때 호출한다.
+        /// </summary>
+        private static string SafeName(string name)
+        {
+            foreach (char bad in Path.GetInvalidFileNameChars()) name = name.Replace(bad, '_');
+            return name.Replace(' ', '_');
+        }
+        #endregion
+    }
+}
