@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e65516ad1ea4959957c045b88f31fa2, type: 3}
+  m_Name: 3006_flyingfish
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.FishWeaponData
+  id: 3006
+  displayName: flyingfish
+  type: 0
+  damage: 10
+  criticalChance: 20
+  criticalMultiplier: 150
+  weight: 3
+  maxHp: 30
+  cost: 7
+  concept: "\uB4DC\uB860"
+  flavorText: "\uBE44\uD589\uD615 \uC0DD\uC120\uC785\uB2C8\uB2E4. \uD718\uB450\uB974\uB294 \uBC29\uD5A5\uC73C\uB85C \uC18C\uD3ED \uB3C4\uC57D\uD569\uB2C8\uB2E4."
+  ability: "\uB0A0\uCE58 - \uD718\uB450\uB978 \uBC29\uD5A5\uC73C\uB85C \uC9E7\uAC8C \uB0A0\uC544\uAC10"
