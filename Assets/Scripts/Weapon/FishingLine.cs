@@ -172,6 +172,7 @@ namespace Fishwing.Weapon
         public event System.Action<Vector2> Landed; // 찌가 바닥에 세게 박힌 순간 위치와 함께 알림. MaceSkillSlots가 내려찍기에 쓴다
         public Fishwing.Player.PlayerArmAim Arm => armAim; // 이 찌를 휘두르는 팔. MaceSkillSlots가 읽는다
         public float RopeLength => currentLength; // 지금 줄 길이. 스킬이 찌 자리를 정할 때 읽는다
+        public float LengthRatio => Mathf.InverseLerp(minLength, maxLength, currentLength); // 줄 길이 비율(가장 짧으면 0, 가장 길면 1). WeightHitter가 속도 보정에 읽는다
         private float CurrentRope => currentLength + extraRope; // 지금 줄 길이. 찌르기 때는 더 길다
         public Rigidbody2D Body => rb; // 찌의 물리. 공격 판정에서 읽을 예정
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
