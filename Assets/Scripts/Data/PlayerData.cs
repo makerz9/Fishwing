@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Fishwing.Data
 {
     /// <summary>
-    /// 플레이어 한 종류의 기본 스탯(표 1000번대: Gun, Saw, Cannon). CSV 한 줄이 에셋 하나가 된다.
+    /// 플레이어 한 종류의 기본 스탯(표 1000번대: 피아, 원양, 부부). CSV 한 줄이 에셋 하나가 된다.
     /// 시작할 때 정해져 있고 플레이 중에 변하지 않는 값만 둔다. 지금 체력, 지금 SP, 지금 경험치는 여기 넣지 않는다.
     /// 이유: 에셋은 플레이 중에 바꾼 값이 에디터에 그대로 남아서, 다음 플레이가 깎인 체력으로 시작하게 된다.
     /// CsvDataImporter가 Apply로 값을 채운다. 아직 PlayerController2D와 PlayerArmAim에는 연결하지 않았다(조작감 유지).
@@ -26,16 +26,16 @@ namespace Fishwing.Data
         [Header("공격")]
         [Tooltip("무기 데미지에 더하는 값")]
         [SerializeField] private float attackPower = 0f; // 데미지 = (attackPower + 무기 데미지) x 배율
-        [Tooltip("팔 힘 배율. 1 = 지금 조작감, 클수록 쉽고 빠르게 휘두른다")]
-        [SerializeField] private float armPower = 1f; // 1에서 지금과 똑같아야 맞춰 둔 조작감을 기준으로 조절할 수 있다
+        [Tooltip("휘두르는 힘. 클수록 쉽고 빠르게 휘두른다. 200 = 지금 조작감")]
+        [SerializeField] private float swingForce = 200f; // PlayerArmAim의 tipAcceleration(200)과 같은 값. 어디에 곱할지는 연결할 때 확정한다. FishingLine의 swingForce(줄을 펴는 힘, 180)와는 다른 값이다
 
         [Header("움직임")]
         [Tooltip("걷는 속도(유닛/초)")]
         [SerializeField] private float moveSpeed = 9.6f; // PlayerController2D의 지금 값과 같다
         [Tooltip("달리는 속도(유닛/초)")]
         [SerializeField] private float runSpeed = 13f; // 달리는 동안 SP를 쓴다
-        [Tooltip("키를 끝까지 눌렀을 때 점프 높이(유닛)")]
-        [SerializeField] private float jumpPower = 3.2f; // PlayerController2D의 maxJumpHeight와 같은 뜻. 힘이 아니라 높이다
+        [Tooltip("뛰어오르는 순간의 속도(유닛/초). 12.8 = 지금 점프")]
+        [SerializeField] private float jumpPower = 12.8f; // PlayerController2D의 JumpVelocity(높이 3.2)와 같은 값. 표의 값(8~15)이 높이로는 너무 커서 속도로 본다
 
         // 아래는 다른 스크립트가 읽는 값. 밖에서 고칠 수 없게 읽기만 열어 둔다
         public int Id => id;
@@ -45,7 +45,7 @@ namespace Fishwing.Data
         public float HpRegen => hpRegen;
         public float SpRegen => spRegen;
         public float AttackPower => attackPower;
-        public float ArmPower => armPower;
+        public float SwingForce => swingForce;
         public float MoveSpeed => moveSpeed;
         public float RunSpeed => runSpeed;
         public float JumpPower => jumpPower;
@@ -64,7 +64,7 @@ namespace Fishwing.Data
             hpRegen = row.GetFloat("hpRegen", hpRegen);
             spRegen = row.GetFloat("spRegen", spRegen);
             attackPower = row.GetFloat("attackPower", attackPower);
-            armPower = row.GetFloat("armPower", armPower);
+            swingForce = row.GetFloat("SwingForce", swingForce);
             moveSpeed = row.GetFloat("moveSpeed", moveSpeed);
             runSpeed = row.GetFloat("runSpeed", runSpeed);
             jumpPower = row.GetFloat("jumpPower", jumpPower);
