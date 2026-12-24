@@ -1,0 +1,107 @@
+using System;
+using Fishwing.Combat;
+using UnityEngine;
+
+namespace Fishwing.Character
+{
+    /// <summary>
+    /// 모든 캐릭터의 부모. 체력, 맞기, 회복, 쓰러짐처럼 플레이어와 적이 똑같이 하는 일만 둔다.
+    /// 상속 순서: CharacterBase > PlayerCharacter(플레이어 공용) > Pia, Wonyang, Bubu. 적(#39)도 이것을 상속받는다.
+    /// 이동과 휘두르기는 적이 하지 않으므로 여기 두지 않고 PlayerCharacter에 둔다.
+    /// </summary>
+    [DisallowMultipleComponent] // 한 오브젝트에 피아와 원양이 같이 붙으면 체력이 둘이 된다
+    public abstract class CharacterBase : MonoBehaviour, IDamageable
+    {
+        public abstract float MaxHP { get; } // 최대 체력. 어디서 읽는지는 캐릭터마다 달라서 자식이 정한다
+        protected virtual float HpRegen => 0f; // 1초에 회복하는 체력. 회복하지 않는 캐릭터는 그대로 둔다
+
+        public float CurrentHP { get; private set; } // 지금 체력. private set이라 자식도 TakeDamage, Heal, Revive로만 바꾼다
+        public bool IsDead { get; private set; } // 쓰러졌는지. 쓰러진 뒤 또 맞거나 회복하지 않게 막는다
+
+        public event Action<float> Damaged; // 맞은 순간 받은 데미지와 함께 알림. 체력 바, 효과음 연결용 (아직 구독하는 곳 없음)
+        public event Action Died; // 쓰러진 순간 알림. 게임 오버 화면 연결용 (아직 구독하는 곳 없음)
+
+        #region Awake - 체력 채우기
+        /// <summary>
+        /// 체력을 가득 채운다. Unity가 시작할 때 한 번 호출한다.
+        /// virtual인 이유: 자식이 필요한 컴포넌트를 먼저 찾은 뒤 base.Awake()를 불러야 MaxHP를 읽을 수 있다.
+        /// </summary>
+        protected virtual void Awake() => CurrentHP = MaxHP;
+        #endregion
+
+        #region Update - 체력 회복
+        /// <summary>
+        /// 살아 있으면 HpRegen만큼 조금씩 회복한다. Unity가 매 프레임 호출한다.
+        /// Time.deltaTime을 곱하는 이유: 프레임 속도가 달라도 1초에 회복하는 양이 같다.
+        /// </summary>
+        protected virtual void Update() => Heal(HpRegen * Time.deltaTime);
+        #endregion
+
+        #region TakeDamage - 데미지 받기
+        /// <summary>
+        /// 체력을 깎고, 0이 되면 쓰러진다. 때리는 쪽이 IDamageable을 통해 호출한다.
+        /// 정말 맞았는지는 자식의 TryReact가 정한다. 이유: 순서(확인 > 반응 > 체력 > 쓰러짐)는 모두 같고 맞는 모습만 다르다.
+        /// </summary>
+        public bool TakeDamage(float damage, Vector2 knock)
+        {
+            if (IsDead || !TryReact(knock)) return false;
+            CurrentHP = Mathf.Max(0f, CurrentHP - Mathf.Max(0f, damage)); // 음수 데미지가 회복이 되지 않게
+            Damaged?.Invoke(damage);
+            if (CurrentHP <= 0f) Die();
+            return true;
+        }
+        #endregion
+
+        #region TryReact - 맞는 반응
+        /// <summary>
+        /// 밀려나고 깜빡이는 등 맞는 모습을 보인다. 무적이라 맞지 않았으면 false. TakeDamage가 체력을 깎기 전에 호출한다.
+        /// 이유: 무적 시간은 캐릭터마다 달라서 자식이 정하게 한다.
+        /// </summary>
+        protected abstract bool TryReact(Vector2 knock);
+        #endregion
+
+        #region Heal - 회복
+        /// <summary>
+        /// 최대 체력까지만 회복한다. Update의 자동 회복이 호출하고, 회복 아이템도 쓸 수 있다.
+        /// 이유: 최대치를 여기서 막으면 부르는 쪽마다 확인하지 않아도 된다. 플레이 중에 최대 체력이 줄어도 여기서 맞춰진다.
+        /// </summary>
+        public void Heal(float amount)
+        {
+            if (!IsDead) CurrentHP = Mathf.Min(MaxHP, CurrentHP + Mathf.Max(0f, amount));
+        }
+        #endregion
+
+        #region Die - 쓰러지기
+        /// <summary>
+        /// 쓰러진 것으로 표시하고 알린 뒤, 자식의 OnDied를 부른다. TakeDamage가 체력이 0일 때 호출한다.
+        /// 이유: IsDead를 먼저 켜야 Died를 받은 쪽이 다시 때려도 두 번 쓰러지지 않는다.
+        /// </summary>
+        private void Die()
+        {
+            IsDead = true;
+            Died?.Invoke();
+            OnDied();
+        }
+        #endregion
+
+        #region OnDied - 쓰러진 뒤 할 일
+        /// <summary>
+        /// 쓰러진 뒤에 할 일을 자식이 정한다. 플레이어는 시작 위치에서 다시 일어나고, 적은 사라지면 된다. Die가 호출한다.
+        /// abstract인 이유: 빠뜨리면 체력이 0인 채 돌아다니므로, 반드시 만들게 한다.
+        /// </summary>
+        protected abstract void OnDied();
+        #endregion
+
+        #region Revive - 다시 일어나기
+        /// <summary>
+        /// 체력을 가득 채우고 다시 움직이게 한다. PlayerCharacter의 OnDied가 호출한다.
+        /// 이유: Heal은 쓰러진 캐릭터를 회복시키지 않으므로 일으키는 함수가 따로 필요하다.
+        /// </summary>
+        protected void Revive()
+        {
+            IsDead = false;
+            CurrentHP = MaxHP;
+        }
+        #endregion
+    }
+}

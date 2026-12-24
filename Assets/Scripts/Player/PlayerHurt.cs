@@ -6,7 +6,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// 플레이어가 적에게 맞았을 때: 밀려나고, 잠깐 무적이 되며 몸이 깜빡인다. 플레이어 루트에 붙인다.
-    /// 체력은 아직 없다(자기 피격은 3주차). 맞은 횟수만 세고 Hurt 이벤트를 보낸다.
+    /// 체력은 여기서 다루지 않는다. PlayerCharacter가 데미지를 받을 때 TryHurt를 불러 밀려남과 무적을 맡긴다.
     /// </summary>
     [RequireComponent(typeof(PlayerController2D))]
     public class PlayerHurt : MonoBehaviour
