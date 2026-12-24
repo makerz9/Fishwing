@@ -5,7 +5,8 @@ using UnityEngine;
 namespace Fishwing.Weapon
 {
     /// <summary>
-    /// 찌가 지나간 길에 있는 대상(IHittable: 허수아비, 괴물고기)을 때린다. 휘두르기와 스킬이 같이 쓴다.
+    /// 찌와 든 물고기의 몸이 지나간 길에 있는 대상(IHittable: 허수아비, 괴물고기)을 때린다. 휘두르기와 스킬이 같이 쓴다.
+    /// 몸 판정: 물고기를 들면 찌에서 머리 끝까지 원을 줄지어 놓고 원마다 지나간 길을 검사한다(SweepBody). 빈 찌는 찌만 검사한다. 바닥과 벽에 부딪히는 것은 여전히 찌만이다(FishingLine).
     /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
     /// 속도 배율: 빠르게 때릴수록 배율(SpeedMultiplier, 100%부터)이 커진다. 공격력, 무기 데미지, 치명타까지 합친 최종 데미지는 DamageCalculator가 계산한다. 맞힌 자리에 DamageNumbers로 보여 준다.
     /// 줄 길이 보정: 줄이 길면 맞히기 어려운 대신, 데미지를 계산할 때 찌가 실제보다 빠른 것으로 친다(LengthSpeedBonus). 찌의 움직임은 그대로다.
@@ -24,6 +25,14 @@ namespace Fishwing.Weapon
         [SerializeField] private Vector2 launchSpeed = new Vector2(6f, 18f); // x = 약, y = 강
         [Tooltip("그림보다 판정을 넓히는 거리(유닛)")]
         [SerializeField] private float extraRadius = 0.2f; // 보기에 스친 것도 맞게 해야 답답하지 않다
+
+        [Header("든 물고기의 몸 판정")]
+        [Tooltip("몸 판정의 길이 배율. 1 = 주둥이 끝까지, 0 = 몸 판정 없이 찌만")]
+        [SerializeField, Range(0f, 2f)] private float bodyLengthRatio = 1.25f; // 플레이어에게 유리한 판정이라 그림보다 조금 멀리 닿게 한다
+        [Tooltip("몸 판정의 굵기 배율. 1 = 적일 때의 몸통 굵기 + 위의 Extra Radius")]
+        [SerializeField, Range(0f, 3f)] private float bodyWidthRatio = 1.25f; // 길이처럼 널널하게. 길이와 따로 조절해야 얇고 긴 물고기도 맞출 수 있다
+        [Tooltip("켜면 때리는 판정을 원으로 그린다. 빨강 = 지금 닿으면 맞음, 노랑 = 느리거나 준비 동작이라 안 맞음. Game 화면에서는 Gizmos 버튼을 켜야 보인다")]
+        [SerializeField] private bool showHitArea = true; // 판정은 눈에 안 보여서, 그림과 맞는지 확인하며 조절하려고
 
         [Header("데미지")]
         [Tooltip("무기 데이터(Assets/02.Data/ScriptableData/Fish_Enemy). 물고기를 낚으면 그 물고기의 데이터로 바뀌고, 놓으면 여기 넣어 둔 값으로 돌아온다. 비우면 Base Damage를 쓰고 치명타는 없다")]
@@ -44,16 +53,20 @@ namespace Fishwing.Weapon
 
         private const float MaxPath = 6f; // 한 프레임에 이보다 멀리 갔으면 순간이동으로 보고 때리지 않는다(유닛)
         private const float MinLift = 0.35f; // 맞은 대상이 위로 뜨는 최소 비율. 바닥에 눌리지 않고 날아가 보이게
+        private const float MinRadius = 0.05f; // 몸 판정 원의 최소 반지름(유닛). 0이면 원을 끝없이 놓아야 한다
         private const float ShockLaunch = 14f; // 충격파 한가운데에서 튀어 오르는 속도(유닛/초)
 
         private FishingLine line; // 찌 속도를 읽는 곳
         private IAttackable attacker; // 찌를 휘두르는 캐릭터(피아, 원양, 부부). 공격력을 읽는다. 안 붙어 있으면 null
         private CircleCollider2D circle; // 찌 크기를 읽는 곳
         private LineRenderer lineRenderer; // 충격 표시가 빌려 쓸 재질을 가진 줄
-        private ContactFilter2D filter; // 트리거를 거르는 조건
+        private ContactFilter2D filter; // 트리거까지 찾는 조건. 적의 맞는 판정(EnemyBase의 hurtbox)이 트리거다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[16]; // 길 검사 결과 재사용 배열
         private readonly Collider2D[] near = new Collider2D[16]; // 충격파 검사 결과 재사용 배열
         private Vector2 lastPosition; // 지난 프레임 찌 위치. 지금 위치까지가 지나간 길이다
+        private Vector2 lastFacing; // 지난 프레임에 머리가 향하던 방향. 몸이 돌면서 지나간 자리를 구한다
+        private float heldReach; // 든 물고기의 붙는 점에서 머리 끝까지 거리(유닛). 0이면 빈 찌
+        private float heldRadius; // 든 물고기 몸통 굵기의 절반(유닛)
         private float lastSpeed; // 지난 프레임 찌 속도(유닛/초). 바닥에 박히면 속도가 0이 되므로 충격파는 박히기 직전 속도를 쓴다
 
         public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾸고, 준비 동작에는 0(때리지 않음)으로 둔다
@@ -61,6 +74,11 @@ namespace Fishwing.Weapon
         public event System.Action Struck; // 무기가 한 번 부딪쳤다고 알림. FishingCatch가 내구도를 깎는다. 여기서 직접 깎지 않는 이유: 어떤 물고기를 들었는지는 FishingCatch만 안다
 
         public FishWeaponData Weapon { get => weapon; set => weapon = value; } // 들고 있는 무기의 데이터. 무기를 바꾸는 쪽이 넣는다. null이면 baseDamage를 쓴다
+
+        private float BobberRadius => circle.radius * Mathf.Abs(transform.lossyScale.x) + extraRadius; // 찌 판정 반지름
+        private float BodyHitRadius => Mathf.Max(MinRadius, (heldRadius + extraRadius) * bodyWidthRatio); // 몸 판정 원의 반지름. 여유까지 합쳐 곱해야 배율만큼 정확히 커진다
+        private float BodyHitReach => Mathf.Max(0f, heldReach * bodyLengthRatio - heldRadius * bodyWidthRatio); // 찌에서 마지막 원의 가운데까지. 원의 굵기만큼 덜 가야 원 끝이 주둥이 끝에 온다
+        private int BodyCircleCount => Mathf.CeilToInt(BodyHitReach / BodyHitRadius); // 몸에 놓을 원의 수. 간격이 반지름보다 넓지 않아 사이로 빠지는 틈이 없다. 빈 찌는 0
 
         public float LengthSpeedBonus => Mathf.Lerp(1f, longLineSpeedBonus, line.LengthRatio); // 지금 줄 길이의 속도 보정(1부터). 데미지 계산과 MaceSkillSlots의 안내 글자가 읽는다
 
@@ -74,8 +92,7 @@ namespace Fishwing.Weapon
             line = GetComponent<FishingLine>();
             circle = GetComponent<CircleCollider2D>();
             lineRenderer = GetComponent<LineRenderer>();
-            filter = new ContactFilter2D { useTriggers = false };
-            lastPosition = transform.position;
+            filter = new ContactFilter2D { useTriggers = true }; // 때릴 수 없는 트리거(물 등)는 Hit이 IHittable로 거른다
         }
         #endregion
 
@@ -92,15 +109,32 @@ namespace Fishwing.Weapon
 
         #region OnEnable - 길 시작점 맞추기
         /// <summary>
-        /// 다시 켜질 때 지금 위치부터 길을 잰다. FishingCatch가 물고기를 낚아 무기를 켤 때 불린다.
+        /// 다시 켜질 때 지금 위치와 방향부터 길을 잰다. FishingCatch가 물고기를 낚아 무기를 켤 때 불린다.
         /// 이유: 꺼져 있던 동안 움직인 거리를 한 프레임에 지나간 길로 보면 엉뚱한 대상을 때린다.
         /// </summary>
-        private void OnEnable() => lastPosition = transform.position;
+        private void OnEnable()
+        {
+            lastPosition = transform.position;
+            lastFacing = line.Facing;
+        }
+        #endregion
+
+        #region SetHeldBody - 든 물고기의 몸 크기 받기
+        /// <summary>
+        /// 붙는 점에서 머리 끝까지의 길이와 몸통 굵기의 절반을 받는다. FishingCatch가 물고기를 붙이거나 놓을 때 호출한다. 빈 찌는 (0, 0)이다.
+        /// 이유: 물고기의 충돌체는 무기가 될 때 꺼지고(EnemyBase.BecomeWeapon), 켜 두어도 빠르면 대상을 건너뛴다. 그래서 크기만 받아 여기서 직접 훑는다.
+        /// </summary>
+        public void SetHeldBody(float headReach, float bodyRadius)
+        {
+            heldReach = headReach;
+            heldRadius = bodyRadius;
+        }
         #endregion
 
         #region LateUpdate - 지나간 길 검사
         /// <summary>
-        /// 지난 프레임 위치에서 지금 위치까지 원으로 훑어 닿은 대상을 때린다. Unity가 매 프레임 호출한다.
+        /// 지난 프레임 위치에서 지금 위치까지 찌와 든 물고기의 몸(SweepBody)으로 훑어 닿은 대상을 때린다. Unity가 매 프레임 호출한다.
+        /// 때릴 수 있는지와 데미지는 몸의 어디에 맞든 찌의 속도로 정한다. 이유: 주둥이는 찌보다 훨씬 빨라서, 주둥이 속도로 재면 살짝만 돌려도 공격이 되고 데미지도 전부 다시 맞춰야 한다.
         /// 같은 대상을 연달아 때리지 않는 것은 대상의 TryHit이 막는다.
         /// 이유: 빠른 찌는 한 프레임에 1유닛 넘게 움직여서, 지금 위치만 보면 대상을 건너뛴다.
         /// 바닥에 문지르는 중이면 배율을 dragMultiplier만큼 줄인다. 속도가 아니라 마지막 배율을 줄여야 빠르게 문질러도 정확히 절반이 된다.
@@ -111,20 +145,52 @@ namespace Fishwing.Weapon
             Vector2 from = lastPosition;
             Vector2 path = (Vector2)transform.position - from; // 이번 프레임에 지나간 길
             lastPosition = transform.position;
+            Vector2 fromFacing = lastFacing; // 지난 프레임에 머리가 향하던 방향
+            lastFacing = line.Facing;
             float speed = line.Speed;
             lastSpeed = speed;
             if (Power <= 0f || speed < minHitSpeed || path.magnitude > MaxPath) return;
 
             float strength = Mathf.InverseLerp(minHitSpeed, fullHitSpeed, speed); // 맞는 세기(0~1)
-            float radius = circle.radius * Mathf.Abs(transform.lossyScale.x) + extraRadius;
             Vector2 dir = line.WeightVelocity / speed; // 찌가 날아가는 방향
             dir.y = Mathf.Max(dir.y, MinLift);
             Vector2 launch = dir.normalized * (Mathf.Lerp(launchSpeed.x, launchSpeed.y, strength) * Power);
             float multiplier = SpeedMultiplier(speed); // 이번 프레임의 데미지 배율
             if (line.IsDragged) multiplier *= dragMultiplier; // 충격파(Shockwave)는 이 줄을 거치지 않아 내려찍기는 줄지 않는다
+            float feel = strength * Mathf.Max(1f, Power); // 맞는 연출의 세기
+            Sweep(from, transform.position, BobberRadius, launch, feel, multiplier);
+            SweepBody(from, fromFacing, launch, feel, multiplier);
+        }
+        #endregion
+
+        #region SweepBody - 든 물고기의 몸으로 훑기
+        /// <summary>
+        /// 찌에서 머리 끝까지 줄지어 놓은 원을 하나씩, 지난 프레임 자리에서 지금 자리까지 훑는다. LateUpdate가 찌를 훑은 뒤 호출한다. 빈 찌면 원이 0개라 아무것도 하지 않는다.
+        /// 이유: 휘두르면 몸이 이동하면서 돌기도 해서 주둥이가 찌보다 훨씬 멀리 움직인다. 캡슐 하나를 옮기는 검사(CapsuleCast)는 도는 것을 계산하지 못하지만,
+        /// 원으로 나누면 원마다 자기가 지나간 길을 훑으므로 도는 것까지 저절로 들어간다.
+        /// </summary>
+        private void SweepBody(Vector2 from, Vector2 fromFacing, Vector2 launch, float feel, float multiplier)
+        {
+            int count = BodyCircleCount;
+            for (int i = 1; i <= count; i++)
+            {
+                float along = BodyHitReach * i / count; // 찌에서 이 원까지 거리. 0번 자리는 찌가 이미 훑었다
+                Sweep(from + fromFacing * along, (Vector2)transform.position + lastFacing * along, BodyHitRadius, launch, feel, multiplier);
+            }
+        }
+        #endregion
+
+        #region Sweep - 원 하나로 훑기
+        /// <summary>
+        /// 반지름 radius인 원을 from에서 to까지 옮기며 닿은 대상을 모두 때리고, 맞을 때마다 Struck을 알린다. LateUpdate(찌)와 SweepBody(몸)가 호출한다.
+        /// 여러 원이 같은 대상에 닿아도 한 번만 맞고 한 번만 닳는다. 이유: 대상의 TryHit이 방금 맞았으면(hitGap) false를 돌려준다.
+        /// </summary>
+        private void Sweep(Vector2 from, Vector2 to, float radius, Vector2 launch, float feel, float multiplier)
+        {
+            Vector2 path = to - from; // 이 원이 지나간 길
             int count = Physics2D.CircleCast(from, radius, path.normalized, filter, hits, path.magnitude);
             for (int i = 0; i < count; i++)
-                if (Hit(hits[i].collider, launch, strength * Mathf.Max(1f, Power), multiplier)) Struck?.Invoke(); // 직접 때린 대상마다 한 번씩 닳는다
+                if (Hit(hits[i].collider, launch, feel, multiplier)) Struck?.Invoke(); // 직접 때린 대상마다 한 번씩 닳는다
         }
         #endregion
 
@@ -163,7 +229,7 @@ namespace Fishwing.Weapon
 
         #region Hit - 대상 하나 때리기
         /// <summary>
-        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, DamageCalculator가 계산한 데미지를 준 뒤 연출과 숫자를 낸다. 정말 맞았으면 true를 돌려준다. LateUpdate와 Shockwave가 호출한다.
+        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, DamageCalculator가 계산한 데미지를 준 뒤 연출과 숫자를 낸다. 정말 맞았으면 true를 돌려준다. Sweep과 Shockwave가 호출한다.
         /// 대상마다 따로 계산하므로 한 번에 여럿을 때리면 치명타도 저마다 따로 난다.
         /// 이유: 맞았는지는 대상이 정하고(TryHit), 정말 맞았을 때만 멈칫해야 헛친 것과 구분된다.
         /// </summary>
@@ -176,6 +242,22 @@ namespace Fishwing.Weapon
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(other.bounds.center, strength, 0.6f + strength * 0.6f, Color.white, lineRenderer.sharedMaterial);
             return true;
+        }
+        #endregion
+
+        #region OnDrawGizmos - 판정 그리기
+        /// <summary>
+        /// 플레이 중에 찌와 몸 판정을 원으로 그린다. Unity가 Scene 화면을 그릴 때(Game 화면은 Gizmos를 켰을 때) 호출한다. 빌드에는 나오지 않는다.
+        /// 이유: 실제 검사(LateUpdate, SweepBody)와 같은 값으로 그려야 보이는 것과 맞는 것이 다르지 않다. 때리지 않는 빈 찌(꺼진 상태)는 그리지 않는다.
+        /// </summary>
+        private void OnDrawGizmos()
+        {
+            if (!showHitArea || !Application.isPlaying || !isActiveAndEnabled || line == null) return;
+            Gizmos.color = Power > 0f && line.Speed >= minHitSpeed ? Color.red : Color.yellow;
+            Gizmos.DrawWireSphere(transform.position, BobberRadius);
+            int count = BodyCircleCount;
+            for (int i = 1; i <= count; i++)
+                Gizmos.DrawWireSphere((Vector2)transform.position + line.Facing * (BodyHitReach * i / count), BodyHitRadius);
         }
         #endregion
     }

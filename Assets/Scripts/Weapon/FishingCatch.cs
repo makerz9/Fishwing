@@ -13,7 +13,7 @@ namespace Fishwing.Weapon
     /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. 빨간 바가 오른쪽에서 왼쪽으로 차오르고, A/D를 번갈아 연타하면 밀어낸다.
     ///   빨간 바가 다 차면 실패(물고기는 하던 대로 다시 움직인다), 다 밀어내면 성공.
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다.
-    /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 내구도는 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
+    /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
     /// </summary>
     [RequireComponent(typeof(FishingLine))]
@@ -81,7 +81,7 @@ namespace Fishwing.Weapon
         private PlayerInputReader input; // A/D 연타와 이동 잠금
         private PlayerController2D player; // 리스폰 알림과 끌려오는 방향
         private CameraFollow2D cameraFollow; // 줌
-        private ContactFilter2D filter; // 트리거를 거르는 조건
+        private ContactFilter2D filter; // 트리거까지 찾는 조건. 적의 맞는 판정(EnemyBase의 hurtbox)이 트리거다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 낚는 판정 결과 재사용 배열
 
         private State state; // 지금 상태
@@ -115,7 +115,7 @@ namespace Fishwing.Weapon
             lineRenderer = GetComponent<LineRenderer>();
             bobberSprite = GetComponent<SpriteRenderer>();
             bobberCircle = GetComponent<CircleCollider2D>();
-            filter = new ContactFilter2D { useTriggers = false };
+            filter = new ContactFilter2D { useTriggers = true }; // 낚을 수 없는 트리거는 TryHook이 IFishable로 거른다
             white = Texture2D.whiteTexture;
         }
         #endregion
@@ -321,7 +321,11 @@ namespace Fishwing.Weapon
         private void Equip(IFishable held)
         {
             FishWeaponData data = held.WeaponData; // 이 물고기의 표
-            if (hitter != null) hitter.Weapon = data != null ? data : bareWeapon;
+            if (hitter != null)
+            {
+                hitter.Weapon = data != null ? data : bareWeapon;
+                hitter.SetHeldBody(held.HeadReach, held.BodyRadius); // 표가 없어도 몸은 있으므로 늘 넘긴다
+            }
             line.SetHeldFish(held.PointsOutward, held.HeadReach, data != null ? Mathf.Pow(Mathf.Max(0f, data.Weight), weightFeel) : 1f);
             wearsOut = data != null;
             durability = data != null ? data.MaxHp : 0f; // 힘겨루기 전에 때려서 깎은 체력과 상관없이 새것으로 시작한다
@@ -377,7 +381,11 @@ namespace Fishwing.Weapon
             fish = null;
             fishBody = null;
             line.SetHeldFish(false, 0f, 1f); // 빈 찌는 다시 움직이는 방향을 보고 원래 무게로 돌아간다
-            if (hitter != null) hitter.Weapon = bareWeapon;
+            if (hitter != null)
+            {
+                hitter.Weapon = bareWeapon;
+                hitter.SetHeldBody(0f, 0f); // 다시 찌만 때린다
+            }
             wearsOut = false;
             state = State.Empty;
             if (bobberSprite != null) bobberSprite.enabled = true;
