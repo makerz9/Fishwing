@@ -25,10 +25,10 @@ namespace Fishwing.Weapon
         [Header("데미지")]
         [Tooltip("배율이 100%일 때 데미지")]
         [SerializeField] private float baseDamage = 10f; // 물고기 데이터(#5)가 생기면 물고기마다 바꾼다
-        [Tooltip("가장 빠르게 때렸을 때 배율. 2 = 200%")]
-        [SerializeField, Min(1f)] private float maxSpeedMultiplier = 2f; // 빠르게 휘두른 보상. 1이면 속도와 상관없이 늘 같다
+        [Tooltip("가장 빠르게 때렸을 때 배율. 4 = 400%")]
+        [SerializeField, Min(1f)] private float maxSpeedMultiplier = 4f; // 빠르게 휘두른 보상. 1이면 속도와 상관없이 늘 같다
         [Tooltip("이 속도(유닛/초)에서 최대 배율이 된다. 작을수록 살살 휘둘러도 최대가 된다")]
-        [SerializeField] private float fullDamageSpeed = 50f; // 스킬 없이 휘두를 때의 최고 속도(약 49). 긴 줄로 크게 휘둘러야 닿는다
+        [SerializeField] private float fullDamageSpeed = 85f; // 스킬의 최고 속도. 그냥 휘두르면(최고 약 49) 250%쯤까지라서 휘두르기도 스킬도 빠른 만큼 차이가 난다
 
         private const float MaxPath = 6f; // 한 프레임에 이보다 멀리 갔으면 순간이동으로 보고 때리지 않는다(유닛)
         private const float MinLift = 0.35f; // 맞은 대상이 위로 뜨는 최소 비율. 바닥에 눌리지 않고 날아가 보이게
@@ -99,7 +99,7 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 찌 속도를 데미지 배율로 바꾼다. minHitSpeed에서 1(100%), fullDamageSpeed부터 maxSpeedMultiplier다. LateUpdate와 Shockwave가 호출한다.
         /// 이유: 때릴 수 있는 가장 느린 속도를 100%로 두어, 약하게 맞아도 기본 데미지는 보장하고 빠를수록 보상만 더한다.
-        /// 끝없이 곱하지 않고 최대를 두어야 스킬처럼 아주 빠른 공격 한 번에 적이 바로 쓰러지지 않는다.
+        /// 최대에 닿는 속도를 스킬의 최고 속도에 맞춰, 그 아래에서는 언제나 더 빠를수록 더 아프다.
         /// </summary>
         private float SpeedMultiplier(float speed)
             => Mathf.Lerp(1f, maxSpeedMultiplier, Mathf.InverseLerp(minHitSpeed, fullDamageSpeed, speed));

@@ -57,7 +57,7 @@ namespace Fishwing.Enemy
 
         [Header("체력과 공격")]
         [Tooltip("체력. 맞을 때마다 데미지(기본 10 × 속도 배율)만큼 줄어든다")]
-        [SerializeField] private float maxHealth = 35f; // 살살 치면 4번, 보통 3번, 최대 배율이면 2번에 쓰러진다
+        [SerializeField] private float maxHealth = 55f; // 살살 치면 5번, 빠르게 휘두르면(200%) 3번, 스킬(약 280%)이면 2번에 쓰러진다
         [Tooltip("한 번 맞은 뒤 다시 맞을 때까지 시간(초)")]
         [SerializeField] private float hitGap = 0.2f; // HitDummy와 같게
         [Tooltip("맞아서 떨어질 때 받은 힘에 곱하는 값")]
