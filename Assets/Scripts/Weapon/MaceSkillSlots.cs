@@ -208,7 +208,7 @@ namespace Fishwing.Weapon
 
         #region OnGUI - 지금 스킬 안내
         /// <summary>
-        /// 화면 왼쪽 위에 두 칸의 스킬 이름과 바꾸는 키, 지금 줄 길이를 보여준다. showLabel이 켜져 있을 때 Unity가 호출한다.
+        /// 화면 왼쪽 위에 두 칸의 스킬 이름과 바꾸는 키, 지금 줄 길이와 속도 보정을 보여준다. showLabel이 켜져 있을 때 Unity가 호출한다.
         /// 이유: 스킬 UI를 만들기 전에 시험하는 용도라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 간단히 그린다.
         /// </summary>
         private void OnGUI()
@@ -218,7 +218,7 @@ namespace Fishwing.Weapon
             style.normal.textColor = Color.black; // 배경이 밝은 하늘색이라 검정이 잘 보인다
             string left = leftSkill != null ? leftSkill.DisplayName : "순간 가속"; // 1번 칸 이름
             string right = rightSkill != null ? rightSkill.DisplayName : "빠른 스윙"; // 2번 칸 이름
-            GUI.Label(new Rect(16f, 12f, Screen.width, style.fontSize * 5f), $"좌클릭: {left}  (Z로 바꾸기)\n우클릭: {right}  (X로 바꾸기)\n줄 길이: {line.RopeLength:F1}  (스크롤로 조절)", style);
+            GUI.Label(new Rect(16f, 12f, Screen.width, style.fontSize * 5f), $"좌클릭: {left}  (Z로 바꾸기)\n우클릭: {right}  (X로 바꾸기)\n줄 길이: {line.RopeLength:F1}  (스크롤로 조절, 속도 보정 {hitter.LengthSpeedBonus * 100f:0}%)", style);
         }
         #endregion
     }
