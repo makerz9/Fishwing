@@ -15,10 +15,11 @@ MonoBehaviour:
   id: 3005
   displayName: hammerhead
   type: 1
+  image: {fileID: 0}
   damage: 30
   criticalChance: 10
   criticalMultiplier: 200
-  weight: 10
+  weight: 5
   maxHp: 100
   cost: 20
   concept: "\uB9DD\uCE58"

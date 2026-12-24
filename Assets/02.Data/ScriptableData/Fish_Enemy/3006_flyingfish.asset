@@ -15,10 +15,11 @@ MonoBehaviour:
   id: 3006
   displayName: flyingfish
   type: 0
+  image: {fileID: 0}
   damage: 10
   criticalChance: 20
   criticalMultiplier: 150
-  weight: 3
+  weight: 2
   maxHp: 30
   cost: 7
   concept: "\uB4DC\uB860"
