@@ -121,6 +121,7 @@ namespace Fishwing.Weapon
         private const float MinHang = 0.3f; // 찌가 낚싯대 끝에 이보다 가까우면(유닛) 줄의 기울기를 재지 않고 똑바로 매달린 것으로 본다
         private const float HeadRadius = 0.05f; // 머리 밑 바닥을 찾는 원의 반지름(유닛)
         private const float RopeDrag = 3f; // 줄 그림이 출렁임을 멈추는 정도(1/초)
+        private const float DragMemory = 0.03f; // 바닥에서 떨어진 뒤에도 문지르는 것으로 보는 시간(초). 끌다가 한두 프레임 살짝 떠도 끊기지 않게. 길면 바닥에서 퍼 올리는 휘두르기까지 문지르기가 된다
         private const float GroundedMemory = 0.1f; // 바닥에 닿은 것을 기억하는 시간(초). 찌 방향이 바닥에서 떨리지 않게
 
         private Rigidbody2D rb; // 찌의 물리 본체(Kinematic). 나중에 공격 판정에 쓴다
@@ -173,6 +174,7 @@ namespace Fishwing.Weapon
         public Fishwing.Player.PlayerArmAim Arm => armAim; // 이 찌를 휘두르는 팔. MaceSkillSlots가 읽는다
         public float RopeLength => currentLength; // 지금 줄 길이. 스킬이 찌 자리를 정할 때 읽는다
         public float LengthRatio => Mathf.InverseLerp(minLength, maxLength, currentLength); // 줄 길이 비율(가장 짧으면 0, 가장 길면 1). WeightHitter가 속도 보정에 읽는다
+        public bool IsDragged => driveSkill == null && groundedTimer > GroundedMemory - DragMemory; // 스킬 없이 바닥에 닿아 끌리는 중인지. WeightHitter가 데미지를 반감할 때 읽는다
         private float CurrentRope => currentLength + extraRope; // 지금 줄 길이. 찌르기 때는 더 길다
         public Rigidbody2D Body => rb; // 찌의 물리. 공격 판정에서 읽을 예정
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
