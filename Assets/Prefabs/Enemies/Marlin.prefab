@@ -138,7 +138,7 @@ MonoBehaviour:
   flopInterval: {x: 0.45, y: 0.85}
   flopSpeed: {x: 4.5, y: 8}
   flopWrongWay: 0.2
-  maxHp: 3
+  maxHealth: 35
   hitGap: 0.2
   knockScale: 0.8
   leapKnock: 12

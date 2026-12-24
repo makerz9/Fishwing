@@ -69,9 +69,10 @@ namespace Fishwing.Combat
         #region TryHit - 맞기
         /// <summary>
         /// launch 속도로 날아간다. WeightHitter가 호출하며, 방금 맞았으면 무시하고 false를 돌려준다.
+        /// 체력이 없어서 damage는 쓰지 않는다. 데미지 숫자는 WeightHitter가 띄우므로 허수아비로도 배율을 시험할 수 있다.
         /// 이유: 힘을 더하지 않고 속도를 바로 정해야, 이미 날아가던 중에 맞아도 때린 방향으로 시원하게 날아간다.
         /// </summary>
-        public bool TryHit(Vector2 launch)
+        public bool TryHit(Vector2 launch, float damage)
         {
             if (sinceHit < hitGap) return false;
             sinceHit = 0f;
