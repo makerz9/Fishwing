@@ -17,8 +17,8 @@ namespace Fishwing.EditorTools
     public static class CsvDataImporter
     {
         private const string CsvFolder = "Assets/02.Data/CSV"; // 내려받은 CSV를 넣는 폴더
-        private const string PlayerFolder = "Assets/02.Data/Players"; // 플레이어 에셋을 만드는 폴더
-        private const string WeaponFolder = "Assets/02.Data/FishWeapons"; // 물고기 무기 에셋을 만드는 폴더
+        private const string PlayerFolder = "Assets/02.Data/ScriptableData/Fisher"; // 플레이어 에셋을 만드는 폴더
+        private const string WeaponFolder = "Assets/02.Data/ScriptableData/Weapon"; // 물고기 무기 에셋을 만드는 폴더
         private const string DialogTitle = "CSV에서 데이터 가져오기"; // 결과 창 제목
 
         #region ImportAll - 메뉴에서 실행
