@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Fishwing.Combat
 {
     /// <summary>
-    /// 찌에 맞을 수 있는 대상. 허수아비(HitDummy)와 괴물고기(MarlinEnemy)가 붙인다.
+    /// 찌에 맞을 수 있는 대상. 허수아비(HitDummy)와 적(EnemyBase)이 붙인다. 적은 받은 데미지를 IDamageable.TakeDamage로 넘긴다.
     /// WeightHitter는 이것만 보고 때리므로 적이 늘어나도 때리는 쪽 코드는 그대로다.
     /// </summary>
     public interface IHittable

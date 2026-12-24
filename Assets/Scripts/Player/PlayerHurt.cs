@@ -57,7 +57,7 @@ namespace Fishwing.Player
 
         #region TryHurt - 맞기
         /// <summary>
-        /// knock 속도로 밀려나고 무적이 된다. 무적 중이면 무시하고 false. MarlinEnemy가 몸이 닿았을 때 호출한다.
+        /// knock 속도로 밀려나고 무적이 된다. 무적 중이면 무시하고 false. PlayerCharacter가 데미지를 받을 때 호출한다. 캐릭터가 안 붙어 있으면 적(EnemyBase)이 바로 부른다.
         /// 이유: 맞았는지는 맞는 쪽이 정해야 적이 여럿이어도 무적 시간이 하나로 지켜진다.
         /// </summary>
         public bool TryHurt(Vector2 knock)

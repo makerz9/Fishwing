@@ -123,6 +123,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a745ef2f4967407cae078149b23f45ed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Enemy.MarlinEnemy
+  data: {fileID: 11400000, guid: cfa0a2889c780ad42b621a7c93aace7b, type: 2}
   spriteFacesRight: 0
   bodyLength: 2.6
   surfaceY: -4.5
@@ -138,7 +139,6 @@ MonoBehaviour:
   flopInterval: {x: 0.45, y: 0.85}
   flopSpeed: {x: 4.5, y: 8}
   flopWrongWay: 0.2
-  maxHealth: 55
   hitGap: 0.2
   knockScale: 0.8
   leapKnock: 12
