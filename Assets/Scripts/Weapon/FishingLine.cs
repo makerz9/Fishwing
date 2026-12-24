@@ -182,7 +182,7 @@ namespace Fishwing.Weapon
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
         public float Speed => weightVelocity.magnitude; // 찌 속력. 공격력 계산에서 읽을 예정
         public bool IsSwungFast => swungFast; // 휘두른 찌가 잔상(흰색, 주황색)이 나올 만큼 빠른지. FishingCatch가 낚을 수 있는지 볼 때 읽는다
-        private Vector2 Facing => Quaternion.Euler(0f, 0f, transform.eulerAngles.z - faceAngleOffset) * Vector2.right; // 지금 찌가 보는 방향
+        public Vector2 Facing => Quaternion.Euler(0f, 0f, transform.eulerAngles.z - faceAngleOffset) * Vector2.right; // 지금 찌가 보는 방향. 든 물고기의 머리 쪽이다. WeightHitter가 몸 판정을 놓을 때 읽는다
         public float FaceAngleOffset => faceAngleOffset; // 찌 그림의 앞 방향 보정(도). 낚은 물고기를 찌 앞 방향에 맞춰 붙일 때 FishingCatch가 읽는다
 
         #region Awake - 준비

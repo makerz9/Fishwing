@@ -288,6 +288,7 @@ namespace Fishwing.Enemy
         public FishWeaponData WeaponData => data; // 적일 때 쓰던 에셋을 그대로 넘긴다. 적과 무기의 값이 따로 놀지 않게
         public bool PointsOutward => pointsOutward;
         public float HeadReach => bodyLength * (1f - gripPoint.x);
+        public float BodyRadius => Shape.size.y * 0.5f; // 적일 때 맞던 몸통 굵기를 그대로 쓴다. 그림에 맞춰 정해지므로 물고기마다 따로 적지 않아도 된다
 
         /// <summary>
         /// 속도와 기울기를 기억하고 그 자리에 멈춘다. FishingCatch가 빈 찌에 맞은 순간 호출한다.

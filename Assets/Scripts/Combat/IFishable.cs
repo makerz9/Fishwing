@@ -25,6 +25,9 @@ namespace Fishwing.Combat
         /// <summary>찌에 붙는 점에서 머리 끝까지 거리(유닛). 머리가 바닥을 파고들지 않게 기울기를 제한할 때 쓴다</summary>
         float HeadReach { get; }
 
+        /// <summary>몸통 굵기의 절반(유닛). 무기로 들었을 때 몸 전체로 때리는 판정(WeightHitter)의 두께가 된다</summary>
+        float BodyRadius { get; }
+
         /// <summary>이 물고기의 표 데이터. 무기로 들었을 때 데미지, 치명타, 무게, 내구도를 여기서 읽는다. 적에 데이터를 넣지 않았으면 null</summary>
         FishWeaponData WeaponData { get; }
 
