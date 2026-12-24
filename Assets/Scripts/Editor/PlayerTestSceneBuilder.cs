@@ -328,6 +328,7 @@ namespace Fishwing.EditorTools
             so.FindProperty("actions").objectReferenceValue = actions;
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            go.AddComponent<PlayerStats>(); // 캐릭터를 고르는 칸. 비워 두면 Inspector 값 그대로 움직인다
             var controller = go.AddComponent<PlayerController2D>();
             var cso = new SerializedObject(controller);
             cso.FindProperty("fallLimitY").floatValue = WorldBounds.yMin + 1f; // 물에 빠지면 리스폰

@@ -1,3 +1,4 @@
+using Fishwing.Data;
 using UnityEngine;
 
 namespace Fishwing.Player
@@ -10,6 +11,7 @@ namespace Fishwing.Player
     ///   이 제한이 없으면 마우스가 어깨 근처를 지날 때 방향이 순식간에 바뀌어 찌가 발사된다.
     /// - 무게(CarryWeight): FishingLine이 찌 무게를 알려 준다. 무거울수록 팔의 최고 속도와 가속이 줄어 출발이 묵직해진다.
     ///   예전에는 찌가 줄로 낚싯대 끝을 되당겼는데, 찌의 관성에 팔이 끌려다녀 조준이 마음대로 되지 않았다.
+    /// - 휘두르는 힘(Strength): 캐릭터의 SwingForce가 클수록 찌를 그만큼 가볍게 느낀다. 200이면 지금과 같다.
     /// - 순간 가속(UpdateBurst): 휘두르며 좌클릭하면 팔이 마우스를 지나쳐 확 내려치고, FishingLine도 BurstAmount를 읽어 찌를 같은 방향으로 민다.
     /// - 스킬(DriveTo): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 각도를 그대로 따르고, 끝나면 마우스 쪽으로 돌아온다.
     /// - 자세(PoseTo): 낚싯대 끝 위치에 팔 그림을 맞춘다. 그림만 바꾸므로 A/D로 뒤집혀도 찌는 움직이지 않는다.
@@ -71,6 +73,7 @@ namespace Fishwing.Player
         private const float MouseSmoothTime = 0.02f; // 마우스 속도를 평균 내는 시간(초). 프레임이 마우스 신호보다 잦을 때 속도가 튀는 것을 막는다
 
         private PlayerInputReader input; // 마우스 좌표, 우클릭, A/D를 읽어 오는 곳
+        private PlayerStats stats; // 캐릭터 데이터를 넣는 칸. 없거나 비어 있으면 지금 조작감 그대로다
         private Vector2 tipOffset; // 지금 낚싯대 끝 위치(어깨 기준). FishingLine이 줄의 시작점으로 쓴다
         private float tipSpeed; // 낚싯대 끝이 원을 도는 속도(유닛/초, 반시계 +)
         private Vector2 lastMouseScreen; // 지난 프레임 마우스 화면 좌표(픽셀)
@@ -98,8 +101,12 @@ namespace Fishwing.Player
         public float Reach => reach + lunge; // 어깨에서 낚싯대 끝까지 거리. FishingLine이 끝을 이 원 위에 둔다
         public float SwingSpeed => Mathf.Min(TopSpeed, recentMouseSpeed * followGain * BurstRatio); // 마우스가 요구하는 낚싯대 끝 속도(유닛/초). FishingLine이 휘두르는 중인지 판단할 때 읽는다
         private float PowerRatio => Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 평소에는 normalSwingRatio, 우클릭 중에는 1
-        public float WeightSpeedRatio => 1f / Mathf.Pow(Mathf.Max(0.1f, CarryWeight), weightSlowdown); // 찌 무게 때문에 느려진 비율(무게 1 = 1배). 무거운 찌도 휘두르기로 인정되도록 FishingLine이 기준 속도에 곱한다
-        private float TopSpeed => armTopSpeed * PowerRatio * WeightSpeedRatio * BurstRatio; // 지금 낚싯대 끝 최고 속도. 무거울수록 느리다
+        private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
+        private float Strength => Data != null ? Data.SwingForce / tipAcceleration : 1f; // 팔 힘(지금 = 1배). SwingForce가 tipAcceleration(200)과 같으면 1이다
+        private float FeltWeight => Mathf.Max(0.1f, CarryWeight / Mathf.Max(0.1f, Strength)); // 힘까지 따져 팔이 느끼는 무게. 힘이 2배면 무게 2짜리를 1처럼 휘두른다
+        private float ArmSpeedRatio => 1f / Mathf.Pow(FeltWeight, weightSlowdown); // 느끼는 무게에 따른 팔 속도 비율(1 = 지금). 힘이 세면 1을 넘는다
+        public float WeightSpeedRatio => Mathf.Min(1f, ArmSpeedRatio); // 무게 때문에 느려진 비율. FishingLine이 휘두르기 기준 속도에, MaceSkillSlots가 스킬 속도에 곱한다. 1을 넘기면 힘센 캐릭터가 오히려 더 빨리 휘둘러야 인정된다
+        private float TopSpeed => armTopSpeed * PowerRatio * ArmSpeedRatio * BurstRatio; // 지금 낚싯대 끝 최고 속도. 무거울수록 느리고 힘이 셀수록 빠르다
         public float BurstAmount => Mathf.Clamp01(burstTimer / BurstFadeTime); // 순간 가속 정도(0~1). FishingLine이 찌를 미는 힘과 잔상에 쓴다
         public float BurstTurn => burstTurn; // 순간 가속이 미는 방향(1 = 반시계). FishingLine이 읽는다
         private float BurstRatio => Mathf.Lerp(1f, burstArmSpeed, BurstAmount); // 순간 가속으로 팔이 빨라진 비율
@@ -118,6 +125,7 @@ namespace Fishwing.Player
         private void Awake()
         {
             input = GetComponent<PlayerInputReader>();
+            stats = GetComponent<PlayerStats>();
             if (aimCamera == null) aimCamera = Camera.main;
             if (armPivot == null || rod == null)
             {
@@ -272,7 +280,7 @@ namespace Fishwing.Player
         /// <summary>
         /// 낚싯대 끝을 마우스 방향으로 돌린다. LateUpdate가 매 프레임 호출하고, 결과는 FishingLine이 TipOffset으로 읽는다.
         /// 최고 속도는 마우스 속도(x followGain)와 찌 무게로 정한다. 마우스가 어깨 바로 옆을 지나 방향이 순식간에 바뀌어도 천천히 넘어간다.
-        /// 출발은 tipAcceleration으로 서서히 빨라지고(무거울수록 더 천천히), 목표 앞에서는 tipBraking으로 멈출 수 있는 속도까지만 낸다.
+        /// 출발은 tipAcceleration으로 서서히 빨라지고(무거울수록 천천히, 캐릭터의 힘이 셀수록 빨리), 목표 앞에서는 tipBraking으로 멈출 수 있는 속도까지만 낸다.
         /// 이유: 무게를 힘이 아니라 속도와 가속에만 반영하면, 팔은 항상 마우스 쪽으로만 움직이고 찌에 끌려다니지 않는다.
         /// </summary>
         private void TurnArm(Vector2 screen, float dt)
@@ -289,7 +297,7 @@ namespace Fishwing.Player
             float stoppable = Mathf.Sqrt(2f * tipBraking * Mathf.Abs(left)); // 목표에서 멈출 수 있는 속도
             float want = Mathf.Sign(left) * Mathf.Min(limit, stoppable);
             bool braking = tipSpeed * want < 0f || Mathf.Abs(want) < Mathf.Abs(tipSpeed); // 느려지거나 방향을 바꾸는 중인지
-            float rate = braking ? tipBraking : tipAcceleration * PowerRatio * BurstRatio / Mathf.Max(0.1f, CarryWeight);
+            float rate = braking ? tipBraking : tipAcceleration * PowerRatio * BurstRatio / FeltWeight;
             tipSpeed = Mathf.MoveTowards(tipSpeed, want, rate * dt);
 
             float move = tipSpeed * dt; // 이번 프레임에 움직일 거리

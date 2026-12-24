@@ -1,4 +1,5 @@
 using System;
+using Fishwing.Data;
 using UnityEngine;
 
 namespace Fishwing.Player
@@ -45,6 +46,7 @@ namespace Fishwing.Player
 
         private Rigidbody2D rb; // 속도를 넣고 바닥을 검사할 물리 본체
         private PlayerInputReader input; // 이동/점프 입력을 읽어 오는 곳
+        private PlayerStats stats; // 캐릭터 데이터를 넣는 칸. 없거나 비어 있으면 위의 Inspector 값을 쓴다
 
         private readonly RaycastHit2D[] groundHits = new RaycastHit2D[8]; // 바닥 검사 결과를 담는 재사용 배열 (매번 새로 만들지 않으려고)
         private ContactFilter2D groundFilter; // 바닥 검사에서 트리거와 다른 레이어를 거르는 조건
@@ -56,14 +58,18 @@ namespace Fishwing.Player
         private bool isJumping; // 키를 누른 채 올라가는 중인지 (약한 중력을 쓸지 결정)
         private float knockbackTimer; // 맞고 밀려나는 남은 시간(초). 이 동안은 좌우 입력과 점프를 받지 않는다
 
+        private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
+        private float MoveSpeed => Data != null ? Data.MoveSpeed : moveSpeed; // 캐릭터의 걷는 속도. 매번 읽어서 플레이 중에 캐릭터를 바꿔도 바로 적용된다
+        private float JumpHeight => Data != null ? Data.JumpPower * maxHoldTime * 0.5f : maxJumpHeight; // jumpPower는 뛰는 순간의 속도(v0)라서 아래 공식 v0 = 2H/T를 뒤집어 높이로 바꾼다. 12.8이면 3.2
+
         // 점프 공식 (H = 최대 높이, T = maxHoldTime, r = minJumpHeightRatio)
         // 누르는 동안 중력 gH = 2H/T^2, 초기 속도 v0 = 2H/T  -> T초에 꼭대기 H 도달
         // 올라가다 뗀 뒤 중력 gR = 2H/(r*T^2)                -> 바로 떼면 높이 r*H
-        // 낙하 중력 = gH x fallGravityScale (최소 점프 높이 r을 바꿔도 낙하 속도는 그대로)
-        private float JumpVelocity => 2f * maxJumpHeight / maxHoldTime; // 점프 순간 위로 주는 속도
-        private float HoldGravity => 2f * maxJumpHeight / (maxHoldTime * maxHoldTime); // 키를 누르고 올라가는 동안의 중력
-        private float ReleaseGravity => 2f * maxJumpHeight / (minJumpHeightRatio * maxHoldTime * maxHoldTime); // 올라가다 키를 뗐을 때의 중력
-        private float FallGravity => HoldGravity * fallGravityScale; // 내려올 때의 중력
+        // 낙하 중력 = Inspector 높이로 구한 gH x fallGravityScale (최소 점프 높이 r이나 캐릭터를 바꿔도 낙하 속도는 그대로)
+        private float JumpVelocity => 2f * JumpHeight / maxHoldTime; // 점프 순간 위로 주는 속도
+        private float HoldGravity => 2f * JumpHeight / (maxHoldTime * maxHoldTime); // 키를 누르고 올라가는 동안의 중력
+        private float ReleaseGravity => 2f * JumpHeight / (minJumpHeightRatio * maxHoldTime * maxHoldTime); // 올라가다 키를 뗐을 때의 중력
+        private float FallGravity => 2f * maxJumpHeight / (maxHoldTime * maxHoldTime) * fallGravityScale; // 내려올 때의 중력. 캐릭터의 점프 높이를 쓰면 낮게 뛰는 캐릭터가 둥둥 떠서 내려온다
 
         public bool IsGrounded { get; private set; } // 땅에 서 있는지. CameraFollow2D가 상하 스크롤 기준을 정할 때 쓴다
         public int FacingDirection { get; private set; } = 1; // 바라보는 방향(1 오른쪽, -1 왼쪽). CameraFollow2D가 앞쪽을 보여줄 때 쓴다
@@ -83,6 +89,7 @@ namespace Fishwing.Player
         {
             rb = GetComponent<Rigidbody2D>();
             input = GetComponent<PlayerInputReader>();
+            stats = GetComponent<PlayerStats>();
 
             rb.gravityScale = 0f; // 중력은 직접 계산
             rb.interpolation = RigidbodyInterpolation2D.Interpolate;
@@ -142,7 +149,7 @@ namespace Fishwing.Player
             if (moveX > 0.01f) FacingDirection = 1;
             else if (moveX < -0.01f) FacingDirection = -1;
 
-            float targetX = moveX * moveSpeed;
+            float targetX = moveX * MoveSpeed;
             bool accelerating = Mathf.Abs(targetX) > 0.01f;
             float accel = IsGrounded
                 ? (accelerating ? groundAcceleration : groundDeceleration)
