@@ -285,6 +285,7 @@ namespace Fishwing.Enemy
         public bool CanBeHooked => !IsDead && phase == Phase.Free;
         public float FightStrength => fightStrength;
         public abstract string DisplayName { get; } // 화면에 보여 줄 한글 이름. 표의 name은 영어라 자식이 정한다
+        public FishWeaponData WeaponData => data; // 적일 때 쓰던 에셋을 그대로 넘긴다. 적과 무기의 값이 따로 놀지 않게
         public bool PointsOutward => pointsOutward;
         public float HeadReach => bodyLength * (1f - gripPoint.x);
 

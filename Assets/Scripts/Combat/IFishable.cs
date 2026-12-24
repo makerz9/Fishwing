@@ -1,3 +1,4 @@
+using Fishwing.Data;
 using UnityEngine;
 
 namespace Fishwing.Combat
@@ -23,6 +24,9 @@ namespace Fishwing.Combat
 
         /// <summary>찌에 붙는 점에서 머리 끝까지 거리(유닛). 머리가 바닥을 파고들지 않게 기울기를 제한할 때 쓴다</summary>
         float HeadReach { get; }
+
+        /// <summary>이 물고기의 표 데이터. 무기로 들었을 때 데미지, 치명타, 무게, 내구도를 여기서 읽는다. 적에 데이터를 넣지 않았으면 null</summary>
+        FishWeaponData WeaponData { get; }
 
         /// <summary>찌에 걸린 순간 하던 움직임을 기억하고 그 자리에 멈춘다</summary>
         void Hook();
