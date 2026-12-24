@@ -18,6 +18,12 @@ namespace Fishwing.Combat
         /// <summary>화면에 보여 줄 이름</summary>
         string DisplayName { get; }
 
+        /// <summary>무기로 들고 휘두르거나 스킬을 쓸 때 플레이어 바깥쪽을 보는지. 칼 계열(Blade)은 true, 아니면 늘 찌가 보는 방향을 따른다</summary>
+        bool PointsOutward { get; }
+
+        /// <summary>찌에 붙는 점에서 머리 끝까지 거리(유닛). 머리가 바닥을 파고들지 않게 기울기를 제한할 때 쓴다</summary>
+        float HeadReach { get; }
+
         /// <summary>찌에 걸린 순간 하던 움직임을 기억하고 그 자리에 멈춘다</summary>
         void Hook();
 

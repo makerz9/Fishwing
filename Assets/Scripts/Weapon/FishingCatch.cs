@@ -276,6 +276,7 @@ namespace Fishwing.Weapon
         private void Catch()
         {
             fish.BecomeWeapon(transform, line.FaceAngleOffset);
+            line.SetHeldFish(fish.PointsOutward, fish.HeadReach);
             EndFight();
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
@@ -306,6 +307,7 @@ namespace Fishwing.Weapon
             if (fishBody != null) Destroy(fishBody.gameObject);
             fish = null;
             fishBody = null;
+            line.SetHeldFish(false, 0f); // 빈 찌는 다시 움직이는 방향을 본다
             state = State.Empty;
             if (bobberSprite != null) bobberSprite.enabled = true;
             SetArmed(false);
