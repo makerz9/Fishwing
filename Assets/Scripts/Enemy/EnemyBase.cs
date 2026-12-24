@@ -12,6 +12,7 @@ namespace Fishwing.Enemy
     /// 새 물고기는 이것을 상속받아 DataId, DisplayName, Act(움직임)만 만들면 된다.
     /// 적과 무기는 같은 데이터(FishWeaponData)를 쓴다. 적일 때 hp는 체력, damage는 몸에 닿았을 때 주는 데미지다.
     /// 그림은 데이터의 image를 자식 Visual의 SpriteRenderer에 넣어 보여 준다. image가 비어 있으면 Visual에 원래 있던 그림을 쓴다. 크기와 충돌체는 시작할 때 그림에 맞춰 정한다.
+    /// 충돌체는 둘이다: 몸통(Shape)은 땅을 밟고 플레이어를 들이받는 데, 그보다 큰 맞는 판정(hurtbox)은 플레이어의 찌와 무기에 맞고 낚이는 데 쓴다. 플레이어에게 유리한 쪽만 널널하게 하려고 나눴다.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(CapsuleCollider2D))]
     public abstract class EnemyBase : CharacterBase, IAttackable, IHittable, IFishable
@@ -33,6 +34,8 @@ namespace Fishwing.Enemy
         [SerializeField] private float bodyLength = 2.6f; // 플레이어 키(1.4)의 두 배쯤. 멀리서도 창처럼 보이게
 
         [Header("맞았을 때")]
+        [Tooltip("플레이어에게 맞고 낚이는 판정의 크기 배율. 1 = 몸통과 같음. 플레이어를 들이받는 판정은 커지지 않는다")]
+        [SerializeField, Range(1f, 2f)] private float hurtboxScale = 1.25f; // 플레이어에게 유리한 판정은 널널해야 아깝게 빗나가지 않는다
         [Tooltip("한 번 맞은 뒤 다시 맞을 때까지 시간(초)")]
         [SerializeField] private float hitGap = 0.2f; // HitDummy와 같게
         [Tooltip("맞아서 떨어질 때 받은 힘에 곱하는 값")]
@@ -59,6 +62,7 @@ namespace Fishwing.Enemy
         private Transform visual; // 그림을 가진 자식. 뒤집기를 여기에 한다
         private Color baseColor; // 원래 색
         private Vector3 visualScale; // 그림 크기를 맞춘 scale
+        private CapsuleCollider2D hurtbox; // 찌와 무기에 맞는 판정. 몸통보다 크고 트리거라서 아무것도 밀지 않는다
         private Collider2D playerCollider; // 닿았는지 잴 플레이어 충돌체
         private IDamageable playerHealth; // 데미지를 받을 플레이어 캐릭터(피아, 원양, 부부). 안 붙어 있으면 null
         private PlayerHurt playerHurt; // 캐릭터가 없을 때 밀어내기만 부탁할 곳
@@ -74,7 +78,7 @@ namespace Fishwing.Enemy
         private Vector2 struggleOffset; // 힘겨루기로 끌려온 거리. FishingCatch가 정한다
 
         protected Rigidbody2D Body { get; private set; } // 움직임 물리
-        protected CapsuleCollider2D Shape { get; private set; } // 맞는 판정과 땅을 밟는 충돌체
+        protected CapsuleCollider2D Shape { get; private set; } // 땅을 밟고 플레이어를 들이받는 몸통. 맞는 판정은 hurtbox가 따로 맡는다
         protected SpriteRenderer Sprite { get; private set; } // 색과 그리는 순서를 바꿀 그림
         protected Transform Player { get; private set; } // 노리는 플레이어. 없으면 null
         protected int Facing { get; set; } = 1; // 그림이 보는 쪽(1 오른쪽, -1 왼쪽). 움직임(Act)이 정한다
@@ -104,6 +108,7 @@ namespace Fishwing.Enemy
             Body.interpolation = RigidbodyInterpolation2D.Interpolate;
             Body.collisionDetectionMode = CollisionDetectionMode2D.Continuous; // 빠르게 떨어지다 발판을 뚫지 않게
             FitToSprite();
+            CreateHurtbox();
 
             if (data != null && data.Id != DataId)
                 Debug.LogWarning($"{GetType().Name}(id {DataId})에 다른 물고기의 데이터가 들어 있습니다: {data.DisplayName}(id {data.Id})", this);
@@ -149,6 +154,22 @@ namespace Fishwing.Enemy
             Shape.direction = CapsuleDirection2D.Horizontal;
             Shape.size = new Vector2(bodyLength * 0.8f, Mathf.Max(0.35f, size.y * visualScale.y * 0.45f)); // 주둥이 끝은 빼고, 등지느러미 높이도 빼고
             Shape.offset = Vector2.zero;
+        }
+        #endregion
+
+        #region CreateHurtbox - 맞는 판정 만들기
+        /// <summary>
+        /// 몸통보다 hurtboxScale배 큰 트리거 캡슐을 같은 오브젝트에 붙인다. 몸통 크기가 정해진 뒤 Awake가 한 번 호출한다.
+        /// 찌와 무기의 검사(WeightHitter, FishingCatch)가 이것을 찾는다. 같은 오브젝트라 몸의 이동과 기울기를 저절로 따라간다.
+        /// 이유: 몸통(Shape)을 그대로 키우면 땅에서 떠 보이고 플레이어를 들이받는 판정까지 커져 불리해진다. 코드로 만드는 이유는 몸통 크기가 그림에 맞춰 실행할 때 정해지기 때문이다.
+        /// </summary>
+        private void CreateHurtbox()
+        {
+            hurtbox = gameObject.AddComponent<CapsuleCollider2D>();
+            hurtbox.isTrigger = true;
+            hurtbox.direction = Shape.direction;
+            hurtbox.size = Shape.size * hurtboxScale;
+            hurtbox.offset = Shape.offset;
         }
         #endregion
 
@@ -231,6 +252,7 @@ namespace Fishwing.Enemy
             Body.gravityScale = 0f;
             Body.linearVelocity *= 0.3f;
             Shape.enabled = false;
+            hurtbox.enabled = false;
         }
         #endregion
 
@@ -288,7 +310,7 @@ namespace Fishwing.Enemy
         public FishWeaponData WeaponData => data; // 적일 때 쓰던 에셋을 그대로 넘긴다. 적과 무기의 값이 따로 놀지 않게
         public bool PointsOutward => pointsOutward;
         public float HeadReach => bodyLength * (1f - gripPoint.x);
-        public float BodyRadius => Shape.size.y * 0.5f; // 적일 때 맞던 몸통 굵기를 그대로 쓴다. 그림에 맞춰 정해지므로 물고기마다 따로 적지 않아도 된다
+        public float BodyRadius => Shape.size.y * 0.5f; // 적일 때의 몸통 굵기를 그대로 쓴다. 무기 판정을 키우는 배율은 WeightHitter에 따로 있다. 그림에 맞춰 정해지므로 물고기마다 따로 적지 않아도 된다
 
         /// <summary>
         /// 속도와 기울기를 기억하고 그 자리에 멈춘다. FishingCatch가 빈 찌에 맞은 순간 호출한다.
@@ -340,6 +362,7 @@ namespace Fishwing.Enemy
             Body.linearVelocity = Vector2.zero;
             Body.simulated = false;
             Shape.enabled = false;
+            hurtbox.enabled = false;
             transform.SetParent(holder, false);
             Vector3 parentScale = holder.lossyScale; // 찌의 크기. 이만큼 되돌려 키운다
             transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.x)), 1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.y)), 1f);

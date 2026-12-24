@@ -28,9 +28,9 @@ namespace Fishwing.Weapon
 
         [Header("든 물고기의 몸 판정")]
         [Tooltip("몸 판정의 길이 배율. 1 = 주둥이 끝까지, 0 = 몸 판정 없이 찌만")]
-        [SerializeField, Range(0f, 2f)] private float bodyLengthRatio = 1f; // 그림과 같은 길이가 기본. 더 멀리 닿게 하고 싶을 때 키운다
-        [Tooltip("몸 판정의 굵기 배율. 1 = 적일 때 맞던 몸통 굵기. 여기에 위의 Extra Radius가 더해진다")]
-        [SerializeField, Range(0f, 3f)] private float bodyWidthRatio = 1f; // 길이와 따로 조절해야 얇고 긴 물고기도 맞출 수 있다
+        [SerializeField, Range(0f, 2f)] private float bodyLengthRatio = 1.25f; // 플레이어에게 유리한 판정이라 그림보다 조금 멀리 닿게 한다
+        [Tooltip("몸 판정의 굵기 배율. 1 = 적일 때의 몸통 굵기 + 위의 Extra Radius")]
+        [SerializeField, Range(0f, 3f)] private float bodyWidthRatio = 1.25f; // 길이처럼 널널하게. 길이와 따로 조절해야 얇고 긴 물고기도 맞출 수 있다
         [Tooltip("켜면 때리는 판정을 원으로 그린다. 빨강 = 지금 닿으면 맞음, 노랑 = 느리거나 준비 동작이라 안 맞음. Game 화면에서는 Gizmos 버튼을 켜야 보인다")]
         [SerializeField] private bool showHitArea = true; // 판정은 눈에 안 보여서, 그림과 맞는지 확인하며 조절하려고
 
@@ -60,7 +60,7 @@ namespace Fishwing.Weapon
         private IAttackable attacker; // 찌를 휘두르는 캐릭터(피아, 원양, 부부). 공격력을 읽는다. 안 붙어 있으면 null
         private CircleCollider2D circle; // 찌 크기를 읽는 곳
         private LineRenderer lineRenderer; // 충격 표시가 빌려 쓸 재질을 가진 줄
-        private ContactFilter2D filter; // 트리거를 거르는 조건
+        private ContactFilter2D filter; // 트리거까지 찾는 조건. 적의 맞는 판정(EnemyBase의 hurtbox)이 트리거다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[16]; // 길 검사 결과 재사용 배열
         private readonly Collider2D[] near = new Collider2D[16]; // 충격파 검사 결과 재사용 배열
         private Vector2 lastPosition; // 지난 프레임 찌 위치. 지금 위치까지가 지나간 길이다
@@ -76,7 +76,7 @@ namespace Fishwing.Weapon
         public FishWeaponData Weapon { get => weapon; set => weapon = value; } // 들고 있는 무기의 데이터. 무기를 바꾸는 쪽이 넣는다. null이면 baseDamage를 쓴다
 
         private float BobberRadius => circle.radius * Mathf.Abs(transform.lossyScale.x) + extraRadius; // 찌 판정 반지름
-        private float BodyHitRadius => Mathf.Max(MinRadius, heldRadius * bodyWidthRatio + extraRadius); // 몸 판정 원의 반지름
+        private float BodyHitRadius => Mathf.Max(MinRadius, (heldRadius + extraRadius) * bodyWidthRatio); // 몸 판정 원의 반지름. 여유까지 합쳐 곱해야 배율만큼 정확히 커진다
         private float BodyHitReach => Mathf.Max(0f, heldReach * bodyLengthRatio - heldRadius * bodyWidthRatio); // 찌에서 마지막 원의 가운데까지. 원의 굵기만큼 덜 가야 원 끝이 주둥이 끝에 온다
         private int BodyCircleCount => Mathf.CeilToInt(BodyHitReach / BodyHitRadius); // 몸에 놓을 원의 수. 간격이 반지름보다 넓지 않아 사이로 빠지는 틈이 없다. 빈 찌는 0
 
@@ -92,7 +92,7 @@ namespace Fishwing.Weapon
             line = GetComponent<FishingLine>();
             circle = GetComponent<CircleCollider2D>();
             lineRenderer = GetComponent<LineRenderer>();
-            filter = new ContactFilter2D { useTriggers = false };
+            filter = new ContactFilter2D { useTriggers = true }; // 때릴 수 없는 트리거(물 등)는 Hit이 IHittable로 거른다
         }
         #endregion
 

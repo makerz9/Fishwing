@@ -81,7 +81,7 @@ namespace Fishwing.Weapon
         private PlayerInputReader input; // A/D 연타와 이동 잠금
         private PlayerController2D player; // 리스폰 알림과 끌려오는 방향
         private CameraFollow2D cameraFollow; // 줌
-        private ContactFilter2D filter; // 트리거를 거르는 조건
+        private ContactFilter2D filter; // 트리거까지 찾는 조건. 적의 맞는 판정(EnemyBase의 hurtbox)이 트리거다
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 낚는 판정 결과 재사용 배열
 
         private State state; // 지금 상태
@@ -115,7 +115,7 @@ namespace Fishwing.Weapon
             lineRenderer = GetComponent<LineRenderer>();
             bobberSprite = GetComponent<SpriteRenderer>();
             bobberCircle = GetComponent<CircleCollider2D>();
-            filter = new ContactFilter2D { useTriggers = false };
+            filter = new ContactFilter2D { useTriggers = true }; // 낚을 수 없는 트리거는 TryHook이 IFishable로 거른다
             white = Texture2D.whiteTexture;
         }
         #endregion
