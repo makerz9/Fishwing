@@ -73,6 +73,10 @@ namespace Fishwing.Enemy
         [Tooltip("낚여서 버둥거리는 각도(도)")]
         [SerializeField] private float struggleAngle = 18f; // 걸려서 몸을 비트는 모습
 
+        [Header("무기로 들었을 때")]
+        [Tooltip("켜면 칼처럼 플레이어 바깥쪽을 본다. 끄면 움직이는 방향을 본다")]
+        [SerializeField] private bool pointsOutward = true; // 청새치는 칼 계열이라 주둥이가 칼끝이다
+
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
         private const float DieTime = 0.35f; // 쓰러져 사라지는 시간(초)
         private const float GroundCheck = 0.08f; // 발밑으로 이만큼까지 땅을 찾는다(유닛)
@@ -350,7 +354,11 @@ namespace Fishwing.Enemy
         private void DeadStep()
         {
             float t = Mathf.Clamp01(stateTime / DieTime);
-            if (visual != null) visual.localScale = visualScale * (1f - t);
+            if (visual != null)
+            {
+                float side = Mathf.Sign(visual.localScale.x); // 보던 쪽을 유지한다. visualScale에는 좌우 반전이 없다
+                if (t < 1f) visual.localScale = new Vector3(visualScale.x * side, visualScale.y, 1f) * (1f - t);
+            }
             if (sprite != null) sprite.color = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * (1f - t));
             if (stateTime >= DieTime) Destroy(gameObject);
         }
@@ -360,6 +368,7 @@ namespace Fishwing.Enemy
         public bool CanBeHooked => state != State.Dead && state != State.Hooked && state != State.Caught;
         public float FightStrength => fightStrength;
         public string DisplayName => "청새치";
+        public bool PointsOutward => pointsOutward;
 
         /// <summary>
         /// 하던 상태와 속도, 기울기를 기억하고 그 자리에 멈춘다. FishingCatch가 빈 찌가 닿은 순간 호출한다.

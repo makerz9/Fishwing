@@ -18,6 +18,9 @@ namespace Fishwing.Combat
         /// <summary>화면에 보여 줄 이름</summary>
         string DisplayName { get; }
 
+        /// <summary>무기로 들었을 때 플레이어 바깥쪽을 보는지. 칼 계열(Blade)은 true, 아니면 움직이는 방향을 본다</summary>
+        bool PointsOutward { get; }
+
         /// <summary>찌에 걸린 순간 하던 움직임을 기억하고 그 자리에 멈춘다</summary>
         void Hook();
 

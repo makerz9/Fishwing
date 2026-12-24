@@ -48,6 +48,11 @@ namespace Fishwing.Weapon
         [Tooltip("켜면 F로 든 물고기를 놓는다(시험용). 놓은 물고기는 사라진다")]
         [SerializeField] private bool releaseWithInteract = true; // 다시 낚아 보려고
 
+        [Tooltip("든 물고기의 배가 위로 가면 등이 위로 오게 뒤집는 데 걸리는 시간(초)")]
+        [SerializeField] private float rollTime = 0.15f; // 한 프레임에 뒤집으면 끊겨 보인다
+        [Tooltip("찌가 이 속도(유닛/초)보다 느릴 때만 뒤집는다")]
+        [SerializeField] private float rollMaxSpeed = 12f; // 크게 돌리는 동안 뒤집히면 깜빡이는 것처럼 보인다
+
         [Header("화면 표시")]
         [SerializeField] private bool showLabel = true; // 왼쪽 위에 지금 상태를 보여줄지
         [SerializeField] private Color redColor = new Color(0.9f, 0.15f, 0.15f); // 물고기 힘
@@ -56,6 +61,7 @@ namespace Fishwing.Weapon
         [SerializeField] private Color nextKeyColor = new Color(1f, 0.85f, 0.2f); // 다음에 누를 키 테두리
 
         private const float TugReturn = 5f; // 끌려온 물고기가 제자리로 돌아가는 빠르기(1/초)
+        private const float RollDeadZone = 0.2f; // 머리가 거의 수직이면(가로 성분이 이보다 작으면) 뒤집지 않는다. 매달려 흔들릴 때 왔다 갔다 하지 않게
         private const float KeyClickTime = 0.12f; // 키가 눌려 들어갔다 돌아오는 시간(초)
         private const float BarShake = 6f; // 빨간 바가 다 찼을 때 바가 흔들리는 폭(픽셀, 화면 높이 1080 기준)
 
@@ -79,6 +85,9 @@ namespace Fishwing.Weapon
         private int lastSide; // 마지막으로 누른 키(-1 = A, 1 = D, 0 = 아직 없음)
         private float tug; // 끌려온 정도(0~1). 누르면 1이 되고 줄어든다
         private float leftClick, rightClick; // A, D 키가 눌려 들어간 정도(0~1)
+        private Vector3 heldScale; // 찌에 붙은 직후 물고기 크기. 뒤집을 때 기준
+        private float roll = 1f; // 물고기가 뒤집힌 정도(1 = 그대로, -1 = 위아래 반전)
+        private float rollTarget = 1f; // 뒤집어야 할 쪽(1 또는 -1)
         private Object escaped; // 방금 놓친 물고기
         private float rehookLeft; // 그 물고기를 다시 낚을 수 있을 때까지 남은 시간(초)
         private Vector2 lastPosition; // 지난 프레임 찌 위치. 빠른 찌가 물고기를 건너뛰지 않게 길을 훑는다
@@ -157,6 +166,7 @@ namespace Fishwing.Weapon
             {
                 case State.Empty: TryHook(dt); break;
                 case State.Fighting: Fight(dt); break;
+                case State.Holding: KeepUpright(dt); break;
             }
             lastPosition = transform.position;
         }
@@ -276,10 +286,29 @@ namespace Fishwing.Weapon
         private void Catch()
         {
             fish.BecomeWeapon(transform, line.FaceAngleOffset);
+            line.PointOutward = fish.PointsOutward;
+            heldScale = fishBody.transform.localScale;
+            roll = rollTarget = 1f;
             EndFight();
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
             SetArmed(true);
+        }
+        #endregion
+
+        #region KeepUpright - 든 물고기 등을 위로
+        /// <summary>
+        /// 든 물고기가 왼쪽을 봐서 배가 위로 가면 위아래를 뒤집어 등이 위로 오게 한다. Update가 물고기를 든 동안 매 프레임 호출한다.
+        /// 이유: 찌는 회전만 하므로 왼쪽을 보면 그림이 거꾸로 선다. 크기를 1에서 -1로 서서히 바꿔 몸을 굴리는 것처럼 보이게 한다.
+        /// 빠르게 휘두르는 동안에는 그대로 두고, 느려지면 바로 세운다. 방향 자체는 FishingLine.FaceDirection이 정한다.
+        /// </summary>
+        private void KeepUpright(float dt)
+        {
+            if (fishBody == null) return;
+            float side = Mathf.Cos((transform.eulerAngles.z - line.FaceAngleOffset) * Mathf.Deg2Rad); // 머리가 오른쪽이면 +, 왼쪽이면 -
+            if (line.Speed < rollMaxSpeed && Mathf.Abs(side) > RollDeadZone) rollTarget = Mathf.Sign(side);
+            roll = Mathf.MoveTowards(roll, rollTarget, 2f * dt / Mathf.Max(0.01f, rollTime));
+            fishBody.transform.localScale = new Vector3(heldScale.x, heldScale.y * roll, heldScale.z);
         }
         #endregion
 
@@ -306,6 +335,7 @@ namespace Fishwing.Weapon
             if (fishBody != null) Destroy(fishBody.gameObject);
             fish = null;
             fishBody = null;
+            line.PointOutward = false; // 빈 찌는 다시 움직이는 방향을 본다
             state = State.Empty;
             if (bobberSprite != null) bobberSprite.enabled = true;
             SetArmed(false);
