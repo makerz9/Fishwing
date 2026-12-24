@@ -12,7 +12,7 @@ namespace Fishwing.Weapon
     /// - 줄 길이(UpdateLength): 마우스 스크롤로 minLength~maxLength 사이에서 바꾼다. 스킬을 쓰는 동안에는 멈췄다가 끝나면 이어서 바뀐다.
     /// - 스킬(DriveWeight): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 자리로 찌를 끌고 간다. 이때 휘두르기와 순간 가속은 쉰다.
     /// - 낚시(Pin): 낚시 힘겨루기 동안 FishingCatch가 찌를 물고기 자리에 붙잡아 둔다. 줄은 팽팽하게 떨린다.
-    /// - 방향(FaceDirection): 빈 찌는 움직이는 방향이나 매달린 방향을 본다. 든 물고기(SetHeldFish)는 평소에 정해진 자세를 지키고, 칼 계열은 휘두르거나 스킬을 쓸 때 플레이어 바깥쪽을 본다.
+    /// - 방향(FaceDirection): 빈 찌는 움직이는 방향이나 매달린 방향을 본다. 든 물고기(SetHeldFish)는 평소에 아래로 매달려 흔들리고, 칼 계열은 휘두르거나 스킬을 쓸 때 플레이어 바깥쪽을 본다.
     /// - 줄 그림: 낚싯대 끝과 찌 사이를 잇는 가벼운 점들이다. 출렁이기만 하고 찌에는 힘을 주지 않는다.
     /// - 바닥과 벽: 찌만 부딪힌다. 위에서 세게 떨어지면 메이스처럼 박힌다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
@@ -47,8 +47,10 @@ namespace Fishwing.Weapon
         [SerializeField] private float faceMaxTurn = 1800f; // 예전 3600은 한 프레임(1/60초)에 60도씩 꺾여 끊겨 보였다
         [Tooltip("그림의 앞이 오른쪽(+X)이 아닐 때 더할 각도(도). 앞이 아래(-Y)를 보게 그려졌으면 90")]
         [SerializeField] private float faceAngleOffset = 90f; // 지금 붙인 물고기 그림은 머리가 아래(-Y)를 향하도록 놓여 있다
-        [Tooltip("물고기를 들고 공격하지 않을 때 머리를 아래로 숙이는 각도(도). 0이면 수평")]
-        [SerializeField, Range(0f, 90f)] private float heldRestDroop = 20f; // 꼿꼿하지 않고 살짝 처져 보이게
+        [Tooltip("물고기를 들고 공격하지 않을 때 매달린 채 흔들리는 최대 각도(도). 0이면 늘 똑바로 아래를 본다")]
+        [SerializeField, Range(0f, 90f)] private float hangMaxTilt = 60f; // 줄이 옆이나 위로 날려도 머리가 위로 들리지 않게
+        [Tooltip("매달린 물고기가 흔들림을 따라가는 시간(초). 크면 묵직하고 느리게 흔들린다")]
+        [SerializeField, Range(0.01f, 0.5f)] private float hangSmoothTime = 0.15f; // 맞거나 줄이 튈 때 파르르 떨지 않게
 
         [Header("줄")]
         [SerializeField] private float ropeLength = 2f; // 원하는 줄 길이(유닛). 스크롤이 이 값을 바꾸고 실제 길이(currentLength)가 따라간다. 낚싯대를 들면 찌가 바닥에서 떨어질 만큼 짧아야 손을 따라 움직인다(3.6일 때는 늘 바닥에 끌렸다). 물고기 데이터가 생기면 물고기마다 바꾼다
@@ -112,9 +114,10 @@ namespace Fishwing.Weapon
         private const float PlantSpeed = 4f; // 이보다 빠르게 떨어지면 박힌다(유닛/초). 살짝 닿은 것은 끌 수 있어야 한다
         private const float SkinWidth = 0.005f; // 찌를 면에서 띄우는 거리(유닛). 다음 검사가 면 속에서 시작하지 않게
         private const float MinOutward = 0.5f; // 찌가 어깨에 이보다 가까우면(유닛) 바깥쪽이 어디인지 흔들리므로 보던 방향을 유지한다
-        private const float SwingFacing = 0.2f; // 휘두르기 정도(swingAmount)가 이보다 크면 휘두르는 중으로 보고 바깥쪽을 본다
+        private const float SwingFacing = 0.5f; // 휘두르기 정도(swingAmount)가 이보다 크면 휘두르는 중으로 보고 바깥쪽을 본다. 낚싯대를 조금 움직인 것은 공격이 아니다
         private const float OutwardMemory = 0.15f; // 공격이 끝난 뒤에도 바깥쪽을 보는 시간(초). 좌우로 흔들 때 잠깐씩 풀려 덜컥거리지 않게
-        private const float SideSwitch = 0.6f; // 낚싯대 끝이 어깨 반대쪽으로 이만큼(유닛) 넘어가야 물고기가 좌우를 바꾼다. 낚싯대를 위로 들고 있을 때 뒤집히지 않게
+        private const float SideSwitch = 0.6f; // 낚싯대 끝이 어깨 반대쪽으로 이만큼(유닛) 넘어가야 눕는 쪽을 바꾼다. 낚싯대를 위로 들고 있을 때 뒤집히지 않게
+        private const float MinHang = 0.3f; // 찌가 낚싯대 끝에 이보다 가까우면(유닛) 줄의 기울기를 재지 않고 똑바로 매달린 것으로 본다
         private const float HeadRadius = 0.05f; // 머리 밑 바닥을 찾는 원의 반지름(유닛)
         private const float RopeDrag = 3f; // 줄 그림이 출렁임을 멈추는 정도(1/초)
         private const float GroundedMemory = 0.1f; // 바닥에 닿은 것을 기억하는 시간(초). 찌 방향이 바닥에서 떨리지 않게
@@ -158,7 +161,7 @@ namespace Fishwing.Weapon
         private Vector2 pinPosition; // 붙잡힌 찌 자리(월드)
         private bool heldOutward; // 든 물고기가 공격할 때 바깥쪽을 보는지
         private float heldReach; // 든 물고기의 붙는 점에서 머리 끝까지 거리(유닛). 0이면 빈 찌
-        private float heldSide = 1f; // 든 물고기가 평소에 보는 쪽(1 오른쪽, -1 왼쪽). 낚싯대가 있는 쪽을 따라간다
+        private float heldSide = 1f; // 든 물고기가 바닥에 누울 때 머리가 갈 쪽(1 오른쪽, -1 왼쪽). 낚싯대가 있는 쪽을 따라간다
         private float outwardLeft; // 바깥쪽을 볼 남은 시간(초)
         private float faceTurnSpeed; // 지금 찌가 도는 속도(도/초). SmoothDampAngle이 이어서 쓴다
         private float pinShake; // 팽팽한 줄이 떨리는 폭(유닛)
@@ -625,9 +628,9 @@ namespace Fishwing.Weapon
         #region FaceDirection - 찌 방향
         /// <summary>
         /// 찌(추)가 볼 방향을 정하고 부드럽게 돌린다. LateUpdate가 위치를 정한 뒤 호출한다. 회전만 바꾸고 크기나 그림은 건드리지 않는다.
-        /// - 물고기를 들었을 때: 평소에는 낚싯대를 내민 쪽으로 머리를 살짝 숙인 자세(heldRestDroop)를 지킨다. 칼 계열(heldOutward)은 휘두르거나 스킬을 쓰는 동안 어깨에서 찌로 향하는 바깥쪽을 본다.
+        /// - 물고기를 들었을 때: 평소에는 HangAngle대로 아래로 매달려 흔들린다. 칼 계열(heldOutward)은 휘두르거나 스킬을 쓰는 동안 어깨에서 찌로 향하는 바깥쪽을 본다.
         /// - 빈 찌: 빠를 때는 움직이는 방향, 느릴 때는 줄에 매달린 방향.
-        /// 이유: 늘 바깥쪽을 보면 가만히 있어도 꼿꼿이 서서 어색하고, 찌나 줄의 방향을 따라가면 걷거나 뛸 때마다 혼자 빙빙 돈다.
+        /// 이유: 늘 바깥쪽을 보면 가만히 있어도 꼿꼿이 서서 어색하고, 찌의 방향을 따라가면 걷거나 맞을 때마다 혼자 빙빙 돈다.
         /// 회전은 SmoothDampAngle로 한다. 일정한 속도로 돌리면 방향이 바뀌는 순간 최고 속도로 확 꺾여 끊겨 보인다. 충돌체가 원이라 돌려도 바닥 충돌에는 영향이 없다.
         /// </summary>
         private void FaceDirection(int last)
@@ -637,51 +640,63 @@ namespace Fishwing.Weapon
             outwardLeft = attacking ? OutwardMemory : outwardLeft - Time.deltaTime;
             Vector2 outward = weightPosition - lastShoulder;
 
-            if (tipOffset.x * heldSide < -SideSwitch) heldSide = -heldSide; // 낚싯대가 확실히 반대쪽으로 넘어갔을 때만 바꾼다. 찌로 재면 걷다가 흔들릴 때마다 뒤집힌다
-            float side = heldSide; // 바닥에 누울 때 머리가 갈 쪽
-            Vector2 dir;
-            if (heldOutward && outwardLeft > 0f && outward.sqrMagnitude > MinOutward * MinOutward)
-            {
-                dir = outward;
-                side = Mathf.Sign(outward.x);
-            }
-            else if (heldReach > 0f)
-            {
-                float droop = heldRestDroop * Mathf.Deg2Rad;
-                dir = new Vector2(heldSide * Mathf.Cos(droop), -Mathf.Sin(droop));
-            }
-            else if (groundedTimer > 0f && Speed <= faceMinSpeed) return; // 바닥에 놓여 거의 멈춘 빈 찌는 보던 방향을 유지한다. 줄 방향은 계속 바뀌어서 따라가면 빙글빙글 돈다
-            else dir = Speed > faceMinSpeed ? weightVelocity : points[last] - points[last - 1];
-            if (dir.sqrMagnitude < 0.000001f) return;
+            bool pointOut = heldOutward && outwardLeft > 0f && outward.sqrMagnitude > MinOutward * MinOutward;
+            if (tipOffset.x * heldSide < -SideSwitch) heldSide = -heldSide; // 낚싯대가 확실히 반대쪽으로 넘어갔을 때만 바꾼다
 
-            if (heldReach > 0f) dir = KeepAboveGround(dir.normalized, side);
-            float target = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + faceAngleOffset;
-            float angle = Mathf.SmoothDampAngle(transform.eulerAngles.z, target, ref faceTurnSpeed, faceSmoothTime, faceMaxTurn, Time.deltaTime);
+            float angle;
+            if (heldReach > 0f && !pointOut) angle = HangAngle();
+            else
+            {
+                Vector2 dir;
+                if (pointOut) dir = LimitDip(outward.normalized, Mathf.Sign(outward.x));
+                else if (groundedTimer > 0f && Speed <= faceMinSpeed) return; // 바닥에 놓여 거의 멈춘 빈 찌는 보던 방향을 유지한다. 줄 방향은 계속 바뀌어서 따라가면 빙글빙글 돈다
+                else dir = Speed > faceMinSpeed ? weightVelocity : points[last] - points[last - 1];
+                if (dir.sqrMagnitude < 0.000001f) return;
+                float target = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + faceAngleOffset;
+                angle = Mathf.SmoothDampAngle(transform.eulerAngles.z, target, ref faceTurnSpeed, faceSmoothTime, faceMaxTurn, Time.deltaTime);
+            }
             transform.rotation = Quaternion.Euler(0f, 0f, angle);
             rb.rotation = angle;
         }
         #endregion
 
-        #region KeepAboveGround - 머리가 바닥을 파고들지 않게
+        #region HangAngle - 매달려 흔들리기
         /// <summary>
-        /// 볼 방향 dir을, 머리 끝이 바로 아래 바닥에 닿는 기울기까지만 숙이게 고쳐 돌려준다. side는 숙이지 못할 때 누울 쪽(1 오른쪽, -1 왼쪽)이다.
-        /// 좌우를 바꿔야 하는데 가까운 쪽이 바닥을 지나가면 위로 돌아가게 한다. FaceDirection이 물고기를 들었을 때 호출한다.
+        /// 낚싯대 끝에 매달린 물고기의 이번 프레임 각도를 돌려준다. FaceDirection이 물고기를 들고 공격하지 않을 때 호출한다.
+        /// 똑바로 아래를 0도로 놓고, 낚싯대 끝에서 찌로 향하는 줄의 기울기만큼(hangMaxTilt까지) 기운다.
+        /// 이유: 각도를 -180~180의 보통 숫자로 다루고 0(아래)을 거쳐서만 움직이므로, 좌우가 바뀌어도 위로 한 바퀴 돌지 않고 늘 아래로 지나간다.
+        /// </summary>
+        private float HangAngle()
+        {
+            Vector2 fromTip = weightPosition - (lastShoulder + tipOffset);
+            float goal = 0f; // 가야 할 기울기(도). 오른쪽 +, 왼쪽 -
+            if (fromTip.sqrMagnitude > MinHang * MinHang) // 찌가 낚싯대 끝에 붙어 있으면 줄 방향이 없는 것과 같다
+                goal = Mathf.Clamp(Mathf.Atan2(fromTip.x, -fromTip.y) * Mathf.Rad2Deg, -hangMaxTilt, hangMaxTilt);
+            Vector2 dir = new Vector2(Mathf.Sin(goal * Mathf.Deg2Rad), -Mathf.Cos(goal * Mathf.Deg2Rad));
+            dir = LimitDip(dir, heldSide);
+            goal = Mathf.Atan2(dir.x, -dir.y) * Mathf.Rad2Deg;
+
+            float down = -90f + faceAngleOffset; // 머리가 똑바로 아래를 볼 때 찌의 각도
+            float tilt = Mathf.DeltaAngle(down, transform.eulerAngles.z); // 지금 기울기(도)
+            return down + Mathf.SmoothDamp(tilt, goal, ref faceTurnSpeed, hangSmoothTime, faceMaxTurn, Time.deltaTime);
+        }
+        #endregion
+
+        #region LimitDip - 머리가 바닥을 파고들지 않게
+        /// <summary>
+        /// 볼 방향 dir을, 머리 끝이 바로 아래 바닥에 닿는 기울기까지만 숙이게 고쳐 돌려준다. side는 숙이지 못할 때 누울 쪽(1 오른쪽, -1 왼쪽)이다. FaceDirection과 HangAngle이 호출한다.
         /// 이유: 바닥에 부딪히는 것은 꼬리 쪽의 찌뿐이라, 그대로 두면 긴 몸이 바닥 속에 박힌다. 바닥에 놓이면 저절로 눕게 된다.
         /// </summary>
-        private Vector2 KeepAboveGround(Vector2 dir, float side)
+        private Vector2 LimitDip(Vector2 dir, float side)
         {
+            if (heldReach <= 0f) return dir;
             int count = Physics2D.CircleCast(weightPosition, HeadRadius, Vector2.down, groundFilter, hits, heldReach);
             float height = heldReach; // 찌에서 바닥까지 높이
             for (int i = 0; i < count; i++)
                 if (hits[i].collider.attachedRigidbody == null) // 물고기나 플레이어가 아니라 지형만
                     height = Mathf.Min(height, Mathf.Max(0f, weightPosition.y - hits[i].centroid.y));
-            if (height >= heldReach) return dir; // 머리가 닿을 바닥이 없다
-
             float lowest = -height / heldReach; // 숙일 수 있는 가장 낮은 방향의 세로 성분
-            if (dir.y < lowest) dir = new Vector2(side * Mathf.Sqrt(1f - lowest * lowest), lowest);
-            Vector2 now = Facing;
-            if (now.x * dir.x < 0f && now.y + dir.y < 0.05f) dir = new Vector2(Mathf.Sign(dir.x) * 0.3f, 1f); // 아래로 돌면 바닥을 지나간다. 위를 넘을 때까지 위를 본다
-            return dir;
+            return dir.y < lowest ? new Vector2(side * Mathf.Sqrt(1f - lowest * lowest), lowest) : dir;
         }
         #endregion
 
