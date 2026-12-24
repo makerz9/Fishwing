@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 3002
   displayName: eel
   type: 2
-  image: {fileID: 0}
+  image: {fileID: 918859769838199049, guid: 39aa948fe9aed0e46b5b761e3ed878e4, type: 3}
   damage: 8
   criticalChance: 10
   criticalMultiplier: 150

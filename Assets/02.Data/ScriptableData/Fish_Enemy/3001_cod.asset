@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 3001
   displayName: cod
   type: 1
-  image: {fileID: 0}
+  image: {fileID: -5136126090988411772, guid: fccc01d4a6dfe8e4fafce80fb2c2b87a, type: 3}
   damage: 10
   criticalChance: 10
   criticalMultiplier: 200
