@@ -56,7 +56,8 @@ namespace Fishwing.Enemy
         [SerializeField, Range(0f, 1f)] private float flopWrongWay = 0.2f; // 가끔 엉뚱하게 튀어야 살아 있는 물고기 같다
 
         [Header("체력과 공격")]
-        [SerializeField] private int maxHp = 3;
+        [Tooltip("체력. 맞을 때마다 데미지(기본 10 × 속도 배율)만큼 줄어든다")]
+        [SerializeField] private float maxHealth = 55f; // 살살 치면 5번, 빠르게 휘두르면(200%) 3번, 스킬(약 280%)이면 2번에 쓰러진다
         [Tooltip("한 번 맞은 뒤 다시 맞을 때까지 시간(초)")]
         [SerializeField] private float hitGap = 0.2f; // HitDummy와 같게
         [Tooltip("맞아서 떨어질 때 받은 힘에 곱하는 값")]
@@ -105,7 +106,7 @@ namespace Fishwing.Enemy
         private float cooldown; // 다음 도약까지 남은 시간(초)
         private float nextFlop; // 다음 퍼덕임까지 남은 시간(초)
         private float sinceHit = 100f; // 마지막으로 맞은 뒤 지난 시간(초)
-        private int hp; // 남은 체력
+        private float hp; // 남은 체력
         private int facing = 1; // 그림이 보는 쪽(1 오른쪽, -1 왼쪽)
         private bool ignoringTerrain; // 지형을 뚫고 지나가는 중인지
         private Vector2 aimStart; // 조준을 시작한 자리
@@ -467,14 +468,14 @@ namespace Fishwing.Enemy
 
         #region TryHit - 맞기
         /// <summary>
-        /// 물 밖에 있을 때만 맞는다. 체력이 줄고 launch 쪽으로 날아가 떨어진다. 체력이 다 떨어지면 쓰러진다. WeightHitter가 호출한다.
+        /// 물 밖에 있을 때만 맞는다. 체력이 damage만큼 줄고 launch 쪽으로 날아가 떨어진다. 체력이 다 떨어지면 쓰러진다. WeightHitter가 호출한다.
         /// 이유: 도약 중에 맞받아치면 떨어뜨려 땅에서 때릴 기회가 생긴다. 물속에서도 맞으면 위에서 휘두르기만 하면 되어 재미가 없다.
         /// </summary>
-        public bool TryHit(Vector2 launch)
+        public bool TryHit(Vector2 launch, float damage)
         {
             if (!CanBeHit || sinceHit < hitGap) return false;
             sinceHit = 0f;
-            hp--;
+            hp -= damage;
             if (state == State.Leap)
             {
                 Enter(State.Ground);
@@ -552,7 +553,7 @@ namespace Fishwing.Enemy
         /// </summary>
         private void EnterWater(float x)
         {
-            hp = maxHp;
+            hp = maxHealth;
             Vector2 pos = new Vector2(Mathf.Clamp(x, swimRangeX.x, swimRangeX.y), SwimY);
             rb.position = pos;
             transform.position = pos;

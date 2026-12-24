@@ -6,6 +6,8 @@ namespace Fishwing.Weapon
     /// <summary>
     /// 찌가 지나간 길에 있는 대상(IHittable: 허수아비, 괴물고기)을 때린다. 휘두르기와 스킬이 같이 쓴다.
     /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
+    /// 속도 배율: 데미지 = 기본 데미지(baseDamage) × 속도 배율(SpeedMultiplier, 100%부터). 맞힌 자리에 DamageNumbers로 보여 준다.
+    /// 줄이 길면 같은 손놀림에도 찌가 큰 원을 돌아 더 빨라지므로 배율도 저절로 커진다. 그래서 줄 길이는 따로 곱하지 않는다.
     /// </summary>
     [RequireComponent(typeof(FishingLine), typeof(CircleCollider2D))]
     [DefaultExecutionOrder(1300)] // FishingLine(1200)이 찌를 옮긴 뒤에 지나간 길을 검사하려고
@@ -20,6 +22,14 @@ namespace Fishwing.Weapon
         [Tooltip("그림보다 판정을 넓히는 거리(유닛)")]
         [SerializeField] private float extraRadius = 0.2f; // 보기에 스친 것도 맞게 해야 답답하지 않다
 
+        [Header("데미지")]
+        [Tooltip("배율이 100%일 때 데미지")]
+        [SerializeField] private float baseDamage = 10f; // 물고기 데이터(#5)가 생기면 물고기마다 바꾼다
+        [Tooltip("가장 빠르게 때렸을 때 배율. 4 = 400%")]
+        [SerializeField, Min(1f)] private float maxSpeedMultiplier = 4f; // 빠르게 휘두른 보상. 1이면 속도와 상관없이 늘 같다
+        [Tooltip("이 속도(유닛/초)에서 최대 배율이 된다. 작을수록 살살 휘둘러도 최대가 된다")]
+        [SerializeField] private float fullDamageSpeed = 85f; // 스킬의 최고 속도. 그냥 휘두르면(최고 약 49) 250%쯤까지라서 휘두르기도 스킬도 빠른 만큼 차이가 난다
+
         private const float MaxPath = 6f; // 한 프레임에 이보다 멀리 갔으면 순간이동으로 보고 때리지 않는다(유닛)
         private const float MinLift = 0.35f; // 맞은 대상이 위로 뜨는 최소 비율. 바닥에 눌리지 않고 날아가 보이게
         private const float ShockLaunch = 14f; // 충격파 한가운데에서 튀어 오르는 속도(유닛/초)
@@ -31,6 +41,7 @@ namespace Fishwing.Weapon
         private readonly RaycastHit2D[] hits = new RaycastHit2D[16]; // 길 검사 결과 재사용 배열
         private readonly Collider2D[] near = new Collider2D[16]; // 충격파 검사 결과 재사용 배열
         private Vector2 lastPosition; // 지난 프레임 찌 위치. 지금 위치까지가 지나간 길이다
+        private float lastSpeed; // 지난 프레임 찌 속도(유닛/초). 바닥에 박히면 속도가 0이 되므로 충격파는 박히기 직전 속도를 쓴다
 
         public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾸고, 준비 동작에는 0(때리지 않음)으로 둔다
 
@@ -70,6 +81,7 @@ namespace Fishwing.Weapon
             Vector2 path = (Vector2)transform.position - from; // 이번 프레임에 지나간 길
             lastPosition = transform.position;
             float speed = line.Speed;
+            lastSpeed = speed;
             if (Power <= 0f || speed < minHitSpeed || path.magnitude > MaxPath) return;
 
             float strength = Mathf.InverseLerp(minHitSpeed, fullHitSpeed, speed); // 맞는 세기(0~1)
@@ -79,14 +91,24 @@ namespace Fishwing.Weapon
             Vector2 launch = dir.normalized * (Mathf.Lerp(launchSpeed.x, launchSpeed.y, strength) * Power);
             int count = Physics2D.CircleCast(from, radius, path.normalized, filter, hits, path.magnitude);
             for (int i = 0; i < count; i++)
-                Hit(hits[i].collider, launch, strength * Mathf.Max(1f, Power));
+                Hit(hits[i].collider, launch, strength * Mathf.Max(1f, Power), SpeedMultiplier(speed));
         }
+        #endregion
+
+        #region SpeedMultiplier - 속도 배율
+        /// <summary>
+        /// 찌 속도를 데미지 배율로 바꾼다. minHitSpeed에서 1(100%), fullDamageSpeed부터 maxSpeedMultiplier다. LateUpdate와 Shockwave가 호출한다.
+        /// 이유: 때릴 수 있는 가장 느린 속도를 100%로 두어, 약하게 맞아도 기본 데미지는 보장하고 빠를수록 보상만 더한다.
+        /// 최대에 닿는 속도를 스킬의 최고 속도에 맞춰, 그 아래에서는 언제나 더 빠를수록 더 아프다.
+        /// </summary>
+        private float SpeedMultiplier(float speed)
+            => Mathf.Lerp(1f, maxSpeedMultiplier, Mathf.InverseLerp(minHitSpeed, fullDamageSpeed, speed));
         #endregion
 
         #region Shockwave - 바닥 충격파
         /// <summary>
         /// 박힌 자리 주변의 대상을 바깥 위쪽으로 튕겨 올리고 화면을 흔든다. 내려찍기 때 MaceSkillSlots가 호출한다.
-        /// 가까울수록 세다. 이유: 아무도 맞지 않아도 바닥을 친 반응은 있어야 무거워 보이므로 연출은 항상 낸다.
+        /// 가까울수록 세고 데미지도 크다(끝에서는 절반). 배율은 박히기 직전 속도(lastSpeed)로 정한다. 이유: 아무도 맞지 않아도 바닥을 친 반응은 있어야 무거워 보이므로 연출은 항상 낸다.
         /// </summary>
         public void Shockwave(Vector2 center, float radius, Color color)
         {
@@ -96,19 +118,21 @@ namespace Fishwing.Weapon
             {
                 Vector2 away = (Vector2)near[i].bounds.center - center; // 충격파 중심에서 대상까지
                 float strength = 1f - 0.5f * Mathf.Clamp01(away.magnitude / radius); // 끝에서도 절반은 남긴다
-                Hit(near[i], new Vector2(Mathf.Sign(away.x) * 0.4f, 1f) * (ShockLaunch * strength), strength);
+                Hit(near[i], new Vector2(Mathf.Sign(away.x) * 0.4f, 1f) * (ShockLaunch * strength), strength, SpeedMultiplier(lastSpeed) * strength);
             }
         }
         #endregion
 
         #region Hit - 대상 하나 때리기
         /// <summary>
-        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고 연출을 낸다. LateUpdate와 Shockwave가 호출한다.
+        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, 기본 데미지 × multiplier만큼 데미지를 준 뒤 연출과 숫자를 낸다. LateUpdate와 Shockwave가 호출한다.
         /// 이유: 맞았는지는 대상이 정하고(TryHit), 정말 맞았을 때만 멈칫해야 헛친 것과 구분된다.
         /// </summary>
-        private void Hit(Collider2D other, Vector2 launch, float strength)
+        private void Hit(Collider2D other, Vector2 launch, float strength, float multiplier)
         {
-            if (!other.TryGetComponent(out IHittable target) || !target.TryHit(launch)) return;
+            float damage = baseDamage * multiplier; // 이번에 줄 데미지
+            if (!other.TryGetComponent(out IHittable target) || !target.TryHit(launch, damage)) return;
+            DamageNumbers.Show(other.bounds.center, damage, multiplier, Mathf.InverseLerp(1f, maxSpeedMultiplier, multiplier));
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(other.bounds.center, strength, 0.6f + strength * 0.6f, Color.white, lineRenderer.sharedMaterial);
         }
