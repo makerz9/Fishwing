@@ -18,7 +18,7 @@ namespace Fishwing.EditorTools
     {
         private const string CsvFolder = "Assets/02.Data/CSV"; // 내려받은 CSV를 넣는 폴더
         private const string PlayerFolder = "Assets/02.Data/ScriptableData/Fisher"; // 플레이어 에셋을 만드는 폴더
-        private const string WeaponFolder = "Assets/02.Data/ScriptableData/Weapon"; // 물고기 무기 에셋을 만드는 폴더
+        private const string WeaponFolder = "Assets/02.Data/ScriptableData/Fish_Enemy"; // 물고기 무기 에셋을 만드는 폴더. 적을 낚으면 그대로 무기가 되어서 적과 무기가 같은 데이터다
         private const string DialogTitle = "CSV에서 데이터 가져오기"; // 결과 창 제목
 
         #region ImportAll - 메뉴에서 실행
@@ -95,8 +95,8 @@ namespace Fishwing.EditorTools
         {
             Directory.CreateDirectory(folder);
             AssetDatabase.Refresh(); // 새 폴더를 Unity가 알아야 그 안에 에셋을 만들 수 있다
-            var existing = new Dictionary<int, T>(); // 이미 있는 에셋. id로 찾는다
-            foreach (string guid in AssetDatabase.FindAssets($"t:{typeof(T).Name}", new[] { folder }))
+            var existing = new Dictionary<int, T>(); // 이미 있는 에셋. 폴더를 옮겨도 다시 만들지 않게 프로젝트 전체에서 id로 찾는다
+            foreach (string guid in AssetDatabase.FindAssets($"t:{typeof(T).Name}"))
             {
                 var asset = AssetDatabase.LoadAssetAtPath<T>(AssetDatabase.GUIDToAssetPath(guid));
                 if (asset != null) existing[getId(asset)] = asset;
@@ -121,7 +121,7 @@ namespace Fishwing.EditorTools
             }
 
             foreach (int id in existing.Keys)
-                if (!done.Contains(id)) table.Problems.Add($"id {id}는 에셋이 있지만 표에 없습니다. 필요 없으면 {folder}에서 직접 지워 주세요.");
+                if (!done.Contains(id)) table.Problems.Add($"id {id}는 에셋이 있지만 표에 없습니다. 필요 없으면 직접 지워 주세요.");
             return done.Count;
         }
         #endregion
