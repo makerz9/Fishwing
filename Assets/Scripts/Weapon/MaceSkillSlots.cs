@@ -1,3 +1,4 @@
+using Fishwing.Character;
 using Fishwing.Player;
 using UnityEngine;
 
@@ -7,6 +8,7 @@ namespace Fishwing.Weapon
     /// 찌(물고기)에 달린 스킬 두 칸. 1번 칸은 좌클릭, 2번 칸은 우클릭으로 쓰고, 꾹 누르면 준비되는 대로 반복한다.
     /// - 칸에는 MaceSkill 에셋을 넣는다. 플레이 중에는 Z(1번 칸)와 X(2번 칸)로 바꿔 가며 비교할 수 있다.
     /// - 스킬이 정한 자세를 PlayerArmAim.DriveTo(팔)와 FishingLine.DriveWeight(찌)에 매 프레임 전달한다.
+    /// - 시작할 때 스킬의 SpCost만큼 SP를 쓴다(PlayerCharacter.TrySpendSP). 모자라면 시작하지 않는다. 플레이어에 캐릭터가 없으면 공짜다.
     /// - 칸을 비우면 그 버튼은 원래 기능(좌클릭 순간 가속, 우클릭 빠른 스윙)으로 돌아간다.
     /// 플레이어가 아니라 찌에 붙인다. 나중에 물고기마다 다른 스킬을 가질 수 있게 하기 위해서다.
     /// </summary>
@@ -31,6 +33,7 @@ namespace Fishwing.Weapon
         private FishingLine line; // 찌. 자세를 전달하고 바닥에 박힌 알림을 받는다
         private WeightHitter hitter; // 때리기 판정. 스킬의 힘과 충격파를 전달한다
         private PlayerArmAim arm; // 팔. 자세를 전달하고 마우스 각도를 읽는다
+        private PlayerCharacter character; // SP를 쓸 캐릭터. 캐릭터를 붙이지 않은 예전 씬이면 null
         private PlayerInputReader input; // 좌클릭, 우클릭, Z/X를 읽어 오는 곳
         private readonly float[] request = new float[2]; // 칸마다 클릭을 기억하는 남은 시간(초)
         private readonly float[] cooldownLeft = new float[2]; // 칸마다 다시 쓸 수 있을 때까지 남은 시간(초)
@@ -65,6 +68,7 @@ namespace Fishwing.Weapon
                 enabled = false; // 원인은 FishingLine이 이미 에러로 알렸다
                 return;
             }
+            character = arm.GetComponent<PlayerCharacter>();
             input = arm.GetComponent<PlayerInputReader>();
             input.SkillPressed += SwapSkill;
             line.Landed += OnLanded;
@@ -134,7 +138,7 @@ namespace Fishwing.Weapon
 
         #region TryBegin - 스킬 시작
         /// <summary>
-        /// 클릭을 기억하고 있고 재사용 시간이 끝난 칸의 스킬을 시작한다. 진행 중인 스킬이 없을 때 LateUpdate가 호출한다.
+        /// 클릭을 기억하고 있고 재사용 시간이 끝난 칸의 스킬을 SP를 쓰고 시작한다. SP가 모자라면 건너뛴다. 진행 중인 스킬이 없을 때 LateUpdate가 호출한다.
         /// 이유: 지금 팔 각도와 찌 위치를 시작점으로 기억해야 어떤 자세에서 눌러도 팔과 찌가 튀지 않는다.
         /// </summary>
         private void TryBegin()
@@ -143,6 +147,7 @@ namespace Fishwing.Weapon
             {
                 MaceSkill skill = slot == 0 ? leftSkill : rightSkill; // 이 칸에 든 스킬
                 if (skill == null || request[slot] <= 0f || cooldownLeft[slot] > 0f) continue;
+                if (character != null && !character.TrySpendSP(skill.SpCost)) continue; // 다른 조건을 모두 통과한 뒤에 써야 SP만 빠지는 일이 없다
                 current = skill;
                 currentSlot = slot;
                 request[slot] = 0f;
@@ -216,8 +221,8 @@ namespace Fishwing.Weapon
             if (!showLabel) return;
             var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45) }; // 해상도에 맞춘 글자 크기
             style.normal.textColor = Color.black; // 배경이 밝은 하늘색이라 검정이 잘 보인다
-            string left = leftSkill != null ? leftSkill.DisplayName : "순간 가속"; // 1번 칸 이름
-            string right = rightSkill != null ? rightSkill.DisplayName : "빠른 스윙"; // 2번 칸 이름
+            string left = leftSkill != null ? $"{leftSkill.DisplayName} (SP {leftSkill.SpCost:0})" : "순간 가속"; // 1번 칸 이름
+            string right = rightSkill != null ? $"{rightSkill.DisplayName} (SP {rightSkill.SpCost:0})" : "빠른 스윙"; // 2번 칸 이름
             GUI.Label(new Rect(16f, 12f, Screen.width, style.fontSize * 5f), $"좌클릭: {left}  (Z로 바꾸기)\n우클릭: {right}  (X로 바꾸기)\n줄 길이: {line.RopeLength:F1}  (스크롤로 조절, 속도 보정 {hitter.LengthSpeedBonus * 100f:0}%)", style);
         }
         #endregion

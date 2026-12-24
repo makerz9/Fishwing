@@ -9,7 +9,8 @@ namespace Fishwing.Character
     /// 플레이어 캐릭터의 공용 부모. 피아, 원양, 부부가 상속받는다.
     /// 지금까지 만든 이동(PlayerController2D), 휘두르기(PlayerArmAim), 피격(PlayerHurt)을 모든 캐릭터가 같이 쓰게 묶는다.
     /// 그 코드를 여기로 옮기지 않고 컴포넌트째 쓰는 이유: 맞춰 둔 조작감과 씬에 저장된 Inspector 값이 그대로 남는다.
-    /// 스탯은 PlayerStats 칸의 데이터에서 읽는다. 칸이 비어 있으면 defaultMaxHP를 쓴다.
+    /// SP(스테미나)도 여기서 관리한다. 달리기와 스킬(MaceSkillSlots)이 쓰고, 안 쓴 지 spRegenDelay초가 지나면 다시 찬다.
+    /// 스탯은 PlayerStats 칸의 데이터에서 읽는다. 칸이 비어 있으면 아래 default 값을 쓴다.
     /// </summary>
     [RequireComponent(typeof(PlayerController2D), typeof(PlayerArmAim), typeof(PlayerHurt))]
     [RequireComponent(typeof(PlayerStats), typeof(PlayerInputReader))]
@@ -17,14 +18,28 @@ namespace Fishwing.Character
     {
         [Tooltip("PlayerStats 칸이 비어 있을 때 쓰는 최대 체력")]
         [SerializeField, Min(1f)] private float defaultMaxHP = 100f; // 데이터 없이 시험할 때도 시작하자마자 쓰러지지 않게
+        [Tooltip("PlayerStats 칸이 비어 있을 때 쓰는 최대 SP")]
+        [SerializeField, Min(1f)] private float defaultMaxSP = 100f; // 데이터 없이 시험할 때도 달리고 스킬을 쓸 수 있게
+        [Tooltip("PlayerStats 칸이 비어 있을 때 1초에 회복하는 SP")]
+        [SerializeField, Min(0f)] private float defaultSpRegen = 10f; // PlayerData의 기본값과 같다
+        [Tooltip("달리는 동안 1초에 쓰는 SP")]
+        [SerializeField, Min(0f)] private float runCostPerSecond = 15f; // SP 100이면 약 7초 달린다
+        [Tooltip("SP를 마지막으로 쓴 뒤 다시 차기 시작할 때까지 시간(초)")]
+        [SerializeField, Min(0f)] private float spRegenDelay = 1f; // 바로 차면 쉬지 않고 계속 쓸 수 있어서 SP가 의미 없어진다
+        [Tooltip("화면 왼쪽 아래에 체력과 SP 막대를 보여줄지")]
+        [SerializeField] private bool showBars = true; // 정식 UI를 만들기 전까지 값을 눈으로 확인하려고
         [Tooltip("F 키로 상호작용할 수 있는 거리(유닛)")]
         [SerializeField, Min(0f)] private float interactRadius = 1.5f; // 바로 옆에 붙지 않아도 말을 걸 수 있게
 
+        private const float DeniedFlashTime = 0.3f; // SP가 모자랄 때 막대가 빨갛게 보이는 시간(초)
         private const float TestDamage = 10f; // Inspector 메뉴로 맞아 볼 때의 데미지
 
         private PlayerStats stats; // 캐릭터 데이터를 넣는 칸
         private PlayerHurt hurt; // 밀려남, 깜빡임, 무적 시간을 맡는 곳
         private PlayerInputReader input; // F 키 알림을 받는 곳
+        private float sinceSpent; // SP를 마지막으로 쓴 뒤 지난 시간(초)
+        private float deniedLeft; // SP 막대를 빨갛게 보일 남은 시간(초)
+        private bool exhausted; // 달리다 SP가 바닥났는지. Shift를 뗄 때까지 다시 달리지 못한다
         private ContactFilter2D interactFilter; // 상호작용 대상을 찾는 조건
         private readonly Collider2D[] near = new Collider2D[16]; // 주변 검사 결과 재사용 배열
 
@@ -36,11 +51,14 @@ namespace Fishwing.Character
 
         public override float MaxHP => Data != null ? Data.MaxHP : defaultMaxHP;
         protected override float HpRegen => Data != null ? Data.HpRegen : 0f;
+        public float CurrentSP { get; private set; } // 지금 SP. TrySpendSP와 달리기로만 줄어든다
+        public float MaxSP => Data != null ? Data.MaxSP : defaultMaxSP;
+        private float SpRegen => Data != null ? Data.SpRegen : defaultSpRegen;
         public float AttackPower => Data != null ? Data.AttackPower : 0f; // 0이면 무기 데미지만 들어간다
 
         #region Awake - 공용 컴포넌트 찾기
         /// <summary>
-        /// 공용 컴포넌트를 찾고, 넣은 데이터가 이 캐릭터의 것인지 확인한 뒤 체력을 채운다. Unity가 시작할 때 한 번 호출한다.
+        /// 공용 컴포넌트를 찾고, 넣은 데이터가 이 캐릭터의 것인지 확인한 뒤 체력과 SP를 채운다. Unity가 시작할 때 한 번 호출한다.
         /// base.Awake()를 마지막에 부르는 이유: stats를 찾은 뒤라야 데이터의 최대 체력으로 채울 수 있다.
         /// </summary>
         protected override void Awake()
@@ -54,7 +72,81 @@ namespace Fishwing.Character
 
             if (Data != null && Data.Id != DataId)
                 Debug.LogWarning($"{GetType().Name}(id {DataId})에 다른 캐릭터의 데이터가 들어 있습니다: {Data.DisplayName}(id {Data.Id})", this);
+            CurrentSP = MaxSP;
             base.Awake();
+        }
+        #endregion
+
+        #region Update - 회복과 달리기
+        /// <summary>
+        /// 체력 회복(CharacterBase)에 더해 달리기와 SP 회복을 처리한다. Unity가 매 프레임 호출한다.
+        /// 이유: 달리기를 먼저 해야 이번 프레임에 SP를 썼는지 알고 회복할지 정할 수 있다.
+        /// </summary>
+        protected override void Update()
+        {
+            base.Update();
+            deniedLeft -= Time.deltaTime;
+            UpdateRun(Time.deltaTime);
+            RegenSP(Time.deltaTime);
+        }
+        #endregion
+
+        #region UpdateRun - 달리기
+        /// <summary>
+        /// Shift를 누른 채 움직이면 SP를 쓰며 달린다. 속도는 PlayerController2D가 Running을 보고 바꾼다. Update가 호출한다.
+        /// 멈춰 서서 Shift만 누르면 SP를 쓰지 않는다.
+        /// exhausted가 필요한 이유: 없으면 Shift를 누르고 있는 동안 SP가 조금 찰 때마다 한순간씩 달려서 덜컥거린다.
+        /// </summary>
+        private void UpdateRun(float dt)
+        {
+            if (!input.RunHeld) exhausted = false;
+            bool running = input.RunHeld && !exhausted && CurrentSP > 0f && Mathf.Abs(input.MoveX) > 0.01f;
+            Movement.Running = running;
+            if (!running) return;
+            SpendSP(runCostPerSecond * dt);
+            if (CurrentSP <= 0f) exhausted = true;
+        }
+        #endregion
+
+        #region RegenSP - SP 회복
+        /// <summary>
+        /// SP를 안 쓴 지 spRegenDelay초가 지났으면 조금씩 채운다. Update가 호출한다.
+        /// 이유: Mathf.Min으로 최대치를 막으므로 플레이 중에 최대 SP가 작은 캐릭터로 바꿔도 맞춰진다.
+        /// </summary>
+        private void RegenSP(float dt)
+        {
+            float amount = sinceSpent >= spRegenDelay ? SpRegen * dt : 0f; // 이번 프레임에 찰 양
+            sinceSpent += dt;
+            CurrentSP = Mathf.Min(MaxSP, CurrentSP + amount);
+        }
+        #endregion
+
+        #region TrySpendSP - 스킬에 SP 쓰기
+        /// <summary>
+        /// SP가 amount 이상 있으면 쓰고 true, 모자라면 쓰지 않고 false를 돌려준다. MaceSkillSlots가 스킬을 시작할 때 호출한다.
+        /// 이유: 확인과 쓰기를 한 함수에서 해야, 부르는 쪽이 확인을 빠뜨려 SP가 음수가 되는 일이 없다.
+        /// </summary>
+        public bool TrySpendSP(float amount)
+        {
+            if (CurrentSP < amount)
+            {
+                deniedLeft = DeniedFlashTime;
+                return false;
+            }
+            if (amount > 0f) SpendSP(amount); // 공짜 스킬이 회복을 멈추지 않게
+            return true;
+        }
+        #endregion
+
+        #region SpendSP - SP 줄이기
+        /// <summary>
+        /// SP를 줄이고 회복을 기다리는 시간을 처음부터 다시 센다. 달리기와 TrySpendSP가 호출한다.
+        /// 이유: SP를 쓰는 곳이 모두 여기를 지나야 "마지막으로 쓴 때"가 틀리지 않는다.
+        /// </summary>
+        private void SpendSP(float amount)
+        {
+            CurrentSP = Mathf.Max(0f, CurrentSP - amount);
+            sinceSpent = 0f;
         }
         #endregion
 
@@ -67,9 +159,13 @@ namespace Fishwing.Character
 
         #region OnDisable - F 키 구독 해제
         /// <summary>
-        /// 꺼질 때 연결을 푼다. 이유: OnEnable과 짝을 맞춰야 껐다 켤 때 한 번 눌러 두 번 실행되지 않는다.
+        /// 꺼질 때 연결을 풀고 달리기를 멈춘다. 이유: OnEnable과 짝을 맞춰야 껐다 켤 때 한 번 눌러 두 번 실행되지 않는다.
         /// </summary>
-        protected virtual void OnDisable() => input.InteractPressed -= OnInteract;
+        protected virtual void OnDisable()
+        {
+            input.InteractPressed -= OnInteract;
+            Movement.Running = false; // 켜진 채 남으면 SP를 쓰지 않고 계속 달린다
+        }
         #endregion
 
         #region TryReact - 맞는 반응
@@ -82,13 +178,14 @@ namespace Fishwing.Character
 
         #region OnDied - 다시 시작
         /// <summary>
-        /// 시작 위치로 돌아가 체력을 채우고 다시 일어난다. CharacterBase가 체력이 0일 때 호출한다.
+        /// 시작 위치로 돌아가 체력과 SP를 채우고 다시 일어난다. CharacterBase가 체력이 0일 때 호출한다.
         /// 이유: 게임 오버 화면이 아직 없어서, 물에 빠졌을 때와 같은 방식으로 이어서 시험할 수 있게 한다.
         /// </summary>
         protected override void OnDied()
         {
             Movement.Respawn();
             Revive();
+            CurrentSP = MaxSP;
         }
         #endregion
 
@@ -114,6 +211,41 @@ namespace Fishwing.Character
                 closest = target;
             }
             if (closest != null) closest.Interact(this);
+        }
+        #endregion
+
+        #region OnGUI - 체력과 SP 막대
+        /// <summary>
+        /// 화면 왼쪽 아래에 체력과 SP를 막대로 보여준다. showBars가 켜져 있을 때 Unity가 호출한다.
+        /// 이유: 정식 UI를 만들기 전이라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 그린다. 왼쪽 위에는 스킬 안내가 있다.
+        /// </summary>
+        private void OnGUI()
+        {
+            if (!showBars) return;
+            float height = Mathf.Max(14f, Screen.height / 40f); // 막대 높이. 해상도에 맞춘다
+            float top = Screen.height - height * 2.5f - 16f; // 체력 막대의 위쪽 위치
+            DrawBar(top, height, "HP", CurrentHP, MaxHP, new Color(0.85f, 0.25f, 0.25f));
+            DrawBar(top + height * 1.25f, height, "SP", CurrentSP, MaxSP, deniedLeft > 0f ? Color.red : new Color(0.2f, 0.6f, 0.9f));
+        }
+        #endregion
+
+        #region DrawBar - 막대 하나 그리기
+        /// <summary>
+        /// 어두운 바탕 위에 남은 비율만큼 색을 채우고 숫자를 적는다. OnGUI가 호출한다.
+        /// 이유: 체력과 SP의 모양이 같아서 한 번만 쓴다. GUI.color는 다음에 그리는 것에도 남으므로 끝에 되돌린다.
+        /// </summary>
+        private static void DrawBar(float top, float height, string label, float value, float max, Color color)
+        {
+            var rect = new Rect(16f, top, height * 12f, height); // 막대 전체 자리
+            Color before = GUI.color; // 되돌릴 원래 색
+            GUI.color = new Color(0f, 0f, 0f, 0.6f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(value / max), rect.height), Texture2D.whiteTexture);
+            GUI.color = before;
+            var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(height * 0.7f), alignment = TextAnchor.MiddleCenter, padding = new RectOffset() };
+            style.normal.textColor = Color.white;
+            GUI.Label(rect, $"{label} {value:0}/{max:0}", style);
         }
         #endregion
 

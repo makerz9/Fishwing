@@ -14,5 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: "\uCC0C\uB974\uAE30"
   cooldown: 0.25
+  spCost: 10
   hitPower: 1.2
   trailColor: {r: 0.3, g: 0.8, b: 1, a: 0.95}
