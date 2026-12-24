@@ -254,7 +254,7 @@ namespace Fishwing.Enemy
 
         #region TouchPlayer - 몸으로 들이받기
         /// <summary>
-        /// 몸이 플레이어에 닿았으면 AttackPower만큼 데미지를 주고 knock 속도로 밀어낸다. 자식의 Act가 공격하는 동안 호출한다.
+        /// 몸이 플레이어에 닿았으면 DamageCalculator.Touch가 계산한 데미지(지금은 AttackPower 그대로)를 주고 knock 속도로 밀어낸다. 자식의 Act가 공격하는 동안 호출한다.
         /// 매 틱 불러도 된다. 무적 시간(PlayerHurt)에는 플레이어 쪽에서 무시한다.
         /// 이유: 몸끼리 충돌은 꺼 두었으므로 충돌체 사이 거리로 닿았는지 잰다.
         /// 플레이어에 캐릭터(피아 등)가 붙어 있지 않으면 체력이 없으므로 예전처럼 밀어내기만 한다.
@@ -262,7 +262,7 @@ namespace Fishwing.Enemy
         protected void TouchPlayer(Vector2 knock)
         {
             if (playerCollider == null || Shape.Distance(playerCollider).distance > TouchDistance) return;
-            if (playerHealth != null) playerHealth.TakeDamage(AttackPower, knock);
+            if (playerHealth != null) playerHealth.TakeDamage(DamageCalculator.Touch(this), knock);
             else if (playerHurt != null) playerHurt.TryHurt(knock);
         }
         #endregion

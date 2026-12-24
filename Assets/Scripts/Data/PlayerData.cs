@@ -6,7 +6,7 @@ namespace Fishwing.Data
     /// 플레이어 한 종류의 기본 스탯(표 1000번대: 피아, 원양, 부부). CSV 한 줄이 에셋 하나가 된다.
     /// 시작할 때 정해져 있고 플레이 중에 변하지 않는 값만 둔다. 지금 체력, 지금 SP, 지금 경험치는 여기 넣지 않는다.
     /// 이유: 에셋은 플레이 중에 바꾼 값이 에디터에 그대로 남아서, 다음 플레이가 깎인 체력으로 시작하게 된다.
-    /// CsvDataImporter가 Apply로 값을 채운다. 플레이어의 PlayerStats 칸에 넣으면 PlayerController2D(이동 속도, 점프)와 PlayerArmAim(휘두르는 힘)이 읽는다. 체력, SP, 달리는 속도는 PlayerCharacter를 통해 쓰인다. 공격력은 아직 데미지에 더하지 않는다.
+    /// CsvDataImporter가 Apply로 값을 채운다. 플레이어의 PlayerStats 칸에 넣으면 PlayerController2D(이동 속도, 점프)와 PlayerArmAim(휘두르는 힘)이 읽는다. 체력, SP, 달리는 속도는 PlayerCharacter를 통해 쓰인다. 공격력은 DamageCalculator가 무기 데미지에 더한다.
     /// </summary>
     [CreateAssetMenu(menuName = "Fishwing/데이터/플레이어", fileName = "Player")]
     public class PlayerData : ScriptableObject
@@ -26,7 +26,7 @@ namespace Fishwing.Data
 
         [Header("공격")]
         [Tooltip("무기 데미지에 더하는 값")]
-        [SerializeField] private float attackPower = 0f; // 데미지 = (attackPower + 무기 데미지) x 배율
+        [SerializeField] private float attackPower = 0f; // 데미지 = (attackPower + 무기 데미지) x 배율 x 치명타
         [Tooltip("휘두르는 힘. 클수록 쉽고 빠르게 휘두른다. 200 = 지금 조작감")]
         [SerializeField] private float swingForce = 200f; // PlayerArmAim의 tipAcceleration(200)과 같은 값. 200의 몇 배인지가 팔 힘이 된다. FishingLine의 swingForce(줄을 펴는 힘, 180)와는 다른 값이다
 
