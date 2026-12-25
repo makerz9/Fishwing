@@ -16,6 +16,7 @@ MonoBehaviour:
   displayName: blowfish
   type: 1
   image: {fileID: 4409285062172848061, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  abilityKind: 1
   damage: 5
   criticalChance: 10
   criticalMultiplier: 200

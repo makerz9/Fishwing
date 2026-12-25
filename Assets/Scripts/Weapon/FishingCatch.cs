@@ -2,7 +2,9 @@ using Fishwing.CameraSystem;
 using Fishwing.Character;
 using Fishwing.Combat;
 using Fishwing.Data;
+using Fishwing.GameFlow;
 using Fishwing.Player;
+using Fishwing.UI;
 using UnityEngine;
 
 namespace Fishwing.Weapon
@@ -13,8 +15,9 @@ namespace Fishwing.Weapon
     ///   휘둘러서 잔상(흰색, 주황색)이 나올 때만 낚인다. 살짝 닿거나 물고기가 와서 부딪힌 것은 무시한다.
     /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. 빨간 바가 오른쪽에서 왼쪽으로 차오르고, A/D를 번갈아 연타하면 밀어낸다.
     ///   빨간 바가 다 차면 실패(물고기는 하던 대로 다시 움직인다), 다 밀어내면 성공.
-    /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다.
+    /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
     /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
+    /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
     /// - 상점(Shop): 산 물고기는 Take로 바로 붙이고, Repair로 고치고, Release로 판다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
     /// </summary>
@@ -76,6 +79,7 @@ namespace Fishwing.Weapon
         private FishingLine line; // 찌 물리. 힘겨루기 동안 Pin으로 붙잡는다
         private WeightHitter hitter; // 때리기. 빈 찌일 때 끈다
         private MaceSkillSlots slots; // 스킬. 빈 찌일 때 끈다
+        private FishTraits traits; // 계열 특성(충격파 등)과 물고기별 능력. 물고기를 들고 놓을 때 알려 준다
         private LineRenderer lineRenderer; // 부서지는 연출이 빌려 쓸 재질을 가진 줄
         private SpriteRenderer bobberSprite; // 찌 네모 그림
         private CircleCollider2D bobberCircle; // 찌 크기. 낚는 판정 반지름
@@ -110,6 +114,8 @@ namespace Fishwing.Weapon
         public string HeldName => HasFish ? fish.DisplayName : ""; // 든 물고기의 한글 이름
         public float Durability => durability; // 든 물고기에 남은 내구도
 
+        public event System.Action<IFishable> Caught; // 물고기를 낚아 무기로 들었다고 알림. FirstCatchReveal이 첫 획득 화면을 띄운다
+
         #region Awake - 컴포넌트 찾기
         /// <summary>
         /// 같은 찌에 붙은 컴포넌트를 찾는다. Unity가 시작할 때 한 번 호출한다.
@@ -119,9 +125,12 @@ namespace Fishwing.Weapon
             line = GetComponent<FishingLine>();
             hitter = GetComponent<WeightHitter>();
             slots = GetComponent<MaceSkillSlots>();
+            traits = GetComponent<FishTraits>();
+            if (traits == null && hitter != null) traits = gameObject.AddComponent<FishTraits>(); // 씬에 안 붙였어도 능력이 나오게. 값을 저장하려면 직접 붙인다
             lineRenderer = GetComponent<LineRenderer>();
             bobberSprite = GetComponent<SpriteRenderer>();
             bobberCircle = GetComponent<CircleCollider2D>();
+            if (!TryGetComponent(out FirstCatchReveal _)) gameObject.AddComponent<FirstCatchReveal>(); // 씬에 아직 안 붙였어도 첫 획득 화면이 나오게. 값을 저장하려면 메뉴로 붙인다
             filter = new ContactFilter2D { useTriggers = true }; // 낚을 수 없는 트리거는 TryHook이 IFishable로 거른다
             white = Texture2D.whiteTexture;
         }
@@ -145,6 +154,7 @@ namespace Fishwing.Weapon
             character = arm.GetComponent<PlayerCharacter>();
             cameraFollow = FindAnyObjectByType<CameraFollow2D>();
             if (player != null) player.Respawned += OnRespawned;
+            if (traits != null) traits.Exploded += OnExploded;
             input.InteractPressed += OnInteract;
             if (hitter != null)
             {
@@ -163,6 +173,7 @@ namespace Fishwing.Weapon
         private void OnDestroy()
         {
             if (player != null) player.Respawned -= OnRespawned;
+            if (traits != null) traits.Exploded -= OnExploded;
             if (hitter != null) hitter.Struck -= OnStruck;
             if (input != null)
             {
@@ -269,7 +280,11 @@ namespace Fishwing.Weapon
             if (cameraFollow != null) cameraFollow.ZoomTo(hook, zoomSize);
 
             if (red >= 1f) Escape();
-            else if (red <= 0f) Catch();
+            else if (red <= 0f)
+            {
+                RunRecord.AddCatch(); // 게임오버 화면의 "낚은 물고기". Catch에 두면 상점에서 산 물고기(Take)까지 세어 버린다
+                Catch();
+            }
         }
         #endregion
 
@@ -316,6 +331,7 @@ namespace Fishwing.Weapon
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
             SetArmed(true);
+            Caught?.Invoke(fish); // 무기 준비가 모두 끝난 뒤에 알린다
         }
         #endregion
 
@@ -362,6 +378,7 @@ namespace Fishwing.Weapon
                 hitter.SetHeldBody(held.HeadReach, held.BodyRadius); // 표가 없어도 몸은 있으므로 늘 넘긴다
             }
             line.SetHeldFish(held.PointsOutward, held.HeadReach, data != null ? Mathf.Pow(Mathf.Max(0f, data.Weight), weightFeel) : 1f);
+            if (traits != null) traits.Equip(held);
             wearsOut = data != null;
             durability = data != null ? data.MaxHp : 0f; // 힘겨루기 전에 때려서 깎은 체력과 상관없이 새것으로 시작한다
         }
@@ -372,7 +389,7 @@ namespace Fishwing.Weapon
         /// 내구도를 wearPerHit만큼 깎는다. 무기가 대상을 때릴 때마다 WeightHitter.Struck에서 호출된다. 바닥이나 벽에 닿은 것은 때린 것이 아니라서 닳지 않는다.
         /// 여기서 바로 부수지 않는 이유: WeightHitter가 아직 다른 대상을 때리는 중일 수 있다. 부수는 것은 다음 Update의 BreakIfWornOut이 한다.
         /// </summary>
-        private void OnStruck()
+        private void OnStruck(Strike strike)
         {
             if (state == State.Holding && wearsOut) durability = Mathf.Max(0f, durability - wearPerHit);
         }
@@ -392,6 +409,18 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region OnExploded - 터져서 사라지기
+        /// <summary>
+        /// 복어가 터지면 내구도가 남았어도 바로 없애고 빈 찌로 돌아간다. FishTraits.Exploded에서 호출된다.
+        /// 다 닳았을 때(BreakIfWornOut)와 달리 스킬이 끝나기를 기다리지 않는다. 이유: 터진 복어가 손에 남아 있으면 이상하므로 스킬부터 끊고 놓는다.
+        /// </summary>
+        private void OnExploded()
+        {
+            if (slots != null) slots.Cancel();
+            Release();
+        }
+        #endregion
+
         #region EndFight - 힘겨루기 정리
         /// <summary>
         /// 이동 잠금과 줌을 푼다. 힘겨루기가 어떻게 끝나든 호출한다.
@@ -405,13 +434,14 @@ namespace Fishwing.Weapon
 
         #region Release - 물고기 놓기
         /// <summary>
-        /// 들고 있는 물고기를 없애고 무기 값을 되돌려 빈 찌로 돌아간다. F(시험용)나 Inspector 메뉴로, 또는 다 닳았을 때 BreakIfWornOut이 부른다. 스킬을 쓰는 중에는 놓지 않는다.
+        /// 들고 있는 물고기를 없애고 무기 값을 되돌려 빈 찌로 돌아간다. F(시험용)나 Inspector 메뉴로, 또는 다 닳았을 때 BreakIfWornOut이, 복어가 터졌을 때 OnExploded가 부른다. 스킬을 쓰는 중에는 놓지 않는다.
         /// 이유: 스킬 도중에 스킬을 끄면 다음에 켤 때 끊긴 스킬이 이어진다.
         /// </summary>
         [ContextMenu("물고기 놓기")]
         public void Release()
         {
             if (state != State.Holding || (slots != null && slots.IsActive)) return;
+            if (traits != null) traits.Unequip(); // 물고기가 사라지기 전에 능력부터 되돌린다
             if (fishBody != null) Destroy(fishBody.gameObject);
             fish = null;
             fishBody = null;
@@ -479,7 +509,7 @@ namespace Fishwing.Weapon
             var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45) };
             style.normal.textColor = Color.black;
             string text = state == State.Holding
-                ? $"물고기 무기: {fish?.DisplayName}" + (wearsOut ? $"  내구도 {durability:0.#}/{fish?.WeaponData.MaxHp:0.#}" : "") + (releaseWithInteract ? "  (F로 놓기)" : "")
+                ? $"물고기 무기: {fish?.DisplayName}" + (wearsOut ? $"  내구도 {durability:0.#}/{fish?.WeaponData.MaxHp:0.#}" : "") + (traits != null ? traits.Status : "") + (releaseWithInteract ? "  (F로 놓기)" : "")
                 : "빈 찌: 휘둘러서 적을 맞히면 낚시" + (emptyCanAttack ? "" : "  (스킬 없음)");
             float top = slots != null && slots.enabled ? style.fontSize * 4.2f : 0f; // 스킬 안내가 보이면 그 아래에
             GUI.Label(new Rect(16f, 12f + top, Screen.width, style.fontSize * 1.6f), text, style);

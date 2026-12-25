@@ -2010,7 +2010,7 @@ MonoBehaviour:
     chance: 5
   - prefab: {fileID: 1184672039, guid: c7bb74d2164152f1af455d08fa6b5602, type: 3}
     chance: 15
-  spawnInterval: {x: 8, y: 10}
+  spawnInterval: {x: 3, y: 5}
   spawnOnStart: 1
   maxAlive: 5
   spawnRangeX: {x: -17, y: 17}

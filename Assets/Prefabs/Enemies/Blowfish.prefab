@@ -144,6 +144,17 @@ MonoBehaviour:
   leapKnock: 12
   groundKnock: {x: 8, y: 6}
   flashColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  swellFrames:
+  - {fileID: 4409285062172848061, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: 3105844677766271844, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: 2551355525674709613, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: -6189775817698279143, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: -5742416285312624552, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: 816779178054815441, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: -5102371573793691905, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: -3552703667890985699, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: -2582339586874272769, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
+  - {fileID: 3104686876753893079, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
 --- !u!70 &1184672041
 CapsuleCollider2D:
   m_ObjectHideFlags: 0

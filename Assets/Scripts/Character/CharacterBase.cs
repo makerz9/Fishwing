@@ -18,8 +18,11 @@ namespace Fishwing.Character
         public float CurrentHP { get; private set; } // 지금 체력. private set이라 자식도 TakeDamage, Heal, Revive로만 바꾼다
         public bool IsDead { get; private set; } // 쓰러졌는지. 쓰러진 뒤 또 맞거나 회복하지 않게 막는다
 
-        public event Action<float> Damaged; // 맞은 순간 받은 데미지와 함께 알림. 체력 바, 효과음 연결용 (아직 구독하는 곳 없음)
-        public event Action Died; // 쓰러진 순간 알림. 게임 오버 화면 연결용 (아직 구독하는 곳 없음)
+        protected DamageSource LastSource { get; private set; } // 마지막으로 맞은 공격. 쓰러졌을 때 죽은 이유가 된다
+        protected float LastDamage { get; private set; } // 그 공격의 데미지
+
+        public event Action<float> Damaged; // 맞은 순간 받은 데미지와 함께 알림. PlayerCharacter가 받은 데미지를 기록할 때 쓴다. 체력 바, 효과음도 여기에 연결하면 된다
+        public event Action Died; // 쓰러진 순간 알림. 효과음 연결용 (아직 구독하는 곳 없음)
 
         #region Awake - 체력 채우기
         /// <summary>
@@ -41,10 +44,13 @@ namespace Fishwing.Character
         /// <summary>
         /// 체력을 깎고, 0이 되면 쓰러진다. 때리는 쪽이 IDamageable을 통해 호출한다.
         /// 정말 맞았는지는 자식의 TryReact가 정한다. 이유: 순서(확인 > 반응 > 체력 > 쓰러짐)는 모두 같고 맞는 모습만 다르다.
+        /// source(누가 어떻게 때렸는지)를 기억해 두는 이유: 쓰러진 뒤에 OnDied가 죽은 이유로 읽는다.
         /// </summary>
-        public bool TakeDamage(float damage, Vector2 knock)
+        public bool TakeDamage(float damage, Vector2 knock, DamageSource source = default)
         {
             if (IsDead || !TryReact(knock)) return false;
+            LastSource = source;
+            LastDamage = damage;
             CurrentHP = Mathf.Max(0f, CurrentHP - Mathf.Max(0f, damage)); // 음수 데미지가 회복이 되지 않게
             Damaged?.Invoke(damage);
             if (CurrentHP <= 0f) Die();
@@ -86,7 +92,7 @@ namespace Fishwing.Character
 
         #region OnDied - 쓰러진 뒤 할 일
         /// <summary>
-        /// 쓰러진 뒤에 할 일을 자식이 정한다. 플레이어는 시작 위치에서 다시 일어나고, 적은 사라지면 된다. Die가 호출한다.
+        /// 쓰러진 뒤에 할 일을 자식이 정한다. 플레이어는 게임오버 화면으로 넘어가고, 적은 사라지면 된다. Die가 호출한다.
         /// abstract인 이유: 빠뜨리면 체력이 0인 채 돌아다니므로, 반드시 만들게 한다.
         /// </summary>
         protected abstract void OnDied();
@@ -94,7 +100,7 @@ namespace Fishwing.Character
 
         #region Revive - 다시 일어나기
         /// <summary>
-        /// 체력을 가득 채우고 다시 움직이게 한다. PlayerCharacter의 OnDied가 호출한다.
+        /// 체력을 가득 채우고 다시 움직이게 한다. 게임오버 씬을 열 수 없을 때 PlayerCharacter가 호출한다.
         /// 이유: Heal은 쓰러진 캐릭터를 회복시키지 않으므로 일으키는 함수가 따로 필요하다.
         /// </summary>
         protected void Revive()

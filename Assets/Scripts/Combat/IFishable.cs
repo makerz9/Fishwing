@@ -42,5 +42,8 @@ namespace Fishwing.Combat
 
         /// <summary>낚였다. 몬스터로서의 동작을 모두 멈추고 holder(찌)의 자식이 되어 무기가 된다. forwardAngle은 찌 그림의 앞 방향 보정(도)</summary>
         void BecomeWeapon(Transform holder, float forwardAngle);
+
+        /// <summary>무기로 든 동안 부푼 정도(0 = 평소, 1 = 최대)를 정한다. 그림과 HeadReach, BodyRadius가 같이 커진다. 복어의 능력(FishTraits)이 부른다</summary>
+        void SetSwell(float amount);
     }
 }

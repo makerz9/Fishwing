@@ -16,6 +16,7 @@ MonoBehaviour:
   displayName: hammerhead
   type: 1
   image: {fileID: 1654512335832346854, guid: 747255885fc8c4b408da1d8955c7c294, type: 3}
+  abilityKind: 2
   damage: 30
   criticalChance: 10
   criticalMultiplier: 200

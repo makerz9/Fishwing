@@ -1,5 +1,6 @@
 using Fishwing.Combat;
 using Fishwing.Data;
+using Fishwing.GameFlow;
 using UnityEngine;
 
 namespace Fishwing.Economy
@@ -46,9 +47,14 @@ namespace Fishwing.Economy
 
         #region Earn - 골드 받기
         /// <summary>
-        /// 골드를 더한다. EarnFromKill과 상점의 판매가 호출한다.
+        /// 골드를 더하고, 게임오버 화면의 "번 골드"(RunRecord)에도 적는다. EarnFromKill과 상점의 판매가 호출한다.
         /// </summary>
-        public void Earn(int amount) => Gold += Mathf.Max(0, amount); // 음수로 불러 돈이 줄어들지 않게
+        public void Earn(int amount)
+        {
+            amount = Mathf.Max(0, amount); // 음수로 불러 돈이 줄어들지 않게
+            Gold += amount;
+            RunRecord.AddExtra("번 골드", amount);
+        }
         #endregion
 
         #region TrySpend - 골드 쓰기

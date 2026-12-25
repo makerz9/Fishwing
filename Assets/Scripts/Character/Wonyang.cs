@@ -8,5 +8,6 @@ namespace Fishwing.Character
     public class Wonyang : PlayerCharacter
     {
         protected override int DataId => 1001; // 표에서 원양의 번호
+        public override string DisplayName => "원양"; // 표의 name은 영어라 한글 이름을 따로 둔다
     }
 }

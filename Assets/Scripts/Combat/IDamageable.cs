@@ -18,7 +18,7 @@ namespace Fishwing.Combat
         /// <summary>쓰러졌는지. true면 더 맞지 않는다</summary>
         bool IsDead { get; }
 
-        /// <summary>damage만큼 체력이 줄고 knock 속도로 밀려난다. 정말 맞았으면 true, 무적이거나 쓰러졌으면 false</summary>
-        bool TakeDamage(float damage, Vector2 knock);
+        /// <summary>damage만큼 체력이 줄고 knock 속도로 밀려난다. source는 누가 어떻게 때렸는지로, 게임오버 화면의 죽은 이유가 된다(생략하면 알 수 없음). 정말 맞았으면 true, 무적이거나 쓰러졌으면 false</summary>
+        bool TakeDamage(float damage, Vector2 knock, DamageSource source = default);
     }
 }
