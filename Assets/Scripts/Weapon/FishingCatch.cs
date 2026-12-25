@@ -2,6 +2,7 @@ using Fishwing.CameraSystem;
 using Fishwing.Combat;
 using Fishwing.Data;
 using Fishwing.Player;
+using Fishwing.UI;
 using UnityEngine;
 
 namespace Fishwing.Weapon
@@ -14,6 +15,7 @@ namespace Fishwing.Weapon
     ///   빨간 바가 다 차면 실패(물고기는 하던 대로 다시 움직인다), 다 밀어내면 성공.
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다.
     /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
+    /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
     /// </summary>
     [RequireComponent(typeof(FishingLine))]
@@ -103,6 +105,8 @@ namespace Fishwing.Weapon
         public bool HasFish => state == State.Holding; // 물고기를 들고 있는지
         public bool IsFighting => state == State.Fighting; // 힘겨루기 중인지
 
+        public event System.Action<IFishable> Caught; // 물고기를 낚아 무기로 들었다고 알림. FirstCatchReveal이 첫 획득 화면을 띄운다
+
         #region Awake - 컴포넌트 찾기
         /// <summary>
         /// 같은 찌에 붙은 컴포넌트를 찾는다. Unity가 시작할 때 한 번 호출한다.
@@ -115,6 +119,7 @@ namespace Fishwing.Weapon
             lineRenderer = GetComponent<LineRenderer>();
             bobberSprite = GetComponent<SpriteRenderer>();
             bobberCircle = GetComponent<CircleCollider2D>();
+            if (!TryGetComponent(out FirstCatchReveal _)) gameObject.AddComponent<FirstCatchReveal>(); // 씬에 아직 안 붙였어도 첫 획득 화면이 나오게. 값을 저장하려면 메뉴로 붙인다
             filter = new ContactFilter2D { useTriggers = true }; // 낚을 수 없는 트리거는 TryHook이 IFishable로 거른다
             white = Texture2D.whiteTexture;
         }
@@ -308,6 +313,7 @@ namespace Fishwing.Weapon
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
             SetArmed(true);
+            Caught?.Invoke(fish); // 무기 준비가 모두 끝난 뒤에 알린다
         }
         #endregion
 
