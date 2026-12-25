@@ -124,6 +124,20 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region Cancel - 스킬 끊기
+        /// <summary>
+        /// 쓰던 스킬을 그 자리에서 끝내고 재사용 시간을 건다. 복어가 터져 무기가 사라질 때 FishingCatch가 호출한다.
+        /// 이유: 스킬이 남은 채로 이 칸을 끄면 다음 물고기를 낚았을 때 끊긴 스킬이 이어진다. 팔과 찌는 매 프레임 불러야만 따라오므로 저절로 원래대로 돌아간다.
+        /// </summary>
+        public void Cancel()
+        {
+            if (current == null) return;
+            cooldownLeft[currentSlot] = current.Cooldown;
+            current = null;
+            hitter.Power = 1f;
+        }
+        #endregion
+
         #region UpdateRequest - 클릭 기억하기
         /// <summary>
         /// 버튼을 누르고 있으면 기억하는 시간을 다시 채우고, 재사용 시간을 줄인다. LateUpdate가 칸마다 호출한다.

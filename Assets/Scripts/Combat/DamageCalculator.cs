@@ -27,7 +27,7 @@ namespace Fishwing.Combat
 
     /// <summary>
     /// 데미지가 얼마인지 정하는 곳. 데미지 공식은 모두 여기에 둔다.
-    /// - 플레이어가 찌로 때릴 때(Swing): (공격력 + 무기 데미지) x 배율 x 치명타. WeightHitter가 부른다.
+    /// - 플레이어가 찌로 때릴 때(Swing): (공격력 + 무기 데미지 + 추가 데미지) x 배율 x 치명타. WeightHitter가 부른다.
     /// - 적이 몸으로 들이받을 때(Touch): 적의 공격력 x 치명타. EnemyBase가 부른다.
     /// 여기서는 계산만 하고, 체력을 깎는 일은 맞는 쪽의 CharacterBase.TakeDamage가 한다.
     /// 이름이 TakeDamage가 아닌 이유: CharacterBase에 같은 이름의 함수가 있어서, 캐릭터와 적 안에서 TakeDamage라고 쓰면 C#이 클래스가 아니라 그 함수로 읽는다.
@@ -41,13 +41,14 @@ namespace Fishwing.Combat
         /// <summary>
         /// 휘두르기, 스킬, 충격파로 때린 데미지를 계산한다. WeightHitter의 Hit이 대상 하나마다 부른다.
         /// attacker(플레이어 캐릭터)가 없으면 공격력 0, weapon(물고기 데이터)이 없으면 bareDamage에 치명타 없음으로 계산한다.
+        /// bonusDamage는 능력이 무기 데미지에 더하는 값이다(부푼 복어). 표의 값은 여러 마리가 같이 써서 고칠 수 없으므로 따로 받는다.
         /// multiplier는 속도 배율이다. 찌 속도와 줄 길이로 정해지므로 찌를 아는 WeightHitter가 구해서 넘긴다.
         /// 공격력을 배율보다 먼저 더하는 이유: 배율 뒤에 더하면 빠르게 휘두를수록 공격력의 몫이 작아져서 캐릭터 차이가 사라진다.
         /// </summary>
-        public static DamageResult Swing(IAttackable attacker, FishWeaponData weapon, float bareDamage, float multiplier)
+        public static DamageResult Swing(IAttackable attacker, FishWeaponData weapon, float bareDamage, float multiplier, float bonusDamage = 0f)
         {
             float attackPower = attacker != null ? attacker.AttackPower : 0f; // 캐릭터의 공격력
-            float weaponDamage = weapon != null ? weapon.Damage : bareDamage; // 무기의 데미지
+            float weaponDamage = (weapon != null ? weapon.Damage : bareDamage) + bonusDamage; // 무기의 데미지
             return ApplyCritical((attackPower + weaponDamage) * multiplier, weapon);
         }
         #endregion

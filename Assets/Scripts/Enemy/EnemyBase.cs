@@ -54,6 +54,9 @@ namespace Fishwing.Enemy
         [Tooltip("켜면 휘두를 때와 스킬을 쓸 때 칼처럼 플레이어 바깥쪽을 본다. 끄면 늘 찌가 보는 방향을 따른다")]
         [SerializeField] private bool pointsOutward = true; // 청새치는 칼 계열이라 주둥이가 칼끝이다
 
+        [Tooltip("다 부풀었을 때의 크기 배율. 부푸는 능력(복어)이 있을 때만 쓴다")]
+        [SerializeField, Min(1f)] private float swellScale = 1.6f; // 멀리서도 몇 단계인지 짐작되게 그림과 판정이 같이 커진다
+
         protected const int FrontSorting = 6; // 물 밖에서 그리는 순서. 땅(0)과 허수아비(5) 앞
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
         private const float DieTime = 0.35f; // 쓰러져 사라지는 시간(초)
@@ -75,6 +78,8 @@ namespace Fishwing.Enemy
         private float hookedRotation; // 낚이기 직전 기울기(도)
         private int hookedSorting; // 낚이기 직전 그리는 순서. 물속이었으면 물 뒤로 돌아간다
         private Vector2 hookPosition; // 낚인 자리
+        private float holderAngle; // 무기로 붙은 찌의 앞 방향 보정(도). 부풀 때 다시 붙이려고 기억한다
+        private float heldScale = 1f; // 무기로 든 동안의 크기 배율. 부풀면 커진다
         private Vector2 struggleOffset; // 힘겨루기로 끌려온 거리. FishingCatch가 정한다
 
         protected Rigidbody2D Body { get; private set; } // 움직임 물리
@@ -309,8 +314,8 @@ namespace Fishwing.Enemy
         public abstract string DisplayName { get; } // 화면에 보여 줄 한글 이름. 표의 name은 영어라 자식이 정한다
         public FishWeaponData WeaponData => data; // 적일 때 쓰던 에셋을 그대로 넘긴다. 적과 무기의 값이 따로 놀지 않게
         public bool PointsOutward => pointsOutward;
-        public float HeadReach => bodyLength * (1f - gripPoint.x);
-        public float BodyRadius => Shape.size.y * 0.5f; // 적일 때의 몸통 굵기를 그대로 쓴다. 무기 판정을 키우는 배율은 WeightHitter에 따로 있다. 그림에 맞춰 정해지므로 물고기마다 따로 적지 않아도 된다
+        public float HeadReach => bodyLength * (1f - gripPoint.x) * heldScale;
+        public float BodyRadius => Shape.size.y * 0.5f * heldScale; // 적일 때의 몸통 굵기를 그대로 쓴다. 무기 판정을 키우는 배율은 WeightHitter에 따로 있다. 그림에 맞춰 정해지므로 물고기마다 따로 적지 않아도 된다
 
         /// <summary>
         /// 속도와 기울기를 기억하고 그 자리에 멈춘다. FishingCatch가 빈 찌에 맞은 순간 호출한다.
@@ -364,14 +369,8 @@ namespace Fishwing.Enemy
             Shape.enabled = false;
             hurtbox.enabled = false;
             transform.SetParent(holder, false);
-            Vector3 parentScale = holder.lossyScale; // 찌의 크기. 이만큼 되돌려 키운다
-            transform.localScale = new Vector3(1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.x)), 1f / Mathf.Max(0.0001f, Mathf.Abs(parentScale.y)), 1f);
-            transform.localRotation = Quaternion.Euler(0f, 0f, -forwardAngle); // 찌는 앞 방향에 forwardAngle을 더해 돌므로 빼야 오른쪽(+X)이 앞이 된다
-            // 붙는 점을 물고기 기준(오른쪽 = 머리)으로 구한 뒤, 그 점이 찌 자리에 오도록 물고기를 반대로 민다
-            float middle = 0f; // 물고기 기준점에서 그림 가운데까지 거리. 그림의 기준점이 가운데가 아닐 때 보정한다
-            if (Sprite != null && Sprite.sprite != null) middle = Sprite.sprite.bounds.center.x * Mathf.Abs(visualScale.x) * (spriteFacesRight ? 1f : -1f);
-            Vector3 grip = new Vector3(middle + bodyLength * (gripPoint.x - 0.5f), gripPoint.y, 0f); // 붙는 점
-            transform.localPosition = transform.localRotation * -Vector3.Scale(grip, transform.localScale);
+            holderAngle = forwardAngle;
+            FitToHolder();
             Facing = 1;
             if (visual != null)
             {
@@ -386,6 +385,45 @@ namespace Fishwing.Enemy
                 Sprite.sortingOrder = holderSprite != null ? holderSprite.sortingOrder : 11;
             }
             enabled = false;
+        }
+
+        /// <summary>
+        /// 부푼 정도(0~1)만큼 그림과 판정을 키운다. FishTraits가 복어의 단계가 바뀔 때 호출한다. 무기가 되기 전에는 아무것도 하지 않는다.
+        /// 이유: 붙는 점(꼬리)은 그대로 두고 커져야 찌에서 떨어져 보이지 않으므로, 크기를 바꾼 뒤 FitToHolder로 다시 붙인다.
+        /// </summary>
+        public void SetSwell(float amount)
+        {
+            if (phase != Phase.Caught) return;
+            heldScale = Mathf.Lerp(1f, swellScale, amount);
+            Sprite frame = SwellFrame(Mathf.Clamp01(amount)); // 이 단계의 그림. 없으면 크기만 바뀐다
+            if (frame != null && Sprite != null) Sprite.sprite = frame;
+            FitToHolder();
+        }
+        #endregion
+
+        #region SwellFrame - 부푼 단계의 그림
+        /// <summary>
+        /// 부푼 정도(0~1)에 맞는 그림을 돌려준다. SetSwell이 호출한다. 부푸는 그림이 따로 있는 물고기(BlowfishEnemy)만 새로 만든다.
+        /// 이유: 부모는 어떤 물고기가 부푸는지 몰라도 되고, 그림이 없으면(null) 크기만 커진다.
+        /// </summary>
+        protected virtual Sprite SwellFrame(float amount) => null;
+        #endregion
+
+        #region FitToHolder - 찌에 맞춰 붙이기
+        /// <summary>
+        /// 붙는 점(gripPoint)이 찌 가운데에 오도록 크기, 방향, 위치를 정한다. BecomeWeapon과 SetSwell이 호출한다.
+        /// 이유: 부풀어 커질 때도 같은 계산을 다시 해야 꼬리가 찌에 붙어 있다.
+        /// </summary>
+        private void FitToHolder()
+        {
+            Vector3 parentScale = transform.parent.lossyScale; // 찌의 크기. 이만큼 되돌려 키운다
+            transform.localScale = new Vector3(heldScale / Mathf.Max(0.0001f, Mathf.Abs(parentScale.x)), heldScale / Mathf.Max(0.0001f, Mathf.Abs(parentScale.y)), 1f);
+            transform.localRotation = Quaternion.Euler(0f, 0f, -holderAngle); // 찌는 앞 방향에 holderAngle을 더해 돌므로 빼야 오른쪽(+X)이 앞이 된다
+            // 붙는 점을 물고기 기준(오른쪽 = 머리)으로 구한 뒤, 그 점이 찌 자리에 오도록 물고기를 반대로 민다
+            float middle = 0f; // 물고기 기준점에서 그림 가운데까지 거리. 그림의 기준점이 가운데가 아닐 때 보정한다
+            if (Sprite != null && Sprite.sprite != null) middle = Sprite.sprite.bounds.center.x * Mathf.Abs(visualScale.x) * (spriteFacesRight ? 1f : -1f);
+            Vector3 grip = new Vector3(middle + bodyLength * (gripPoint.x - 0.5f), gripPoint.y, 0f); // 붙는 점
+            transform.localPosition = transform.localRotation * -Vector3.Scale(grip, transform.localScale);
         }
         #endregion
 

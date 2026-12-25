@@ -166,12 +166,14 @@ namespace Fishwing.Weapon
         private bool heldOutward; // 든 물고기가 공격할 때 바깥쪽을 보는지
         private float heldReach; // 든 물고기의 붙는 점에서 머리 끝까지 거리(유닛). 0이면 빈 찌
         private float heldWeight = 1f; // 든 물고기의 무게 배율. 빈 찌는 1이라 예전과 같다
+        private float swingBoost = 1f; // 휘두르는 힘과 찌의 최고 속도에 곱하는 값. 채찍 계열만 1보다 크다
         private float heldSide = 1f; // 든 물고기가 바닥에 누울 때 머리가 갈 쪽(1 오른쪽, -1 왼쪽). 낚싯대가 있는 쪽을 따라간다
         private float outwardLeft; // 바깥쪽을 볼 남은 시간(초)
         private float faceTurnSpeed; // 지금 찌가 도는 속도(도/초). SmoothDampAngle이 이어서 쓴다
         private float pinShake; // 팽팽한 줄이 떨리는 폭(유닛)
 
         public event System.Action<Vector2> Landed; // 찌가 바닥에 세게 박힌 순간 위치와 함께 알림. MaceSkillSlots가 내려찍기에 쓴다
+        public event System.Action<Vector2, float, float> Bumped; // 찌가 지형(바닥, 벽, 천장)에 부딪친 자리, 그때 속도, 면으로 파고든 속도(유닛/초). FishTraits가 귀상어의 충격파에 쓴다. Landed와 달리 박히지 않아도 알린다
         public Fishwing.Player.PlayerArmAim Arm => armAim; // 이 찌를 휘두르는 팔. MaceSkillSlots가 읽는다
         public float RopeLength => currentLength; // 지금 줄 길이. 스킬이 찌 자리를 정할 때 읽는다
         public float LengthRatio => Mathf.InverseLerp(minLength, maxLength, currentLength); // 줄 길이 비율(가장 짧으면 0, 가장 길면 1). WeightHitter가 속도 보정에 읽는다
@@ -444,6 +446,7 @@ namespace Fishwing.Weapon
             }
             float cap = attackMaxWeightSpeed * Mathf.Lerp(armAim.NormalSpeedRatio, 1f, armAim.PowerAmount);
             cap = Mathf.Lerp(cap, Mathf.Max(cap, burstWeightSpeed), armAim.BurstAmount); // 순간 가속 동안에는 상한도 같이 올린다
+            cap *= swingBoost; // 가벼운 채찍은 더 빨라질 수 있다. 스킬은 정해진 길을 따라가므로 바꾸지 않는다
             if (driveSkill != null) cap = driveSkill.MaxWeightSpeed;
             weightVelocity = Vector2.ClampMagnitude(weightVelocity, cap);
             MoveWeight(weightVelocity * dt);
@@ -498,7 +501,7 @@ namespace Fishwing.Weapon
             Vector2 forward = new Vector2(-fromShoulder.y, fromShoulder.x).normalized * turnSign; // 휘두르는 방향
             float along = Vector2.Dot(change, forward);
             if (along < 0f) change -= forward * along; // 앞서가는 찌를 붙잡지 않는다
-            weightVelocity += Vector2.ClampMagnitude(change, swingForce * swingAmount * StepTime);
+            weightVelocity += Vector2.ClampMagnitude(change, swingForce * swingBoost * swingAmount * StepTime);
         }
         #endregion
 
@@ -589,7 +592,12 @@ namespace Fishwing.Weapon
                 move = rest - normal * Vector2.Dot(rest, normal);
 
                 float into = -Vector2.Dot(weightVelocity, normal); // 면으로 파고드는 속도
-                if (into > 0f) weightVelocity += normal * into;
+                if (into > 0f)
+                {
+                    float speed = weightVelocity.magnitude; // 막히기 직전 속도
+                    weightVelocity += normal * into;
+                    Bumped?.Invoke(stop, speed, into);
+                }
                 if (normal.y > 0.7f)
                 {
                     groundedTimer = GroundedMemory;
@@ -654,6 +662,20 @@ namespace Fishwing.Weapon
             heldReach = headReach;
             outwardLeft = 0f;
         }
+        #endregion
+
+        #region SetHeldReach, SetSwingBoost - 계열 특성과 능력 반영
+        /// <summary>
+        /// 든 물고기의 머리까지 길이만 바꾼다. 복어가 부풀 때 FishTraits가 호출한다.
+        /// 이유: SetHeldFish를 다시 부르면 바깥쪽을 보던 시간까지 지워져 휘두르는 도중에 방향이 풀린다.
+        /// </summary>
+        public void SetHeldReach(float headReach) => heldReach = headReach;
+
+        /// <summary>
+        /// 휘두르는 힘(swingForce)과 찌의 최고 속도에 곱할 값을 정한다. FishTraits가 채찍을 들 때 올리고 놓을 때 1로 되돌린다.
+        /// 이유: 무게를 줄이면 팔만 빨라지고 찌를 미는 힘은 그대로라서, 가벼운 물고기도 찌는 똑같은 속도로 돈다. 힘과 제한을 같이 올려야 실제로 빨라진다.
+        /// </summary>
+        public void SetSwingBoost(float ratio) => swingBoost = Mathf.Max(0.1f, ratio);
         #endregion
 
         #region FaceDirection - 찌 방향
@@ -728,6 +750,22 @@ namespace Fishwing.Weapon
                     height = Mathf.Min(height, Mathf.Max(0f, weightPosition.y - hits[i].centroid.y));
             float lowest = -height / heldReach; // 숙일 수 있는 가장 낮은 방향의 세로 성분
             return dir.y < lowest ? new Vector2(side * Mathf.Sqrt(1f - lowest * lowest), lowest) : dir;
+        }
+        #endregion
+
+        #region BodyTouchesTerrain - 든 물고기의 몸이 지형에 닿았는지
+        /// <summary>
+        /// 찌에서 머리 끝까지 굵기 radius인 몸이 바닥이나 벽에 닿았으면 true를 돌려준다. 귀상어를 들었을 때 FishTraits가 매 프레임 호출한다.
+        /// 이유: 지형에 막히는 것은 찌뿐이라 Bumped만 보면, 긴 머리가 벽에 닿아 보여도 아무 일이 없다.
+        /// </summary>
+        public bool BodyTouchesTerrain(float radius)
+        {
+            int count = Physics2D.CircleCast(weightPosition, radius, Facing, groundFilter, hits, Mathf.Max(0f, heldReach - radius));
+            for (int i = 0; i < count; i++)
+            {
+                if (hits[i].collider.attachedRigidbody == null) return true; // 물고기나 플레이어가 아니라 지형만
+            }
+            return false;
         }
         #endregion
 

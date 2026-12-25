@@ -16,6 +16,7 @@ MonoBehaviour:
   displayName: striped marlin
   type: 0
   image: {fileID: 8016492053831470188, guid: 80bd00549a5160a4593db04b1b261644, type: 3}
+  abilityKind: 0
   damage: 20
   criticalChance: 20
   criticalMultiplier: 300
