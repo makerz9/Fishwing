@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using Fishwing.CameraSystem;
 using Fishwing.Combat;
-using Fishwing.Economy;
 using Fishwing.Enemy;
 using Fishwing.Player;
 using Fishwing.UI;
@@ -20,7 +19,6 @@ namespace Fishwing.EditorTools
     /// 메뉴 Fishwing > 플레이어 테스트 씬 만들기.
     /// 사각형 플레이어(몸통 + 마우스를 따라 도는 팔 + 낚싯대 + 줄 끝 추), 화면 2배 크기 테스트 지형, 추적 카메라가 들어간 씬을 새로 만든다.
     /// 메뉴 Fishwing > 열린 씬에 스킬과 허수아비 넣기: 씬을 다시 만들지 않고 스킬 칸, 허수아비, 타격 연출만 더한다. 맞춰 둔 값은 그대로 남는다.
-    /// 메뉴 Fishwing > 열린 씬에 상점 넣기: 씬을 다시 만들지 않고 상점과 플레이어의 지갑만 더한다.
     /// 메뉴 Fishwing > 열린 씬에 스폰매니저 넣기: 씬을 다시 만들지 않고 물고기를 만드는 스폰매니저와 플레이어 피격만 더한다.
     /// 지형/카메라 범위는 기본 맵 이슈에서 실제 맵으로 바뀔 임시 배치다.
     /// </summary>
@@ -63,9 +61,6 @@ namespace Fishwing.EditorTools
             ("FlyingFish", 15f),
         };
         private static readonly Vector2 SpawnerPosition = new Vector2(0f, -5.3f); // 스폰매니저 자리(물속, 맵 가운데). 여기서 좌우로 퍼져 나온다
-
-        private const string ShopPrefabPath = "Assets/Prefabs/Shop.prefab"; // 맵에 놓을 상점
-        private static readonly Vector2 ShopPosition = new Vector2(-14.4f, -2f); // 상점 자리(발판 왼쪽 끝, 윗면). 시작 위치 바로 옆
 
         private static readonly float[] DummyX = { -6f, -1f, 0.8f }; // 허수아비 x 위치. 하나는 혼자(찌르기), 둘은 붙여서(내려찍기 충격파) 놓는다
 
@@ -142,7 +137,6 @@ namespace Fishwing.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
             AddSkillTest(Object.FindAnyObjectByType<FishingLine>(), cam, square);
             AddSpawner();
-            AddShop();
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {
@@ -284,46 +278,6 @@ namespace Fishwing.EditorTools
             }
             so.ApplyModifiedPropertiesWithoutUndo();
             return go;
-        }
-        #endregion
-
-        #region AddShopToOpenScene - 열린 씬에 상점 넣기
-        /// <summary>
-        /// 지금 열린 씬에 상점과 지갑을 더한다. 메뉴에서 실행하며, 이미 있으면 건드리지 않는다. 저장은 직접 한다(Ctrl+S).
-        /// 이유: 테스트 씬을 다시 만들면 Inspector에서 맞춰 둔 값이 사라진다.
-        /// </summary>
-        [MenuItem("Fishwing/열린 씬에 상점 넣기")]
-        public static void AddShopToOpenScene()
-        {
-            GameObject shop = AddShop();
-            if (shop == null) return;
-            EditorSceneManager.MarkSceneDirty(shop.scene);
-            Selection.activeGameObject = shop;
-            Debug.Log("상점을 넣었습니다. Ctrl+S로 씬을 저장하세요.");
-        }
-        #endregion
-
-        #region AddShop - 상점 놓기
-        /// <summary>
-        /// 플레이어에 지갑(Wallet)을 붙이고 상점 프리팹을 시작 위치 옆에 놓는다. BuildScene과 AddShopToOpenScene이 호출한다.
-        /// 지갑은 실행하면 자동으로 붙지만, 미리 붙여 두어야 Inspector에서 바꾼 값이 저장된다.
-        /// </summary>
-        private static GameObject AddShop()
-        {
-            var player = Object.FindAnyObjectByType<PlayerController2D>(); // 골드를 벌 플레이어
-            if (player != null && player.GetComponent<Wallet>() == null) player.gameObject.AddComponent<Wallet>();
-            var existing = Object.FindAnyObjectByType<Shop>(); // 이미 놓인 상점
-            if (existing != null) return existing.gameObject;
-
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ShopPrefabPath);
-            if (prefab == null)
-            {
-                Debug.LogError($"상점 프리팹이 없습니다: {ShopPrefabPath}");
-                return null;
-            }
-            var shop = (GameObject)PrefabUtility.InstantiatePrefab(prefab); // 프리팹과 연결된 채로 놓아야 프리팹을 고치면 같이 바뀐다
-            shop.transform.position = ShopPosition;
-            return shop;
         }
         #endregion
 

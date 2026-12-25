@@ -8,7 +8,7 @@ namespace Fishwing.Economy
     /// <summary>
     /// 플레이어의 지갑. 재화(골드)를 세고, 화면 오른쪽 위에 보여 준다.
     /// - 버는 곳: 적(EnemyBase)이 쓰러질 때 EarnFromKill, 상점(Shop)에서 물고기를 팔 때 Earn.
-    /// - 쓰는 곳: 상점(Shop)이 TrySpend로 쓴다.
+    /// - 쓰는 곳: 상점(Shop)이 TrySpend로 쓴다. 상점은 지금 빼 두어서(#55) 골드는 모이기만 한다.
     /// 플레이어에 붙인다. 없으면 PlayerCharacter가 시작할 때 붙인다. 씬을 다시 시작하면 처음 골드로 돌아간다.
     /// </summary>
     [DisallowMultipleComponent] // 지갑이 둘이면 번 돈과 쓰는 돈이 따로 논다
