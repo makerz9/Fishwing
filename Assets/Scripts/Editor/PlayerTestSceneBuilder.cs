@@ -5,6 +5,7 @@ using Fishwing.CameraSystem;
 using Fishwing.Combat;
 using Fishwing.Enemy;
 using Fishwing.Player;
+using Fishwing.UI;
 using Fishwing.Weapon;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -171,7 +172,7 @@ namespace Fishwing.EditorTools
 
         #region AddFishingToOpenScene - 열린 씬에 낚시 넣기
         /// <summary>
-        /// 지금 열린 씬의 찌에 낚시(FishingCatch)를 붙인다. 메뉴에서 실행하며, 이미 있으면 건드리지 않는다. 저장은 직접 한다(Ctrl+S).
+        /// 지금 열린 씬의 찌에 낚시(FishingCatch)와 첫 획득 화면(FirstCatchReveal)을 붙인다. 메뉴에서 실행하며, 이미 있으면 건드리지 않는다. 저장은 직접 한다(Ctrl+S).
         /// 이유: 붙이지 않아도 실행하면 자동으로 붙지만, 그러면 Inspector에서 맞춘 값이 저장되지 않는다.
         /// </summary>
         [MenuItem("Fishwing/열린 씬에 낚시 넣기")]
@@ -184,6 +185,7 @@ namespace Fishwing.EditorTools
                 return;
             }
             if (line.GetComponent<FishingCatch>() == null) Undo.AddComponent<FishingCatch>(line.gameObject);
+            if (line.GetComponent<FirstCatchReveal>() == null) Undo.AddComponent<FirstCatchReveal>(line.gameObject);
             EditorSceneManager.MarkSceneDirty(line.gameObject.scene);
             Selection.activeGameObject = line.gameObject;
             Debug.Log("찌에 낚시를 넣었습니다. Ctrl+S로 씬을 저장하세요.");
@@ -211,6 +213,7 @@ namespace Fishwing.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             if (line.GetComponent<FishingCatch>() == null) line.gameObject.AddComponent<FishingCatch>(); // 물고기가 없으면 스킬 대신 낚시
+            if (line.GetComponent<FirstCatchReveal>() == null) line.gameObject.AddComponent<FirstCatchReveal>(); // 처음 얻은 생선을 크게 보여 주는 화면
             if (cam.GetComponent<HitFeedback>() == null) cam.gameObject.AddComponent<HitFeedback>();
             if (Object.FindAnyObjectByType<HitDummy>() != null) return;
 
