@@ -4,16 +4,26 @@ using UnityEngine;
 namespace Fishwing.Enemy
 {
     /// <summary>
-    /// 몬스터 스폰매니저. Inspector의 monsterPrefab에 지정한 몬스터를 8~10초마다 하나씩 만든다.
-    /// 다른 몬스터를 넣으면 그 몬스터가 나온다. 두 종류를 같이 내보내려면 이 오브젝트를 하나 더 두고 다른 프리팹을 넣는다.
+    /// 몬스터 스폰매니저. Inspector의 monsters 목록에 넣은 물고기 중 하나를 8~10초마다 확률에 따라 골라 만든다.
+    /// 물고기마다 프리팹과 스폰 확률을 따로 정한다. 물고기 프리팹은 Assets/Prefabs/Enemies에 7종이 있다.
     /// 나오는 곳은 이 오브젝트의 높이에서 가로 spawnRangeX 안의 아무 곳이다. Scene 뷰에서 선택하면 선으로 보인다.
-    /// 물고기 프리팹은 Assets/Prefabs/Enemies에 7종이 있다. 태어난 뒤의 행동은 몬스터 스크립트(LeapingFishEnemy)가 맡는다.
+    /// 태어난 뒤의 행동은 몬스터 스크립트(LeapingFishEnemy)가 맡는다.
     /// </summary>
     public class SpawnManager : MonoBehaviour
     {
+        /// <summary>목록 한 줄: 어떤 물고기가 얼마나 자주 나오는지. Serializable을 붙여야 Inspector에 펼쳐진다</summary>
+        [System.Serializable]
+        private class MonsterEntry
+        {
+            [Tooltip("만들 물고기 프리팹")]
+            public GameObject prefab; // 종류를 코드에 적지 않고 끼워 넣어 바꾸려고
+            [Tooltip("스폰 확률(%). 모두 더해 100이 아니면 비율로 나눈다. 0이면 나오지 않는다")]
+            [Range(0f, 100f)] public float chance = 10f; // 물고기마다 따로 정한다
+        }
+
         [Header("무엇을")]
-        [Tooltip("만들 몬스터 프리팹. 여기에 넣은 몬스터가 나온다")]
-        [SerializeField] private GameObject monsterPrefab; // 종류를 코드에 적지 않고 끼워 넣어 바꾸려고
+        [Tooltip("나올 물고기 목록. +를 눌러 줄을 더하고 프리팹과 확률을 정한다")]
+        [SerializeField] private List<MonsterEntry> monsters = new List<MonsterEntry>(); // 프리팹과 확률을 한 줄에 묶어야 순서가 어긋나지 않는다
 
         [Header("언제")]
         [Tooltip("다음 몬스터가 나오기까지 시간(초) (최소, 최대)")]
@@ -32,14 +42,14 @@ namespace Fishwing.Enemy
 
         #region Start - 첫 몬스터 준비
         /// <summary>
-        /// 프리팹이 있는지 확인하고 첫 몬스터가 나올 때를 정한다. Unity가 첫 프레임 전에 한 번 호출한다.
-        /// 이유: 칸이 비어 있으면 아무 일도 없이 조용해서 원인을 찾기 어렵다. 경고를 한 번 남기고 스스로 꺼진다.
+        /// 목록에 나올 수 있는 물고기가 있는지 확인하고 첫 몬스터가 나올 때를 정한다. Unity가 첫 프레임 전에 한 번 호출한다.
+        /// 이유: 목록이 비어 있거나 확률이 모두 0이면 아무 일도 없이 조용해서 원인을 찾기 어렵다. 경고를 한 번 남기고 스스로 꺼진다.
         /// </summary>
         private void Start()
         {
-            if (monsterPrefab == null)
+            if (PickMonster() == null)
             {
-                Debug.LogWarning("SpawnManager의 Monster Prefab이 비어 있어 몬스터가 나오지 않습니다. Inspector에서 넣어 주세요.", this);
+                Debug.LogWarning("SpawnManager의 Monsters에 나올 물고기가 없습니다. Inspector에서 프리팹을 넣고 확률을 0보다 크게 해 주세요.", this);
                 enabled = false;
                 return;
             }
@@ -66,14 +76,46 @@ namespace Fishwing.Enemy
 
         #region Spawn - 몬스터 하나 만들기
         /// <summary>
-        /// 범위 안 아무 곳에 monsterPrefab을 하나 만들고 alive에 적어 둔다. Update가 호출한다.
+        /// PickMonster가 고른 물고기를 범위 안 아무 곳에 하나 만들고 alive에 적어 둔다. Update가 호출한다.
         /// 이유: 여기서는 위치만 정한다. 헤엄칠 깊이나 체력은 몬스터가 스스로 정해야(LeapingFishEnemy.Start) 어떤 몬스터를 넣어도 돌아간다.
         /// </summary>
         private void Spawn()
         {
+            GameObject prefab = PickMonster(); // 이번에 나올 물고기
+            if (prefab == null) return; // 플레이 중에 목록을 비우거나 확률을 모두 0으로 바꾼 경우
             Vector3 position = transform.position + Vector3.right * Random.Range(spawnRangeX.x, spawnRangeX.y); // 나올 자리
-            alive.Add(Instantiate(monsterPrefab, position, Quaternion.identity));
+            alive.Add(Instantiate(prefab, position, Quaternion.identity));
         }
+        #endregion
+
+        #region PickMonster - 확률대로 고르기
+        /// <summary>
+        /// 목록에서 확률에 따라 프리팹 하나를 고른다. 나올 수 있는 것이 없으면 null. Start가 목록을 확인할 때, Spawn이 만들 때 호출한다.
+        /// 방법: 확률만큼 긴 막대를 한 줄로 이어 붙이고, 전체 길이 안에서 아무 점이나 찍어 그 점이 놓인 막대의 물고기를 고른다.
+        /// 이유: 전체 합 안에서 뽑으므로 합이 100이 아니어도 돌아간다. 한 마리의 확률만 바꿀 때 나머지를 다시 맞추지 않아도 된다.
+        /// </summary>
+        private GameObject PickMonster()
+        {
+            float total = 0f; // 나올 수 있는 물고기의 확률 합 = 막대 전체 길이
+            foreach (var m in monsters)
+                if (CanSpawn(m)) total += m.chance;
+
+            float point = Random.Range(0f, total); // 막대 위에 찍은 점
+            GameObject picked = null; // 지금까지 지나온 마지막 물고기. 점이 맨 끝에 찍혀도 빈손이 되지 않게 기억한다
+            foreach (var m in monsters)
+            {
+                if (!CanSpawn(m)) continue;
+                picked = m.prefab;
+                point -= m.chance; // 막대 하나를 지나간다
+                if (point < 0f) break; // 이 막대 안에 점이 있었다
+            }
+            return picked;
+        }
+
+        /// <summary>
+        /// 이 줄의 물고기가 나올 수 있는지. PickMonster가 합을 구할 때와 고를 때 같은 기준을 쓰려고 호출한다.
+        /// </summary>
+        private static bool CanSpawn(MonsterEntry m) => m.prefab != null && m.chance > 0f;
         #endregion
 
         #region NextInterval - 다음 간격 뽑기
