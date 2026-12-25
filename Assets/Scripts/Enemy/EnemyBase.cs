@@ -1,6 +1,7 @@
 using Fishwing.Character;
 using Fishwing.Combat;
 using Fishwing.Data;
+using Fishwing.Economy;
 using Fishwing.Player;
 using UnityEngine;
 
@@ -65,6 +66,7 @@ namespace Fishwing.Enemy
         private CapsuleCollider2D hurtbox; // 찌와 무기에 맞는 판정. 몸통보다 크고 트리거라서 아무것도 밀지 않는다
         private Collider2D playerCollider; // 닿았는지 잴 플레이어 충돌체
         private IDamageable playerHealth; // 데미지를 받을 플레이어 캐릭터(피아, 원양, 부부). 안 붙어 있으면 null
+        private Wallet playerWallet; // 쓰러질 때 골드를 줄 지갑. 캐릭터가 안 붙어 있으면 null
         private PlayerHurt playerHurt; // 캐릭터가 없을 때 밀어내기만 부탁할 곳
 
         private Phase phase; // 지금 자유로운지, 낚였는지
@@ -131,6 +133,7 @@ namespace Fishwing.Enemy
                 playerCollider = controller.GetComponent<Collider2D>();
                 playerHealth = controller.GetComponent<IDamageable>();
                 playerHurt = controller.GetComponent<PlayerHurt>();
+                playerWallet = controller.GetComponent<Wallet>();
                 if (playerCollider != null) Physics2D.IgnoreCollision(Shape, playerCollider);
             }
             foreach (var c in FindObjectsByType<Collider2D>())
@@ -243,11 +246,12 @@ namespace Fishwing.Enemy
 
         #region OnDied - 쓰러지기 시작
         /// <summary>
-        /// 충돌을 끄고 천천히 떠가게 한다. CharacterBase가 체력이 0일 때 호출하고, 그 뒤로는 DeadStep이 사라지는 모습을 만든다.
+        /// 플레이어에게 골드를 주고, 충돌을 끄고 천천히 떠가게 한다. CharacterBase가 체력이 0일 때 호출하고, 그 뒤로는 DeadStep이 사라지는 모습을 만든다.
         /// 이유: 충돌이 켜져 있으면 사라지는 동안에도 찌가 걸린다.
         /// </summary>
         protected override void OnDied()
         {
+            if (playerWallet != null) playerWallet.EarnFromKill(data, transform.position); // 낚여서 무기가 된 물고기는 쓰러진 것이 아니라서 여기를 지나지 않는다
             phaseTime = 0f;
             Body.gravityScale = 0f;
             Body.linearVelocity *= 0.3f;
