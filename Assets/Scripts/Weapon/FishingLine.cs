@@ -755,18 +755,15 @@ namespace Fishwing.Weapon
 
         #region BodyTouchesTerrain - 든 물고기의 몸이 지형에 닿았는지
         /// <summary>
-        /// 찌에서 머리 끝까지 굵기 radius인 몸이 바닥이나 벽에 닿았으면 true와 닿은 자리를 돌려준다. 귀상어를 들었을 때 FishTraits가 매 프레임 호출한다.
+        /// 찌에서 머리 끝까지 굵기 radius인 몸이 바닥이나 벽에 닿았으면 true를 돌려준다. 귀상어를 들었을 때 FishTraits가 매 프레임 호출한다.
         /// 이유: 지형에 막히는 것은 찌뿐이라 Bumped만 보면, 긴 머리가 벽에 닿아 보여도 아무 일이 없다.
         /// </summary>
-        public bool BodyTouchesTerrain(float radius, out Vector2 point)
+        public bool BodyTouchesTerrain(float radius)
         {
-            point = weightPosition;
             int count = Physics2D.CircleCast(weightPosition, radius, Facing, groundFilter, hits, Mathf.Max(0f, heldReach - radius));
             for (int i = 0; i < count; i++)
             {
-                if (hits[i].collider.attachedRigidbody != null) continue; // 물고기나 플레이어가 아니라 지형만
-                point = hits[i].centroid;
-                return true;
+                if (hits[i].collider.attachedRigidbody == null) return true; // 물고기나 플레이어가 아니라 지형만
             }
             return false;
         }

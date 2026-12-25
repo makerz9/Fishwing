@@ -13,7 +13,7 @@ namespace Fishwing.Weapon
     /// - Whip(장어): 가벼운 만큼 찌가 더 세게, 더 빠르게 돈다.
     /// 능력(데이터의 abilityKind):
     /// - Swell(복어): 부딪칠 때마다 부풀며 세지고, 다 부푼 뒤에 또 부딪치면 폭발하고 사라진다. 한동안 안 부딪치면 다시 줄어든다.
-    /// - AlwaysShock(귀상어): 느리게 때려도, 적이 아니라 바닥이나 벽에 부딪쳐도 충격파가 난다.
+    /// - AlwaysShock(귀상어): 적이든 바닥이나 벽이든 부딪칠 때마다 눈 근처에서 충격파가 난다. 속도와 상관없이 데미지가 일정하다.
     /// - SwingLeap(날치): 빠르게 휘두르면 그 방향으로 플레이어가 짧게 날아간다.
     /// 어떤 물고기인지 번호로 확인하지 않고 데이터만 읽는다. 새 물고기도 데이터에서 계열과 능력을 고르면 바로 작동한다.
     /// 찌에 없으면 FishingCatch가 붙인다. Inspector 값을 저장하려면 찌에 직접 붙인다.
@@ -23,17 +23,21 @@ namespace Fishwing.Weapon
     public class FishTraits : MonoBehaviour
     {
         [Header("둔기 (Mace) - 충격파")]
-        [Tooltip("찌가 이 속도(유닛/초)보다 빠르게 때리면 충격파가 난다. 귀상어는 이 값과 상관없이 늘 난다")]
+        [Tooltip("찌가 이 속도(유닛/초)보다 빠르게 때리면 충격파가 난다. 대구와 복어가 쓴다")]
         [SerializeField] private float shockSpeed = 27f; // 크게 휘둘러 맞힐 때 찌는 28~36쯤이다. 보통 세기(25 아래)로 친 것과 차이가 있어야 한다
-        [Tooltip("충격파 데미지. 때린 데미지의 몇 배인지. 2 = 200%")]
+        [Tooltip("충격파 데미지. 때린 데미지의 몇 배인지. 2 = 200%. 귀상어는 아래에 따로 있다")]
         [SerializeField, Min(0f)] private float shockDamage = 2f; // 기획의 "200% 광역 데미지"
-        [Tooltip("충격파 반경(유닛)")]
+        [Tooltip("충격파 반경(유닛). 귀상어도 같이 쓴다")]
         [SerializeField, Min(0.1f)] private float shockRadius = 2.2f; // 내려찍기의 충격파와 같은 크기
         [SerializeField] private Color shockColor = new Color(1f, 0.75f, 0.3f); // 충격파 고리 색
 
-        [Header("귀상어 - 지형 충격파")]
+        [Header("귀상어 - 부딪칠 때마다 충격파")]
+        [Tooltip("귀상어의 충격파 데미지. 원래 공격력(캐릭터 공격력 + 무기 데미지)의 몇 배인지. 0.5 = 50%. 속도 배율은 곱하지 않는다")]
+        [SerializeField, Min(0f)] private float hammerShockDamage = 0.5f; // 부딪칠 때마다 나는 대신 약하다
+        [Tooltip("충격파가 나는 자리. 0 = 꼬리를 쥔 곳, 1 = 주둥이 끝")]
+        [SerializeField, Range(0f, 1f)] private float hammerShockPoint = 0.85f; // 그림에서 두 눈 사이의 가운데
         [Tooltip("바닥이나 벽에 부딪쳐 낸 충격파 사이의 최소 간격(초)")]
-        [SerializeField, Min(0f)] private float terrainShockGap = 0.25f; // 찌와 머리가 차례로 닿거나 바닥에 문지를 때 연달아 터지지 않게
+        [SerializeField, Min(0f)] private float terrainShockGap = 0.25f; // 찌와 머리가 차례로 지형에 닿거나 바닥에 문지를 때 연달아 터지지 않게
 
         [Header("채찍 (Whip) - 빠른 찌")]
         [Tooltip("휘두르는 힘과 찌의 최고 속도에 곱하는 값. 1 = 다른 계열과 같음")]
@@ -58,9 +62,9 @@ namespace Fishwing.Weapon
         [Tooltip("찌가 이 속도(유닛/초)를 넘는 순간 날아간다")]
         [SerializeField] private float leapSwingSpeed = 30f; // 조준하려고 살짝 움직일 때는 날아가지 않게
         [Tooltip("날아가는 속도(유닛/초)")]
-        [SerializeField] private float leapSpeed = 13f; // 걷는 속도(9.6)보다 빨라야 날아가는 느낌이 난다
+        [SerializeField] private float leapSpeed = 18f; // 걷는 속도(9.6)의 두 배쯤. 처음 값(13, 0.18초)의 두 배 거리를 날게 시간과 같이 올렸다
         [Tooltip("날아가는 시간(초). 이 동안 이동 키는 듣지 않는다")]
-        [SerializeField] private float leapTime = 0.18f; // 속도와 곱하면 거리(약 2.3유닛). 플레이어 키의 1.5배쯤
+        [SerializeField] private float leapTime = 0.27f; // 시간만 두 배로 늘리면 조작이 안 되는 동안이 길어져 답답하다. 끝난 뒤 미끄러지는 것까지 옆으로 약 9유닛을 간다
         [Tooltip("다시 날아갈 수 있을 때까지 시간(초)")]
         [SerializeField] private float leapCooldown = 0.6f; // 좌우로 흔들 때마다 끌려다니지 않게
         [Tooltip("땅을 밟기 전까지 공중에서 날 수 있는 횟수")]
@@ -80,7 +84,8 @@ namespace Fishwing.Weapon
         private Strike strongest; // 그중 가장 센 것. 한 프레임에 여럿을 때려도 충격파는 여기서 한 번만 난다
         private int stage; // 복어가 부푼 단계(0부터 swellStages)
         private float shrinkLeft; // 다음 단계가 줄어들 때까지 남은 시간(초)
-        private float terrainShockLeft; // 지형 충격파를 다시 낼 수 있을 때까지 남은 시간(초)
+        private float terrainShockLeft; // 지형에 부딪친 충격파를 다시 낼 수 있을 때까지 남은 시간(초)
+        private bool bumped; // 이번 프레임에 찌가 지형에 세게 부딪쳤는지. LateUpdate가 처리하고 끈다
         private bool touchingTerrain; // 지난 프레임에도 몸이 지형에 닿아 있었는지. 막 닿은 순간에만 충격파를 내려고
         private bool swinging; // 지난 프레임에도 날아갈 만큼 빠르게 휘두르는 중이었는지. 한 번 휘두를 때 한 번만 날게
         private float leapCooldownLeft; // 다시 날아갈 때까지 남은 시간(초)
@@ -148,7 +153,7 @@ namespace Fishwing.Weapon
             data = null;
             strikes = 0;
             stage = 0;
-            touchingTerrain = false;
+            bumped = touchingTerrain = false;
             terrainShockLeft = 0f;
             swinging = false;
             leapCooldownLeft = 0f;
@@ -180,60 +185,60 @@ namespace Fishwing.Weapon
         {
             if (data == null) return;
             bool exploded = Has(FishAbility.Swell) && UpdateSwell(Time.deltaTime); // 이번 프레임에 복어가 터졌는지
-            if (strikes > 0 && !exploded) TryShock();
+            if (Has(FishAbility.AlwaysShock)) UpdateHammer(Time.deltaTime);
+            else if (strikes > 0 && !exploded) TryShock();
             strikes = 0;
-            if (Has(FishAbility.AlwaysShock)) UpdateTerrain(Time.deltaTime);
             if (Has(FishAbility.SwingLeap)) UpdateLeap(Time.deltaTime);
         }
         #endregion
 
         #region TryShock - 둔기 충격파
         /// <summary>
-        /// 둔기로 충분히 빠르게(귀상어는 언제나) 때렸으면 맞은 자리에서 충격파를 낸다. LateUpdate가 이번 프레임에 부딪쳤을 때 호출한다.
+        /// 둔기로 충분히 빠르게 때렸으면 맞은 자리에서 충격파를 낸다. LateUpdate가 이번 프레임에 부딪쳤을 때 호출한다. 귀상어는 규칙이 달라서 UpdateHammer가 맡는다.
         /// 내려찍기의 바닥 충격파로 맞힌 것(Direct가 false)은 제외한다. 이유: 이미 충격파인데 그 위에 또 충격파가 난다.
         /// 복어가 폭발한 프레임에도 내지 않는다. 폭발이 더 크고 세다.
         /// </summary>
         private void TryShock()
         {
-            bool always = Has(FishAbility.AlwaysShock); // 속도를 보지 않는지
-            if (!strongest.Direct || (data.Type != WeaponType.Mace && !always)) return;
-            if (!always && strongest.Speed < shockSpeed) return;
+            if (!strongest.Direct || data.Type != WeaponType.Mace || strongest.Speed < shockSpeed) return;
             hitter.Burst(strongest.Position, shockRadius, strongest.Multiplier * shockDamage, 1f, shockColor);
         }
         #endregion
 
-        #region OnBumped, UpdateTerrain, TerrainShock - 귀상어가 지형에 부딪치기
+        #region OnBumped - 찌가 지형에 부딪친 것 기억하기
         /// <summary>
-        /// 찌가 바닥이나 벽에 부딪치면 그 자리에서 충격파를 낸다. FishingLine.Bumped에서 호출된다.
-        /// 모아 두지 않고 바로 내는 이유: 내려찍기는 바로 다음에 자기 충격파를 낸다. 먼저 내야 주변의 적이 더 센 귀상어의 충격파에 맞는다.
+        /// 찌가 바닥이나 벽에 공격할 만한 속도로 세게 부딪쳤으면 기억해 둔다. FishingLine.Bumped에서 호출된다.
+        /// 적을 때릴 때와 같은 속도 기준(MinHitSpeed)을 쓰는 이유: 걷거나 뛰다가 매달린 물고기가 바닥에 닿은 것은 공격이 아니다.
+        /// 여기서 바로 충격파를 내지 않는 이유: 내려찍기는 바로 다음에 더 센 자기 충격파를 낸다. 먼저 내면 주변의 적이 약한 쪽에 맞고 hitGap 때문에 센 쪽을 피한다.
         /// </summary>
         private void OnBumped(Vector2 position, float speed, float into)
         {
-            if (Has(FishAbility.AlwaysShock) && into >= MinBump) TerrainShock(position, speed);
+            if (Has(FishAbility.AlwaysShock) && hitter.Power > 0f && into >= MinBump && speed >= hitter.MinHitSpeed) bumped = true;
         }
+        #endregion
 
+        #region UpdateHammer - 귀상어의 충격파
         /// <summary>
-        /// 찌는 안 닿았어도 몸이 막 지형에 닿았으면 충격파를 낸다. LateUpdate가 귀상어를 들었을 때 매 프레임 호출한다.
-        /// 이유: 지형에 막히는 것은 찌뿐이라, 머리가 벽에 닿는 것은 직접 살펴야 한다. 닿아 있는 동안 계속 내지 않게 막 닿은 순간만 본다.
+        /// 이번 프레임에 적을 때렸거나 지형에 부딪쳤으면 두 눈 사이(hammerShockPoint)에서 충격파를 낸다. LateUpdate가 귀상어를 들었을 때 매 프레임 호출한다.
+        /// 지형은 찌가 부딪친 것(bumped)과 몸이 막 닿은 것을 모두 본다. 이유: 지형에 막히는 것은 찌뿐이라, 머리가 벽에 닿는 것은 직접 살펴야 한다.
+        /// 배율로 hammerShockDamage만 넘기는 이유: 속도 배율을 곱하지 않아야 어떤 속도로 부딪쳐도 원래 공격력의 50%가 된다.
+        /// 적을 때렸으면 그때 이미 닳았으므로 Burst를 바로 부르고, 지형에만 부딪쳤으면 ShockAt으로 적이 맞았을 때 한 번 닳게 한다.
         /// </summary>
-        private void UpdateTerrain(float dt)
+        private void UpdateHammer(float dt)
         {
             terrainShockLeft -= dt;
-            bool touching = line.BodyTouchesTerrain(held.BodyRadius, out Vector2 point); // 지금 몸이 지형에 닿았는지
-            if (touching && !touchingTerrain) TerrainShock(point, line.Speed);
+            bool touching = line.BodyTouchesTerrain(held.BodyRadius); // 지금 몸이 지형에 닿았는지
+            bool touched = touching && !touchingTerrain && hitter.Power > 0f && line.Speed >= hitter.MinHitSpeed; // 휘두르다 막 닿았는지
             touchingTerrain = touching;
-        }
+            bool terrain = (bumped || touched) && terrainShockLeft <= 0f; // 지형 때문에 충격파를 낼지
+            bumped = false;
+            bool direct = strikes > 0 && strongest.Direct; // 적을 몸으로 직접 때렸는지
+            if (!direct && !terrain) return;
 
-        /// <summary>
-        /// 공격으로 칠 만큼 빨랐으면(WeightHitter.MinHitSpeed) position에서 충격파를 낸다. OnBumped와 UpdateTerrain이 호출한다.
-        /// 적을 때릴 때와 같은 속도 기준을 쓰는 이유: 걷거나 뛰다가 매달린 물고기가 바닥에 닿은 것은 공격이 아니다.
-        /// Burst가 아니라 Shockwave를 쓰는 이유: 적이 맞으면 내구도가 한 번 닳아야 한다. 아무도 안 맞으면 닳지 않는다. 스킬의 준비 동작(Power 0)에는 내지 않는다.
-        /// </summary>
-        private void TerrainShock(Vector2 position, float speed)
-        {
-            if (terrainShockLeft > 0f || hitter.Power <= 0f || speed < hitter.MinHitSpeed) return;
             terrainShockLeft = terrainShockGap;
-            hitter.Shockwave(position, shockRadius, shockColor, shockDamage, 1f);
+            Vector2 eyes = (Vector2)transform.position + line.Facing * (held.HeadReach * hammerShockPoint); // 두 눈 사이
+            if (strikes > 0) hitter.Burst(eyes, shockRadius, hammerShockDamage, 1f, shockColor);
+            else hitter.ShockAt(eyes, shockRadius, hammerShockDamage, 1f, shockColor);
         }
         #endregion
 

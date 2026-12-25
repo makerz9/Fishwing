@@ -239,19 +239,29 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 박힌 자리 주변의 대상을 바깥 위쪽으로 튕겨 올리고 화면을 흔든다. 내려찍기 때 MaceSkillSlots가 호출한다.
         /// 여럿이 맞아도 무기는 한 번만 부딪친 것으로 알린다(Struck). 이유: 몸이 닿은 것은 바닥 한 번뿐이라, 맞은 수만큼 닳으면 많이 맞힌 플레이어가 손해를 본다.
-        /// 귀상어가 지형에 부딪칠 때는 FishTraits가 호출하고, damageRatio(데미지 배율)와 edgeDamage(끝에 남는 데미지 비율)를 따로 넘긴다.
-        /// 가까울수록 세고 데미지도 크다(내려찍기는 끝에서 절반). 배율은 박히기 직전 속도(lastSpeed)로 정한다. 이유: 아무도 맞지 않아도 바닥을 친 반응은 있어야 무거워 보이므로 연출은 항상 낸다.
+        /// 가까울수록 세고 데미지도 크다(끝에서는 절반). 배율은 박히기 직전 속도(lastSpeed)로 정한다. 이유: 아무도 맞지 않아도 바닥을 친 반응은 있어야 무거워 보이므로 연출은 항상 낸다.
         /// </summary>
-        public void Shockwave(Vector2 center, float radius, Color color, float damageRatio = 1f, float edgeDamage = 0.5f)
+        public void Shockwave(Vector2 center, float radius, Color color)
         {
-            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio * damageRatio; // 한가운데의 배율
+            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio; // 한가운데의 배율
+            ShockAt(center, radius, multiplier, 0.5f, color);
+        }
+        #endregion
+
+        #region ShockAt - 배율을 정해 충격파 내기
+        /// <summary>
+        /// Burst로 주변을 때리고, 하나라도 맞았으면 부딪쳤다고 한 번 알린다. Shockwave와, 귀상어가 지형에 부딪쳤을 때 FishTraits가 호출한다.
+        /// 이유: 귀상어의 충격파는 속도와 상관없이 데미지가 일정해서, 속도로 배율을 구하는 Shockwave와 나눠야 한다.
+        /// </summary>
+        public void ShockAt(Vector2 center, float radius, float multiplier, float edgeDamage, Color color)
+        {
             if (Burst(center, radius, multiplier, edgeDamage, color)) Struck?.Invoke(new Strike(center, lastSpeed, multiplier, false));
         }
         #endregion
 
         #region Burst - 둥글게 터지기
         /// <summary>
-        /// center에서 radius 안의 대상을 모두 때리고 튕겨 올린다. 하나라도 맞았으면 true. 내려찍기(Shockwave)와 FishTraits(둔기 충격파, 복어 폭발)가 호출한다.
+        /// center에서 radius 안의 대상을 모두 때리고 튕겨 올린다. 하나라도 맞았으면 true. ShockAt과 FishTraits(둔기 충격파, 복어 폭발)가 호출한다.
         /// edgeDamage는 가장자리에서 남는 데미지 비율이다(1 = 어디서 맞아도 같음). 날아가는 힘은 언제나 끝에서 절반이 된다.
         /// Struck을 알리지 않는 이유: 충격파가 또 충격파를 부르거나 무기가 두 번 닳는 것을 막는다. 알릴지는 부르는 쪽이 정한다.
         /// 방금 직접 맞은 대상은 hitGap 때문에 저절로 빠지므로 같은 공격에 두 번 맞지 않는다.
