@@ -71,6 +71,7 @@ namespace Fishwing.Enemy
         private float retargetLeft; // 방향을 바꾸기까지 남은 시간(초)
 
         private float SwimY => surfaceY - swimDepth;
+        protected override string AttackDescription => state == State.Leap ? "물에서 튀어 올라 덮쳤습니다" : "땅에서 퍼덕이다 들이받았습니다"; // 게임오버 화면의 죽은 이유. 이 물고기는 이 두 상태에서만 플레이어를 때린다
         protected override bool CanBeHit => state == State.Leap || state == State.Ground; // 물속에서도 맞으면 위에서 휘두르기만 하면 되어 재미가 없다
 
         #region Start - 지형 모으고 물속에서 시작하기

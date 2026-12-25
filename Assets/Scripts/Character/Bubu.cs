@@ -8,5 +8,6 @@ namespace Fishwing.Character
     public class Bubu : PlayerCharacter
     {
         protected override int DataId => 1002; // 표에서 부부의 번호
+        public override string DisplayName => "부부"; // 표의 name은 영어라 한글 이름을 따로 둔다
     }
 }

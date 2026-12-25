@@ -1,6 +1,7 @@
 using Fishwing.Character;
 using Fishwing.Combat;
 using Fishwing.Data;
+using Fishwing.GameFlow;
 using Fishwing.Player;
 using UnityEngine;
 
@@ -84,6 +85,7 @@ namespace Fishwing.Enemy
         protected int Facing { get; set; } = 1; // 그림이 보는 쪽(1 오른쪽, -1 왼쪽). 움직임(Act)이 정한다
 
         protected abstract int DataId { get; } // 이 물고기의 표 번호(3000번대). 다른 물고기의 데이터를 넣었는지 확인하는 용도
+        protected virtual string AttackDescription => "몸으로 들이받았습니다"; // 지금 하는 공격을 설명하는 말. 이 공격에 죽으면 게임오버 화면에 나온다. 공격이 여러 가지인 물고기는 자식이 바꾼다
         protected virtual bool CanBeHit => true; // 지금 맞을 수 있는 상태인지. 청새치는 물속에서 맞지 않는다
 
         public override float MaxHP => data != null ? data.MaxHp : defaultMaxHP;
@@ -215,8 +217,14 @@ namespace Fishwing.Enemy
         /// 찌에 맞았을 때 데미지를 받는다. WeightHitter가 IHittable을 통해 호출한다.
         /// 이유: 하는 일은 TakeDamage와 같고 이름만 다르다. 그래도 IHittable을 IDamageable과 합치지 않는다.
         /// 플레이어도 IDamageable이라, 합치면 휘두른 찌가 지나가며 플레이어 자신을 때린다. "찌에 맞는 대상"이라는 표시가 따로 필요하다.
+        /// 정말 맞았으면 준 데미지를 RunRecord에 적는다. 여기서 적는 이유: 허수아비를 때린 것은 기록에 들어가지 않는다.
         /// </summary>
-        public bool TryHit(Vector2 launch, float damage) => TakeDamage(damage, launch);
+        public bool TryHit(Vector2 launch, float damage)
+        {
+            if (!TakeDamage(damage, launch)) return false;
+            RunRecord.AddDamageDealt(damage);
+            return true;
+        }
         #endregion
 
         #region TryReact - 맞는 반응
@@ -243,11 +251,12 @@ namespace Fishwing.Enemy
 
         #region OnDied - 쓰러지기 시작
         /// <summary>
-        /// 충돌을 끄고 천천히 떠가게 한다. CharacterBase가 체력이 0일 때 호출하고, 그 뒤로는 DeadStep이 사라지는 모습을 만든다.
+        /// 잡은 적으로 기록하고, 충돌을 끄고 천천히 떠가게 한다. CharacterBase가 체력이 0일 때 호출하고, 그 뒤로는 DeadStep이 사라지는 모습을 만든다.
         /// 이유: 충돌이 켜져 있으면 사라지는 동안에도 찌가 걸린다.
         /// </summary>
         protected override void OnDied()
         {
+            RunRecord.AddKill(DisplayName, Sprite != null ? Sprite.sprite : null); // 게임오버 화면의 "잡은 적"
             phaseTime = 0f;
             Body.gravityScale = 0f;
             Body.linearVelocity *= 0.3f;
@@ -284,7 +293,12 @@ namespace Fishwing.Enemy
         protected void TouchPlayer(Vector2 knock)
         {
             if (playerCollider == null || Shape.Distance(playerCollider).distance > TouchDistance) return;
-            if (playerHealth != null) playerHealth.TakeDamage(DamageCalculator.Touch(this, data).Amount, knock);
+            if (playerHealth != null)
+            {
+                DamageResult damage = DamageCalculator.Touch(this, data); // 이번에 줄 데미지와 치명타 여부
+                var source = new DamageSource(DisplayName, AttackDescription, Sprite != null ? Sprite.sprite : null, damage.IsCritical); // 이 공격에 죽으면 게임오버 화면에 나올 내용
+                playerHealth.TakeDamage(damage.Amount, knock, source);
+            }
             else if (playerHurt != null) playerHurt.TryHurt(knock);
         }
         #endregion

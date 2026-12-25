@@ -1,6 +1,7 @@
 using Fishwing.CameraSystem;
 using Fishwing.Combat;
 using Fishwing.Data;
+using Fishwing.GameFlow;
 using Fishwing.Player;
 using UnityEngine;
 
@@ -304,6 +305,7 @@ namespace Fishwing.Weapon
         {
             fish.BecomeWeapon(transform, line.FaceAngleOffset);
             Equip(fish);
+            RunRecord.AddCatch(); // 게임오버 화면의 "낚은 물고기"
             EndFight();
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
