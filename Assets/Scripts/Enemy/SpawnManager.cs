@@ -7,7 +7,7 @@ namespace Fishwing.Enemy
     /// 몬스터 스폰매니저. Inspector의 monsterPrefab에 지정한 몬스터를 8~10초마다 하나씩 만든다.
     /// 다른 몬스터를 넣으면 그 몬스터가 나온다. 두 종류를 같이 내보내려면 이 오브젝트를 하나 더 두고 다른 프리팹을 넣는다.
     /// 나오는 곳은 이 오브젝트의 높이에서 가로 spawnRangeX 안의 아무 곳이다. Scene 뷰에서 선택하면 선으로 보인다.
-    /// 지금은 청새치(Assets/Prefabs/Enemies/Marlin)를 만든다. 태어난 뒤의 행동은 몬스터 스크립트(MarlinEnemy)가 맡는다.
+    /// 물고기 프리팹은 Assets/Prefabs/Enemies에 7종이 있다. 태어난 뒤의 행동은 몬스터 스크립트(LeapingFishEnemy)가 맡는다.
     /// </summary>
     public class SpawnManager : MonoBehaviour
     {
@@ -67,7 +67,7 @@ namespace Fishwing.Enemy
         #region Spawn - 몬스터 하나 만들기
         /// <summary>
         /// 범위 안 아무 곳에 monsterPrefab을 하나 만들고 alive에 적어 둔다. Update가 호출한다.
-        /// 이유: 여기서는 위치만 정한다. 헤엄칠 깊이나 체력은 몬스터가 스스로 정해야(MarlinEnemy.Start) 어떤 몬스터를 넣어도 돌아간다.
+        /// 이유: 여기서는 위치만 정한다. 헤엄칠 깊이나 체력은 몬스터가 스스로 정해야(LeapingFishEnemy.Start) 어떤 몬스터를 넣어도 돌아간다.
         /// </summary>
         private void Spawn()
         {

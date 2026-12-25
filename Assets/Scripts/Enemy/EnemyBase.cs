@@ -8,8 +8,8 @@ namespace Fishwing.Enemy
 {
     /// <summary>
     /// 모든 적(괴물고기)의 공용 부모. 어떤 물고기든 똑같이 하는 일을 둔다: 표에서 스탯 읽기, 맞기, 몸이 닿은 플레이어에게 데미지 주기, 쓰러져 사라지기, 낚여서 무기 되기.
-    /// 상속 순서: CharacterBase(체력) > EnemyBase(적 공용) > MarlinEnemy(청새치).
-    /// 새 물고기는 이것을 상속받아 DataId, DisplayName, Act(움직임)만 만들면 된다.
+    /// 상속 순서: CharacterBase(체력) > EnemyBase(적 공용) > LeapingFishEnemy(튀어 올라 덮치는 움직임) > MarlinEnemy(청새치) 등 물고기 7종.
+    /// 새 물고기는 LeapingFishEnemy를 상속받아 DataId, DisplayName만 정하면 된다. 움직임이 다르면 이것을 바로 상속받아 Act(움직임)까지 만든다.
     /// 적과 무기는 같은 데이터(FishWeaponData)를 쓴다. 적일 때 hp는 체력, damage는 몸에 닿았을 때 주는 데미지다.
     /// 그림은 데이터의 image를 자식 Visual의 SpriteRenderer에 넣어 보여 준다. image가 비어 있으면 Visual에 원래 있던 그림을 쓴다. 크기와 충돌체는 시작할 때 그림에 맞춰 정한다.
     /// 충돌체는 둘이다: 몸통(Shape)은 땅을 밟고 플레이어를 들이받는 데, 그보다 큰 맞는 판정(hurtbox)은 플레이어의 찌와 무기에 맞고 낚이는 데 쓴다. 플레이어에게 유리한 쪽만 널널하게 하려고 나눴다.

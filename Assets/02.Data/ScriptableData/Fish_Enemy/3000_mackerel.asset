@@ -15,7 +15,7 @@ MonoBehaviour:
   id: 3000
   displayName: mackerel
   type: 0
-  image: {fileID: 0}
+  image: {fileID: -8149534315733338546, guid: b61bc07276c06934cbeba9f4f2fc3c45, type: 3}
   damage: 10
   criticalChance: 20
   criticalMultiplier: 150
