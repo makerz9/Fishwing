@@ -166,6 +166,7 @@ namespace Fishwing.Weapon
         private bool heldOutward; // 든 물고기가 공격할 때 바깥쪽을 보는지
         private float heldReach; // 든 물고기의 붙는 점에서 머리 끝까지 거리(유닛). 0이면 빈 찌
         private float heldWeight = 1f; // 든 물고기의 무게 배율. 빈 찌는 1이라 예전과 같다
+        private float swingBoost = 1f; // 휘두르는 힘과 찌의 최고 속도에 곱하는 값. 채찍 계열만 1보다 크다
         private float heldSide = 1f; // 든 물고기가 바닥에 누울 때 머리가 갈 쪽(1 오른쪽, -1 왼쪽). 낚싯대가 있는 쪽을 따라간다
         private float outwardLeft; // 바깥쪽을 볼 남은 시간(초)
         private float faceTurnSpeed; // 지금 찌가 도는 속도(도/초). SmoothDampAngle이 이어서 쓴다
@@ -444,6 +445,7 @@ namespace Fishwing.Weapon
             }
             float cap = attackMaxWeightSpeed * Mathf.Lerp(armAim.NormalSpeedRatio, 1f, armAim.PowerAmount);
             cap = Mathf.Lerp(cap, Mathf.Max(cap, burstWeightSpeed), armAim.BurstAmount); // 순간 가속 동안에는 상한도 같이 올린다
+            cap *= swingBoost; // 가벼운 채찍은 더 빨라질 수 있다. 스킬은 정해진 길을 따라가므로 바꾸지 않는다
             if (driveSkill != null) cap = driveSkill.MaxWeightSpeed;
             weightVelocity = Vector2.ClampMagnitude(weightVelocity, cap);
             MoveWeight(weightVelocity * dt);
@@ -498,7 +500,7 @@ namespace Fishwing.Weapon
             Vector2 forward = new Vector2(-fromShoulder.y, fromShoulder.x).normalized * turnSign; // 휘두르는 방향
             float along = Vector2.Dot(change, forward);
             if (along < 0f) change -= forward * along; // 앞서가는 찌를 붙잡지 않는다
-            weightVelocity += Vector2.ClampMagnitude(change, swingForce * swingAmount * StepTime);
+            weightVelocity += Vector2.ClampMagnitude(change, swingForce * swingBoost * swingAmount * StepTime);
         }
         #endregion
 
@@ -654,6 +656,20 @@ namespace Fishwing.Weapon
             heldReach = headReach;
             outwardLeft = 0f;
         }
+        #endregion
+
+        #region SetHeldReach, SetSwingBoost - 계열 특성과 능력 반영
+        /// <summary>
+        /// 든 물고기의 머리까지 길이만 바꾼다. 복어가 부풀 때 FishTraits가 호출한다.
+        /// 이유: SetHeldFish를 다시 부르면 바깥쪽을 보던 시간까지 지워져 휘두르는 도중에 방향이 풀린다.
+        /// </summary>
+        public void SetHeldReach(float headReach) => heldReach = headReach;
+
+        /// <summary>
+        /// 휘두르는 힘(swingForce)과 찌의 최고 속도에 곱할 값을 정한다. FishTraits가 채찍을 들 때 올리고 놓을 때 1로 되돌린다.
+        /// 이유: 무게를 줄이면 팔만 빨라지고 찌를 미는 힘은 그대로라서, 가벼운 물고기도 찌는 똑같은 속도로 돈다. 힘과 제한을 같이 올려야 실제로 빨라진다.
+        /// </summary>
+        public void SetSwingBoost(float ratio) => swingBoost = Mathf.Max(0.1f, ratio);
         #endregion
 
         #region FaceDirection - 찌 방향

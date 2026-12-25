@@ -5,12 +5,37 @@ using UnityEngine;
 namespace Fishwing.Weapon
 {
     /// <summary>
+    /// 무기가 한 번 부딪친 기록. WeightHitter가 만들어 Struck으로 알리고, FishingCatch(내구도)와 FishTraits(충격파, 부풀기)가 읽는다.
+    /// </summary>
+    public readonly struct Strike
+    {
+        public readonly Vector2 Position; // 부딪친 자리(월드). 충격파의 중심이 된다
+        public readonly float Speed; // 그때 찌의 속도(유닛/초). 충격파가 날 만큼 빨랐는지 본다
+        public readonly float Multiplier; // 그때의 데미지 배율. 충격파와 폭발이 이 값을 몇 배로 키운다
+        public readonly bool Direct; // 몸으로 직접 때렸는지. 내려찍기의 바닥 충격파로 맞힌 것이면 false
+
+        #region 생성자 - 기록 담기
+        /// <summary>
+        /// 부딪친 순간의 값을 담는다. WeightHitter만 부른다. readonly라서 받은 쪽이 바꿀 수 없다.
+        /// 이유: FishTraits는 그 프레임의 검사가 다 끝난 뒤에 처리하므로, 그때까지 값이 남아 있어야 한다.
+        /// </summary>
+        public Strike(Vector2 position, float speed, float multiplier, bool direct)
+        {
+            Position = position;
+            Speed = speed;
+            Multiplier = multiplier;
+            Direct = direct;
+        }
+        #endregion
+    }
+
+    /// <summary>
     /// 찌와 든 물고기의 몸이 지나간 길에 있는 대상(IHittable: 허수아비, 괴물고기)을 때린다. 휘두르기와 스킬이 같이 쓴다.
     /// 몸 판정: 물고기를 들면 찌에서 머리 끝까지 원을 줄지어 놓고 원마다 지나간 길을 검사한다(SweepBody). 빈 찌는 찌만 검사한다. 바닥과 벽에 부딪히는 것은 여전히 찌만이다(FishingLine).
     /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
     /// 속도 배율: 빠르게 때릴수록 배율(SpeedMultiplier, 100%부터)이 커진다. 공격력, 무기 데미지, 치명타까지 합친 최종 데미지는 DamageCalculator가 계산한다. 맞힌 자리에 DamageNumbers로 보여 준다.
     /// 줄 길이 보정: 줄이 길면 맞히기 어려운 대신, 데미지를 계산할 때 찌가 실제보다 빠른 것으로 친다(LengthSpeedBonus). 찌의 움직임은 그대로다.
-    /// 무기 데이터: 물고기를 낚으면 FishingCatch가 그 물고기의 표를 Weapon에 넣는다. 때릴 때마다 Struck으로 알려서 FishingCatch가 내구도를 깎는다.
+    /// 무기 데이터: 물고기를 낚으면 FishingCatch가 그 물고기의 표를 Weapon에 넣는다. 때릴 때마다 Struck으로 알려서 FishingCatch가 내구도를 깎고, FishTraits가 계열 특성과 능력을 낸다. 능력으로 달라지는 데미지는 BonusDamage와 DamageRatio로 받는다.
     /// 문지르기 반감: 스킬 없이 바닥에 닿은 채 끌리는 찌(FishingLine.IsDragged)는 배율에 dragMultiplier를 곱한다. 바닥에 대고 왔다 갔다 하기보다 휘두르거나 스킬을 쓰게 하려고.
     /// </summary>
     [RequireComponent(typeof(FishingLine), typeof(CircleCollider2D))]
@@ -71,7 +96,10 @@ namespace Fishwing.Weapon
 
         public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾸고, 준비 동작에는 0(때리지 않음)으로 둔다
 
-        public event System.Action Struck; // 무기가 한 번 부딪쳤다고 알림. FishingCatch가 내구도를 깎는다. 여기서 직접 깎지 않는 이유: 어떤 물고기를 들었는지는 FishingCatch만 안다
+        public float BonusDamage { get; set; } // 무기 데미지에 더하는 값. 부푼 복어의 데미지를 FishTraits가 넣는다
+        public float DamageRatio { get; set; } = 1f; // 데미지 배율에 한 번 더 곱하는 값. 다 부푼 복어가 터질 때 FishTraits가 5로 올린다
+
+        public event System.Action<Strike> Struck; // 무기가 한 번 부딪쳤다고 알림. FishingCatch가 내구도를 깎고 FishTraits가 특성을 낸다. 여기서 직접 깎지 않는 이유: 어떤 물고기를 들었는지는 FishingCatch만 안다
 
         public FishWeaponData Weapon { get => weapon; set => weapon = value; } // 들고 있는 무기의 데이터. 무기를 바꾸는 쪽이 넣는다. null이면 baseDamage를 쓴다
 
@@ -155,7 +183,7 @@ namespace Fishwing.Weapon
             Vector2 dir = line.WeightVelocity / speed; // 찌가 날아가는 방향
             dir.y = Mathf.Max(dir.y, MinLift);
             Vector2 launch = dir.normalized * (Mathf.Lerp(launchSpeed.x, launchSpeed.y, strength) * Power);
-            float multiplier = SpeedMultiplier(speed); // 이번 프레임의 데미지 배율
+            float multiplier = SpeedMultiplier(speed) * DamageRatio; // 이번 프레임의 데미지 배율
             if (line.IsDragged) multiplier *= dragMultiplier; // 충격파(Shockwave)는 이 줄을 거치지 않아 내려찍기는 줄지 않는다
             float feel = strength * Mathf.Max(1f, Power); // 맞는 연출의 세기
             Sweep(from, transform.position, BobberRadius, launch, feel, multiplier);
@@ -190,7 +218,7 @@ namespace Fishwing.Weapon
             Vector2 path = to - from; // 이 원이 지나간 길
             int count = Physics2D.CircleCast(from, radius, path.normalized, filter, hits, path.magnitude);
             for (int i = 0; i < count; i++)
-                if (Hit(hits[i].collider, launch, feel, multiplier)) Struck?.Invoke(); // 직접 때린 대상마다 한 번씩 닳는다
+                if (Hit(hits[i].collider, launch, feel, multiplier)) Struck?.Invoke(new Strike(hits[i].collider.bounds.center, lastSpeed, multiplier, true)); // 직접 때린 대상마다 한 번씩 닳는다
         }
         #endregion
 
@@ -214,29 +242,44 @@ namespace Fishwing.Weapon
         /// </summary>
         public void Shockwave(Vector2 center, float radius, Color color)
         {
+            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio; // 한가운데의 배율
+            if (Burst(center, radius, multiplier, 0.5f, color)) Struck?.Invoke(new Strike(center, lastSpeed, multiplier, false));
+        }
+        #endregion
+
+        #region Burst - 둥글게 터지기
+        /// <summary>
+        /// center에서 radius 안의 대상을 모두 때리고 튕겨 올린다. 하나라도 맞았으면 true. 내려찍기(Shockwave)와 FishTraits(둔기 충격파, 복어 폭발)가 호출한다.
+        /// edgeDamage는 가장자리에서 남는 데미지 비율이다(1 = 어디서 맞아도 같음). 날아가는 힘은 언제나 끝에서 절반이 된다.
+        /// Struck을 알리지 않는 이유: 충격파가 또 충격파를 부르거나 무기가 두 번 닳는 것을 막는다. 알릴지는 부르는 쪽이 정한다.
+        /// 방금 직접 맞은 대상은 hitGap 때문에 저절로 빠지므로 같은 공격에 두 번 맞지 않는다.
+        /// </summary>
+        public bool Burst(Vector2 center, float radius, float multiplier, float edgeDamage, Color color)
+        {
             if (HitFeedback.Instance != null) HitFeedback.Instance.Play(center, 1.2f, radius, color, lineRenderer.sharedMaterial);
             int count = Physics2D.OverlapCircle(center, radius, filter, near);
-            bool struck = false; // 충격파에 하나라도 맞았는지
+            bool struck = false; // 여기에 하나라도 맞았는지
             for (int i = 0; i < count; i++)
             {
                 Vector2 away = (Vector2)near[i].bounds.center - center; // 충격파 중심에서 대상까지
-                float strength = 1f - 0.5f * Mathf.Clamp01(away.magnitude / radius); // 끝에서도 절반은 남긴다
-                struck |= Hit(near[i], new Vector2(Mathf.Sign(away.x) * 0.4f, 1f) * (ShockLaunch * strength), strength, SpeedMultiplier(lastSpeed) * strength);
+                float far = Mathf.Clamp01(away.magnitude / Mathf.Max(0.01f, radius)); // 중심에서 먼 정도(0~1)
+                float strength = 1f - 0.5f * far; // 날리는 힘. 끝에서도 절반은 남긴다
+                struck |= Hit(near[i], new Vector2(Mathf.Sign(away.x) * 0.4f, 1f) * (ShockLaunch * strength), strength, multiplier * Mathf.Lerp(1f, edgeDamage, far));
             }
-            if (struck) Struck?.Invoke();
+            return struck;
         }
         #endregion
 
         #region Hit - 대상 하나 때리기
         /// <summary>
-        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, DamageCalculator가 계산한 데미지를 준 뒤 연출과 숫자를 낸다. 정말 맞았으면 true를 돌려준다. Sweep과 Shockwave가 호출한다.
+        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, DamageCalculator가 계산한 데미지를 준 뒤 연출과 숫자를 낸다. 정말 맞았으면 true를 돌려준다. Sweep과 Burst가 호출한다.
         /// 대상마다 따로 계산하므로 한 번에 여럿을 때리면 치명타도 저마다 따로 난다.
         /// 이유: 맞았는지는 대상이 정하고(TryHit), 정말 맞았을 때만 멈칫해야 헛친 것과 구분된다.
         /// </summary>
         private bool Hit(Collider2D other, Vector2 launch, float strength, float multiplier)
         {
             if (!other.TryGetComponent(out IHittable target)) return false;
-            DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier); // 이번에 줄 데미지와 치명타 여부
+            DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier, BonusDamage); // 이번에 줄 데미지와 치명타 여부
             if (!target.TryHit(launch, damage.Amount)) return false;
             DamageNumbers.Show(other.bounds.center, damage.Amount, multiplier, Mathf.InverseLerp(1f, topSpeedMultiplier, multiplier), damage.IsCritical);
             if (HitFeedback.Instance != null)

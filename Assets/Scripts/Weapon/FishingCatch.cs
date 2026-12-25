@@ -13,7 +13,7 @@ namespace Fishwing.Weapon
     /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. 빨간 바가 오른쪽에서 왼쪽으로 차오르고, A/D를 번갈아 연타하면 밀어낸다.
     ///   빨간 바가 다 차면 실패(물고기는 하던 대로 다시 움직인다), 다 밀어내면 성공.
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다.
-    /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
+    /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다. 내구도는 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
     /// </summary>
     [RequireComponent(typeof(FishingLine))]
@@ -74,6 +74,7 @@ namespace Fishwing.Weapon
         private FishingLine line; // 찌 물리. 힘겨루기 동안 Pin으로 붙잡는다
         private WeightHitter hitter; // 때리기. 빈 찌일 때 끈다
         private MaceSkillSlots slots; // 스킬. 빈 찌일 때 끈다
+        private FishTraits traits; // 계열 특성(충격파 등)과 물고기별 능력. 물고기를 들고 놓을 때 알려 준다
         private LineRenderer lineRenderer; // 부서지는 연출이 빌려 쓸 재질을 가진 줄
         private SpriteRenderer bobberSprite; // 찌 네모 그림
         private CircleCollider2D bobberCircle; // 찌 크기. 낚는 판정 반지름
@@ -112,6 +113,8 @@ namespace Fishwing.Weapon
             line = GetComponent<FishingLine>();
             hitter = GetComponent<WeightHitter>();
             slots = GetComponent<MaceSkillSlots>();
+            traits = GetComponent<FishTraits>();
+            if (traits == null && hitter != null) traits = gameObject.AddComponent<FishTraits>(); // 씬에 안 붙였어도 능력이 나오게. 값을 저장하려면 직접 붙인다
             lineRenderer = GetComponent<LineRenderer>();
             bobberSprite = GetComponent<SpriteRenderer>();
             bobberCircle = GetComponent<CircleCollider2D>();
@@ -327,6 +330,7 @@ namespace Fishwing.Weapon
                 hitter.SetHeldBody(held.HeadReach, held.BodyRadius); // 표가 없어도 몸은 있으므로 늘 넘긴다
             }
             line.SetHeldFish(held.PointsOutward, held.HeadReach, data != null ? Mathf.Pow(Mathf.Max(0f, data.Weight), weightFeel) : 1f);
+            if (traits != null) traits.Equip(held);
             wearsOut = data != null;
             durability = data != null ? data.MaxHp : 0f; // 힘겨루기 전에 때려서 깎은 체력과 상관없이 새것으로 시작한다
         }
@@ -337,7 +341,7 @@ namespace Fishwing.Weapon
         /// 내구도를 wearPerHit만큼 깎는다. 무기가 대상을 때릴 때마다 WeightHitter.Struck에서 호출된다. 바닥이나 벽에 닿은 것은 때린 것이 아니라서 닳지 않는다.
         /// 여기서 바로 부수지 않는 이유: WeightHitter가 아직 다른 대상을 때리는 중일 수 있다. 부수는 것은 다음 Update의 BreakIfWornOut이 한다.
         /// </summary>
-        private void OnStruck()
+        private void OnStruck(Strike strike)
         {
             if (state == State.Holding && wearsOut) durability = Mathf.Max(0f, durability - wearPerHit);
         }
@@ -377,6 +381,7 @@ namespace Fishwing.Weapon
         public void Release()
         {
             if (state != State.Holding || (slots != null && slots.IsActive)) return;
+            if (traits != null) traits.Unequip(); // 물고기가 사라지기 전에 능력부터 되돌린다
             if (fishBody != null) Destroy(fishBody.gameObject);
             fish = null;
             fishBody = null;
@@ -443,7 +448,7 @@ namespace Fishwing.Weapon
             var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45) };
             style.normal.textColor = Color.black;
             string text = state == State.Holding
-                ? $"물고기 무기: {fish?.DisplayName}" + (wearsOut ? $"  내구도 {durability:0.#}/{fish?.WeaponData.MaxHp:0.#}" : "") + (releaseWithInteract ? "  (F로 놓기)" : "")
+                ? $"물고기 무기: {fish?.DisplayName}" + (wearsOut ? $"  내구도 {durability:0.#}/{fish?.WeaponData.MaxHp:0.#}" : "") + (traits != null ? traits.Status : "") + (releaseWithInteract ? "  (F로 놓기)" : "")
                 : "빈 찌: 휘둘러서 적을 맞히면 낚시" + (emptyCanAttack ? "" : "  (스킬 없음)");
             float top = slots != null && slots.enabled ? style.fontSize * 4.2f : 0f; // 스킬 안내가 보이면 그 아래에
             GUI.Label(new Rect(16f, 12f + top, Screen.width, style.fontSize * 1.6f), text, style);

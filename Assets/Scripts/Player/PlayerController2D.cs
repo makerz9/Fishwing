@@ -252,6 +252,14 @@ namespace Fishwing.Player
         }
         #endregion
 
+        #region Leap - 짧게 날아가기
+        /// <summary>
+        /// velocity로 time초 동안 날아간다. 날치를 들고 휘두르면 FishTraits가 호출한다.
+        /// 이유: "속도를 바로 정하고 잠깐 입력을 막는" 것은 밀려나기와 똑같아서 Knockback을 그대로 쓴다. 맞은 것이 아니므로 부르는 쪽에서 구분되게 이름만 나눴다.
+        /// </summary>
+        public void Leap(Vector2 velocity, float time) => Knockback(velocity, time);
+        #endregion
+
         #region SetSpawnPosition - 리스폰 위치 변경
         /// <summary>
         /// 리스폰 위치를 바꾼다. 체크포인트처럼 외부에서 부르는 용도이고, 다음 Respawn부터 적용된다. (아직 호출하는 곳 없음)
