@@ -1995,8 +1995,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b561e26d0ccc4c049a0fc38ffd3578f3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Enemy.SpawnManager
-  monsterPrefab: {fileID: 1184672039, guid: 2db2bbf5fcfe4e3c8884ffa01c5f3fd8, type: 3}
-  spawnInterval: {x: 8, y: 10}
+  monsters:
+  - prefab: {fileID: 1184672039, guid: 2017191286515bb0af93130c1f065062, type: 3}
+    chance: 20
+  - prefab: {fileID: 1184672039, guid: 1ca8d8065e2f5f92ad5bf21fcf980558, type: 3}
+    chance: 20
+  - prefab: {fileID: 1184672039, guid: 54679d1b7c65581ebbbbe58d243eae65, type: 3}
+    chance: 20
+  - prefab: {fileID: 1184672039, guid: 2db2bbf5fcfe4e3c8884ffa01c5f3fd8, type: 3}
+    chance: 10
+  - prefab: {fileID: 1184672039, guid: 2be9f9e5cb4a518c9807e0a17a14916d, type: 3}
+    chance: 10
+  - prefab: {fileID: 1184672039, guid: 657309a679cf55b9bc8382f6bf05d2bc, type: 3}
+    chance: 5
+  - prefab: {fileID: 1184672039, guid: c7bb74d2164152f1af455d08fa6b5602, type: 3}
+    chance: 15
+  spawnInterval: {x: 3, y: 5}
   spawnOnStart: 1
   maxAlive: 5
   spawnRangeX: {x: -17, y: 17}
