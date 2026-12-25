@@ -1,7 +1,10 @@
+using System.Collections;
 using Fishwing.Combat;
 using Fishwing.Data;
+using Fishwing.GameFlow;
 using Fishwing.Player;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Fishwing.Character
 {
@@ -10,6 +13,7 @@ namespace Fishwing.Character
     /// 지금까지 만든 이동(PlayerController2D), 휘두르기(PlayerArmAim), 피격(PlayerHurt)을 모든 캐릭터가 같이 쓰게 묶는다.
     /// 그 코드를 여기로 옮기지 않고 컴포넌트째 쓰는 이유: 맞춰 둔 조작감과 씬에 저장된 Inspector 값이 그대로 남는다.
     /// SP(스테미나)도 여기서 관리한다. 달리기와 스킬(MaceSkillSlots)이 쓰고, 안 쓴 지 spRegenDelay초가 지나면 다시 찬다.
+    /// 체력이 0이 되면 조작을 멈추고 화면을 어둡게 한 뒤 게임오버 씬을 연다. 이번 판의 기록은 RunRecord에 적어 게임오버 화면(GameOverScreen)으로 넘긴다.
     /// 스탯은 PlayerStats 칸의 데이터에서 읽는다. 칸이 비어 있으면 아래 default 값을 쓴다.
     /// </summary>
     [RequireComponent(typeof(PlayerController2D), typeof(PlayerArmAim), typeof(PlayerHurt))]
@@ -31,6 +35,12 @@ namespace Fishwing.Character
         [Tooltip("F 키로 상호작용할 수 있는 거리(유닛)")]
         [SerializeField, Min(0f)] private float interactRadius = 1.5f; // 바로 옆에 붙지 않아도 말을 걸 수 있게
 
+        [Header("쓰러졌을 때")]
+        [Tooltip("쓰러지면 여는 씬 이름. 빌드 목록(Scenes In Build)에 들어 있어야 열린다")]
+        [SerializeField] private string gameOverScene = "GameOver"; // 이번 판의 기록을 보여 주는 화면
+        [Tooltip("쓰러진 뒤 게임오버 화면이 나오기까지 시간(초). 이 동안 화면이 어두워진다")]
+        [SerializeField, Min(0f)] private float gameOverDelay = 1.5f; // 바로 넘어가면 무엇에 맞았는지 볼 틈이 없다
+
         private const float DeniedFlashTime = 0.3f; // SP가 모자랄 때 막대가 빨갛게 보이는 시간(초)
         private const float TestDamage = 10f; // Inspector 메뉴로 맞아 볼 때의 데미지
 
@@ -40,6 +50,7 @@ namespace Fishwing.Character
         private float sinceSpent; // SP를 마지막으로 쓴 뒤 지난 시간(초)
         private float deniedLeft; // SP 막대를 빨갛게 보일 남은 시간(초)
         private bool exhausted; // 달리다 SP가 바닥났는지. Shift를 뗄 때까지 다시 달리지 못한다
+        private float fade; // 쓰러진 뒤 화면이 어두워진 정도(0~1)
         private ContactFilter2D interactFilter; // 상호작용 대상을 찾는 조건
         private readonly Collider2D[] near = new Collider2D[16]; // 주변 검사 결과 재사용 배열
 
@@ -47,6 +58,7 @@ namespace Fishwing.Character
         protected PlayerArmAim Arm { get; private set; } // 휘두르는 팔. 자식이 캐릭터 능력을 만들 때 쓴다
         protected PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
 
+        public abstract string DisplayName { get; } // 화면에 보여 줄 한글 이름. 게임오버 화면에 나온다
         protected abstract int DataId { get; } // 이 캐릭터의 표 번호(1000번대). 다른 캐릭터의 데이터를 넣었는지 확인하는 용도
 
         public override float MaxHP => Data != null ? Data.MaxHP : defaultMaxHP;
@@ -58,7 +70,7 @@ namespace Fishwing.Character
 
         #region Awake - 공용 컴포넌트 찾기
         /// <summary>
-        /// 공용 컴포넌트를 찾고, 넣은 데이터가 이 캐릭터의 것인지 확인한 뒤 체력과 SP를 채운다. Unity가 시작할 때 한 번 호출한다.
+        /// 공용 컴포넌트를 찾고, 넣은 데이터가 이 캐릭터의 것인지 확인한 뒤 체력과 SP를 채우고, 새 판의 기록을 시작한다. Unity가 시작할 때 한 번 호출한다.
         /// base.Awake()를 마지막에 부르는 이유: stats를 찾은 뒤라야 데이터의 최대 체력으로 채울 수 있다.
         /// </summary>
         protected override void Awake()
@@ -73,6 +85,8 @@ namespace Fishwing.Character
             if (Data != null && Data.Id != DataId)
                 Debug.LogWarning($"{GetType().Name}(id {DataId})에 다른 캐릭터의 데이터가 들어 있습니다: {Data.DisplayName}(id {Data.Id})", this);
             CurrentSP = MaxSP;
+            RunRecord.Begin(gameObject.scene.name, DisplayName);
+            Damaged += RunRecord.AddDamageTaken; // 자기 자신의 이벤트라 같이 사라지므로 연결을 풀지 않아도 된다
             base.Awake();
         }
         #endregion
@@ -176,16 +190,44 @@ namespace Fishwing.Character
         protected override bool TryReact(Vector2 knock) => hurt.TryHurt(knock);
         #endregion
 
-        #region OnDied - 다시 시작
+        #region OnDied - 게임오버 시작
         /// <summary>
-        /// 시작 위치로 돌아가 체력과 SP를 채우고 다시 일어난다. CharacterBase가 체력이 0일 때 호출한다.
-        /// 이유: 게임 오버 화면이 아직 없어서, 물에 빠졌을 때와 같은 방식으로 이어서 시험할 수 있게 한다.
+        /// 죽은 이유를 기록하고, 조작을 멈춘 뒤 게임오버 화면으로 넘어가기 시작한다. CharacterBase가 체력이 0일 때 호출한다.
+        /// 입력과 팔만 끄고 이동(PlayerController2D)은 켜 두는 이유: 이동까지 끄면 맞고 날아가던 몸이 공중에 멈춘다.
+        /// 게임오버 씬이 빌드 목록에 없으면 경고를 남기고 예전처럼 시작 위치에서 다시 일어난다. 이유: 그러지 않으면 어두운 화면에 갇힌다.
         /// </summary>
         protected override void OnDied()
         {
-            Movement.Respawn();
-            Revive();
-            CurrentSP = MaxSP;
+            RunRecord.End(LastSource, LastDamage);
+            if (!Application.CanStreamedLevelBeLoaded(gameOverScene))
+            {
+                Debug.LogWarning($"'{gameOverScene}' 씬이 빌드 목록에 없어 게임오버 화면을 열 수 없습니다. File > Build Profiles의 Scene List에 넣어 주세요.", this);
+                Movement.Respawn();
+                Revive();
+                CurrentSP = MaxSP;
+                RunRecord.Begin(gameObject.scene.name, DisplayName);
+                return;
+            }
+            input.enabled = false;
+            Arm.enabled = false; // 입력을 끄면 마우스 위치가 (0, 0)이 되어, 팔이 화면 구석으로 홱 돌아간다
+            StartCoroutine(OpenGameOver());
+        }
+        #endregion
+
+        #region OpenGameOver - 어두워진 뒤 게임오버 씬 열기
+        /// <summary>
+        /// gameOverDelay초 동안 화면을 어둡게 한 뒤 게임오버 씬을 연다. OnDied가 시작한다. 어두운 막은 OnGUI가 fade를 보고 그린다.
+        /// 코루틴을 쓴 이유: "조금씩 어두워지다가, 다 되면 씬 열기"를 위에서 아래로 순서대로 적을 수 있다.
+        /// unscaled 시간인 이유: 맞는 순간 HitFeedback이 시간을 멈추고, 나중에 일시정지가 생겨도 여기서 멈추지 않게 한다.
+        /// </summary>
+        private IEnumerator OpenGameOver()
+        {
+            while (fade < 1f)
+            {
+                yield return null; // 다음 프레임까지 기다린다
+                fade = gameOverDelay > 0f ? Mathf.MoveTowards(fade, 1f, Time.unscaledDeltaTime / gameOverDelay) : 1f;
+            }
+            SceneManager.LoadScene(gameOverScene);
         }
         #endregion
 
@@ -214,14 +256,30 @@ namespace Fishwing.Character
         }
         #endregion
 
-        #region OnGUI - 체력과 SP 막대
+        #region OnGUI - 체력과 SP 막대, 쓰러졌을 때 어두운 막
         /// <summary>
-        /// 화면 왼쪽 아래에 체력과 SP를 막대로 보여준다. showBars가 켜져 있을 때 Unity가 호출한다.
+        /// 화면 왼쪽 아래에 체력과 SP를 막대로 보여준다(showBars). 쓰러지면 그 위에 검은 막을 점점 진하게 덮는다. Unity가 화면을 그릴 때 호출한다.
+        /// GUI.depth는 작을수록 앞에 그린다. 이유: 다른 스크립트가 그린 안내 글자까지 막으로 덮어야 화면 전체가 어두워진다.
         /// 이유: 정식 UI를 만들기 전이라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 그린다. 왼쪽 위에는 스킬 안내가 있다.
         /// </summary>
         private void OnGUI()
         {
-            if (!showBars) return;
+            if (showBars) DrawBars();
+            if (fade <= 0f) return;
+            GUI.depth = -100;
+            Color before = GUI.color; // 되돌릴 원래 색
+            GUI.color = new Color(0f, 0f, 0f, fade);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = before;
+        }
+        #endregion
+
+        #region DrawBars - 막대 두 개 그리기
+        /// <summary>
+        /// 체력과 SP 막대를 화면 왼쪽 아래에 나란히 그린다. OnGUI가 호출한다.
+        /// </summary>
+        private void DrawBars()
+        {
             float height = Mathf.Max(14f, Screen.height / 40f); // 막대 높이. 해상도에 맞춘다
             float top = Screen.height - height * 2.5f - 16f; // 체력 막대의 위쪽 위치
             DrawBar(top, height, "HP", CurrentHP, MaxHP, new Color(0.85f, 0.25f, 0.25f));
@@ -231,7 +289,7 @@ namespace Fishwing.Character
 
         #region DrawBar - 막대 하나 그리기
         /// <summary>
-        /// 어두운 바탕 위에 남은 비율만큼 색을 채우고 숫자를 적는다. OnGUI가 호출한다.
+        /// 어두운 바탕 위에 남은 비율만큼 색을 채우고 숫자를 적는다. DrawBars가 호출한다.
         /// 이유: 체력과 SP의 모양이 같아서 한 번만 쓴다. GUI.color는 다음에 그리는 것에도 남으므로 끝에 되돌린다.
         /// </summary>
         private static void DrawBar(float top, float height, string label, float value, float max, Color color)
