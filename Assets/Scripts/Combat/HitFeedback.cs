@@ -1,10 +1,11 @@
+using Fishwing.Core;
 using UnityEngine;
 
 namespace Fishwing.Combat
 {
     /// <summary>
     /// 맞는 순간의 연출: 게임이 잠깐 멈칫하고, 화면이 흔들리고, 충격 고리가 퍼진다. 카메라에 붙인다.
-    /// WeightHitter가 Play로 부른다. 시간을 멈추는 코드는 여기 한 곳에만 둔다. 여러 곳에서 바꾸면 게임이 멈춘 채로 남을 수 있다.
+    /// WeightHitter가 Play로 부른다. 시간은 GamePause에 부탁해서 멈춘다. 첫 획득 화면처럼 다른 쪽이 멈춰 둔 시간을 멈칫함이 끝나면서 풀어 버리지 않게 하려고.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     [DefaultExecutionOrder(1400)] // 카메라(1000)와 팔(1100)이 다 계산한 뒤 화면만 흔들려고. 먼저 흔들면 마우스 조준점도 같이 흔들린다
@@ -49,7 +50,7 @@ namespace Fishwing.Combat
         private void OnDisable()
         {
             if (Instance == this) Instance = null;
-            if (stopLeft > 0f) Time.timeScale = 1f;
+            GamePause.Release(this);
             stopLeft = shakeLeft = 0f;
             transform.position -= shakeOffset;
             shakeOffset = Vector3.zero;
@@ -65,7 +66,7 @@ namespace Fishwing.Combat
         {
             strength = Mathf.Clamp01(strength);
             stopLeft = Mathf.Max(stopLeft, Mathf.Lerp(stopTime.x, stopTime.y, strength));
-            if (stopTime.y > 0f) Time.timeScale = 0f;
+            if (stopTime.y > 0f) GamePause.Request(this);
             shakePower = Mathf.Max(shakePower * shakeLeft, strength);
             shakeLeft = 1f;
             ShowRing(position, radius, color, material);
@@ -83,7 +84,7 @@ namespace Fishwing.Combat
             shakeOffset = Vector3.zero;
             if (stopLeft <= 0f) return;
             stopLeft -= Time.unscaledDeltaTime;
-            if (stopLeft <= 0f) Time.timeScale = 1f;
+            if (stopLeft <= 0f) GamePause.Release(this);
         }
         #endregion
 
