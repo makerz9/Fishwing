@@ -140,6 +140,7 @@ namespace Fishwing.Weapon
             player = arm.GetComponent<PlayerController2D>();
             cameraFollow = FindAnyObjectByType<CameraFollow2D>();
             if (player != null) player.Respawned += OnRespawned;
+            if (traits != null) traits.Exploded += OnExploded;
             input.InteractPressed += OnInteract;
             if (hitter != null)
             {
@@ -158,6 +159,7 @@ namespace Fishwing.Weapon
         private void OnDestroy()
         {
             if (player != null) player.Respawned -= OnRespawned;
+            if (traits != null) traits.Exploded -= OnExploded;
             if (hitter != null) hitter.Struck -= OnStruck;
             if (input != null)
             {
@@ -361,6 +363,18 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region OnExploded - 터져서 사라지기
+        /// <summary>
+        /// 복어가 터지면 내구도가 남았어도 바로 없애고 빈 찌로 돌아간다. FishTraits.Exploded에서 호출된다.
+        /// 다 닳았을 때(BreakIfWornOut)와 달리 스킬이 끝나기를 기다리지 않는다. 이유: 터진 복어가 손에 남아 있으면 이상하므로 스킬부터 끊고 놓는다.
+        /// </summary>
+        private void OnExploded()
+        {
+            if (slots != null) slots.Cancel();
+            Release();
+        }
+        #endregion
+
         #region EndFight - 힘겨루기 정리
         /// <summary>
         /// 이동 잠금과 줌을 푼다. 힘겨루기가 어떻게 끝나든 호출한다.
@@ -374,7 +388,7 @@ namespace Fishwing.Weapon
 
         #region Release - 물고기 놓기
         /// <summary>
-        /// 들고 있는 물고기를 없애고 무기 값을 되돌려 빈 찌로 돌아간다. F(시험용)나 Inspector 메뉴로, 또는 다 닳았을 때 BreakIfWornOut이 부른다. 스킬을 쓰는 중에는 놓지 않는다.
+        /// 들고 있는 물고기를 없애고 무기 값을 되돌려 빈 찌로 돌아간다. F(시험용)나 Inspector 메뉴로, 또는 다 닳았을 때 BreakIfWornOut이, 복어가 터졌을 때 OnExploded가 부른다. 스킬을 쓰는 중에는 놓지 않는다.
         /// 이유: 스킬 도중에 스킬을 끄면 다음에 켤 때 끊긴 스킬이 이어진다.
         /// </summary>
         [ContextMenu("물고기 놓기")]

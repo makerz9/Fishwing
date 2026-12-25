@@ -12,8 +12,8 @@ namespace Fishwing.Weapon
     /// - Mace(대구, 복어, 귀상어): 빠르게 때리면 맞은 자리에서 충격파가 난다.
     /// - Whip(장어): 가벼운 만큼 찌가 더 세게, 더 빠르게 돈다.
     /// 능력(데이터의 abilityKind):
-    /// - Swell(복어): 부딪칠 때마다 부풀며 세지고, 다 부푼 뒤에 또 부딪치면 폭발한다. 한동안 안 부딪치면 다시 줄어든다.
-    /// - AlwaysShock(귀상어): 느리게 때려도 충격파가 난다.
+    /// - Swell(복어): 부딪칠 때마다 부풀며 세지고, 다 부푼 뒤에 또 부딪치면 폭발하고 사라진다. 한동안 안 부딪치면 다시 줄어든다.
+    /// - AlwaysShock(귀상어): 느리게 때려도, 적이 아니라 바닥이나 벽에 부딪쳐도 충격파가 난다.
     /// - SwingLeap(날치): 빠르게 휘두르면 그 방향으로 플레이어가 짧게 날아간다.
     /// 어떤 물고기인지 번호로 확인하지 않고 데이터만 읽는다. 새 물고기도 데이터에서 계열과 능력을 고르면 바로 작동한다.
     /// 찌에 없으면 FishingCatch가 붙인다. Inspector 값을 저장하려면 찌에 직접 붙인다.
@@ -30,6 +30,10 @@ namespace Fishwing.Weapon
         [Tooltip("충격파 반경(유닛)")]
         [SerializeField, Min(0.1f)] private float shockRadius = 2.2f; // 내려찍기의 충격파와 같은 크기
         [SerializeField] private Color shockColor = new Color(1f, 0.75f, 0.3f); // 충격파 고리 색
+
+        [Header("귀상어 - 지형 충격파")]
+        [Tooltip("바닥이나 벽에 부딪쳐 낸 충격파 사이의 최소 간격(초)")]
+        [SerializeField, Min(0f)] private float terrainShockGap = 0.25f; // 찌와 머리가 차례로 닿거나 바닥에 문지를 때 연달아 터지지 않게
 
         [Header("채찍 (Whip) - 빠른 찌")]
         [Tooltip("휘두르는 힘과 찌의 최고 속도에 곱하는 값. 1 = 다른 계열과 같음")]
@@ -62,6 +66,7 @@ namespace Fishwing.Weapon
         [Tooltip("땅을 밟기 전까지 공중에서 날 수 있는 횟수")]
         [SerializeField, Min(0)] private int airLeaps = 1; // 제한이 없으면 위로 계속 휘둘러 끝없이 올라간다
 
+        private const float MinBump = 4f; // 면으로 이보다 느리게 파고들면(유닛/초) 부딪친 것이 아니라 스치거나 끌린 것이다. 찌가 바닥에 박히는 기준(FishingLine.PlantSpeed)과 같다
         private const float GroundLift = 0.35f; // 땅에서 날아갈 때 위로 향하는 최소 비율. 아래로 휘둘러도 땅에 막히지 않고 살짝 떠서 나간다
 
         private FishingLine line; // 찌 속도를 읽고, 휘두르는 힘과 머리 길이를 바꾸는 곳
@@ -75,9 +80,13 @@ namespace Fishwing.Weapon
         private Strike strongest; // 그중 가장 센 것. 한 프레임에 여럿을 때려도 충격파는 여기서 한 번만 난다
         private int stage; // 복어가 부푼 단계(0부터 swellStages)
         private float shrinkLeft; // 다음 단계가 줄어들 때까지 남은 시간(초)
+        private float terrainShockLeft; // 지형 충격파를 다시 낼 수 있을 때까지 남은 시간(초)
+        private bool touchingTerrain; // 지난 프레임에도 몸이 지형에 닿아 있었는지. 막 닿은 순간에만 충격파를 내려고
         private bool swinging; // 지난 프레임에도 날아갈 만큼 빠르게 휘두르는 중이었는지. 한 번 휘두를 때 한 번만 날게
         private float leapCooldownLeft; // 다시 날아갈 때까지 남은 시간(초)
         private int airLeapsLeft; // 공중에서 더 날 수 있는 횟수
+
+        public event System.Action Exploded; // 복어가 터졌다고 알림. FishingCatch가 물고기를 없앤다
 
         public string Status => Has(FishAbility.Swell) ? $"  부풀기 {stage}/{swellStages}" : ""; // 화면 안내에 덧붙일 글자. FishingCatch가 읽는다
 
@@ -99,6 +108,7 @@ namespace Fishwing.Weapon
             hitter = GetComponent<WeightHitter>();
             slots = GetComponent<MaceSkillSlots>();
             hitter.Struck += OnStruck;
+            line.Bumped += OnBumped;
         }
         #endregion
 
@@ -109,6 +119,7 @@ namespace Fishwing.Weapon
         private void OnDestroy()
         {
             if (hitter != null) hitter.Struck -= OnStruck;
+            if (line != null) line.Bumped -= OnBumped;
         }
         #endregion
 
@@ -137,6 +148,8 @@ namespace Fishwing.Weapon
             data = null;
             strikes = 0;
             stage = 0;
+            touchingTerrain = false;
+            terrainShockLeft = 0f;
             swinging = false;
             leapCooldownLeft = 0f;
             airLeapsLeft = airLeaps;
@@ -169,6 +182,7 @@ namespace Fishwing.Weapon
             bool exploded = Has(FishAbility.Swell) && UpdateSwell(Time.deltaTime); // 이번 프레임에 복어가 터졌는지
             if (strikes > 0 && !exploded) TryShock();
             strikes = 0;
+            if (Has(FishAbility.AlwaysShock)) UpdateTerrain(Time.deltaTime);
             if (Has(FishAbility.SwingLeap)) UpdateLeap(Time.deltaTime);
         }
         #endregion
@@ -188,9 +202,44 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region OnBumped, UpdateTerrain, TerrainShock - 귀상어가 지형에 부딪치기
+        /// <summary>
+        /// 찌가 바닥이나 벽에 부딪치면 그 자리에서 충격파를 낸다. FishingLine.Bumped에서 호출된다.
+        /// 모아 두지 않고 바로 내는 이유: 내려찍기는 바로 다음에 자기 충격파를 낸다. 먼저 내야 주변의 적이 더 센 귀상어의 충격파에 맞는다.
+        /// </summary>
+        private void OnBumped(Vector2 position, float speed, float into)
+        {
+            if (Has(FishAbility.AlwaysShock) && into >= MinBump) TerrainShock(position, speed);
+        }
+
+        /// <summary>
+        /// 찌는 안 닿았어도 몸이 막 지형에 닿았으면 충격파를 낸다. LateUpdate가 귀상어를 들었을 때 매 프레임 호출한다.
+        /// 이유: 지형에 막히는 것은 찌뿐이라, 머리가 벽에 닿는 것은 직접 살펴야 한다. 닿아 있는 동안 계속 내지 않게 막 닿은 순간만 본다.
+        /// </summary>
+        private void UpdateTerrain(float dt)
+        {
+            terrainShockLeft -= dt;
+            bool touching = line.BodyTouchesTerrain(held.BodyRadius, out Vector2 point); // 지금 몸이 지형에 닿았는지
+            if (touching && !touchingTerrain) TerrainShock(point, line.Speed);
+            touchingTerrain = touching;
+        }
+
+        /// <summary>
+        /// 공격으로 칠 만큼 빨랐으면(WeightHitter.MinHitSpeed) position에서 충격파를 낸다. OnBumped와 UpdateTerrain이 호출한다.
+        /// 적을 때릴 때와 같은 속도 기준을 쓰는 이유: 걷거나 뛰다가 매달린 물고기가 바닥에 닿은 것은 공격이 아니다.
+        /// Burst가 아니라 Shockwave를 쓰는 이유: 적이 맞으면 내구도가 한 번 닳아야 한다. 아무도 안 맞으면 닳지 않는다. 스킬의 준비 동작(Power 0)에는 내지 않는다.
+        /// </summary>
+        private void TerrainShock(Vector2 position, float speed)
+        {
+            if (terrainShockLeft > 0f || hitter.Power <= 0f || speed < hitter.MinHitSpeed) return;
+            terrainShockLeft = terrainShockGap;
+            hitter.Shockwave(position, shockRadius, shockColor, shockDamage, 1f);
+        }
+        #endregion
+
         #region UpdateSwell - 복어 부풀기와 폭발
         /// <summary>
-        /// 부딪친 만큼 단계를 올리고, 한동안 부딪치지 않으면 내린다. 다 부푼 채로 부딪쳤으면 터지고 true를 돌려준다. LateUpdate가 복어를 들었을 때 매 프레임 호출한다.
+        /// 부딪친 만큼 단계를 올리고, 한동안 부딪치지 않으면 내린다. 다 부푼 채로 부딪쳤으면 터지고, 물고기를 없애라고 알린(Exploded) 뒤 true를 돌려준다. LateUpdate가 복어를 들었을 때 매 프레임 호출한다.
         /// 다 부풀면 DamageRatio를 미리 올려 둔다. 이유: 직접 맞은 대상은 hitGap 때문에 폭발에 다시 맞지 않는다. 그래서 그 한 방 자체를 500%로 만들고, 폭발은 주변만 맡는다.
         /// strongest.Multiplier에는 이미 DamageRatio가 곱해져 있어서 폭발에 또 곱하지 않는다.
         /// </summary>
@@ -201,10 +250,8 @@ namespace Fishwing.Weapon
                 shrinkLeft = swellKeepTime;
                 if (stage >= swellStages)
                 {
-                    SetStage(0);
-                    hitter.BonusDamage = swellStages * swellDamage; // 폭발은 다 부푼 데미지로 계산해야 해서 잠깐 되살린다
                     hitter.Burst(strongest.Position, explodeRadius, strongest.Multiplier, 1f, explodeColor);
-                    hitter.BonusDamage = 0f;
+                    Exploded?.Invoke(); // 여기서 물고기가 사라지고 Unequip이 불린다. 이 뒤로는 held와 data를 쓰지 않는다
                     return true;
                 }
                 SetStage(Mathf.Min(swellStages, stage + strikes));

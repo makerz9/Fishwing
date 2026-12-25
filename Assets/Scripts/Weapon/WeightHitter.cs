@@ -96,6 +96,7 @@ namespace Fishwing.Weapon
 
         public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾸고, 준비 동작에는 0(때리지 않음)으로 둔다
 
+        public float MinHitSpeed => minHitSpeed; // 공격으로 치는 가장 느린 속도. FishTraits가 귀상어가 지형에 부딪쳤는지 볼 때 같은 기준을 쓴다
         public float BonusDamage { get; set; } // 무기 데미지에 더하는 값. 부푼 복어의 데미지를 FishTraits가 넣는다
         public float DamageRatio { get; set; } = 1f; // 데미지 배율에 한 번 더 곱하는 값. 다 부푼 복어가 터질 때 FishTraits가 5로 올린다
 
@@ -238,12 +239,13 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 박힌 자리 주변의 대상을 바깥 위쪽으로 튕겨 올리고 화면을 흔든다. 내려찍기 때 MaceSkillSlots가 호출한다.
         /// 여럿이 맞아도 무기는 한 번만 부딪친 것으로 알린다(Struck). 이유: 몸이 닿은 것은 바닥 한 번뿐이라, 맞은 수만큼 닳으면 많이 맞힌 플레이어가 손해를 본다.
-        /// 가까울수록 세고 데미지도 크다(끝에서는 절반). 배율은 박히기 직전 속도(lastSpeed)로 정한다. 이유: 아무도 맞지 않아도 바닥을 친 반응은 있어야 무거워 보이므로 연출은 항상 낸다.
+        /// 귀상어가 지형에 부딪칠 때는 FishTraits가 호출하고, damageRatio(데미지 배율)와 edgeDamage(끝에 남는 데미지 비율)를 따로 넘긴다.
+        /// 가까울수록 세고 데미지도 크다(내려찍기는 끝에서 절반). 배율은 박히기 직전 속도(lastSpeed)로 정한다. 이유: 아무도 맞지 않아도 바닥을 친 반응은 있어야 무거워 보이므로 연출은 항상 낸다.
         /// </summary>
-        public void Shockwave(Vector2 center, float radius, Color color)
+        public void Shockwave(Vector2 center, float radius, Color color, float damageRatio = 1f, float edgeDamage = 0.5f)
         {
-            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio; // 한가운데의 배율
-            if (Burst(center, radius, multiplier, 0.5f, color)) Struck?.Invoke(new Strike(center, lastSpeed, multiplier, false));
+            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio * damageRatio; // 한가운데의 배율
+            if (Burst(center, radius, multiplier, edgeDamage, color)) Struck?.Invoke(new Strike(center, lastSpeed, multiplier, false));
         }
         #endregion
 

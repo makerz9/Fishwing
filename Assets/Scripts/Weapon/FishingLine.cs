@@ -173,6 +173,7 @@ namespace Fishwing.Weapon
         private float pinShake; // 팽팽한 줄이 떨리는 폭(유닛)
 
         public event System.Action<Vector2> Landed; // 찌가 바닥에 세게 박힌 순간 위치와 함께 알림. MaceSkillSlots가 내려찍기에 쓴다
+        public event System.Action<Vector2, float, float> Bumped; // 찌가 지형(바닥, 벽, 천장)에 부딪친 자리, 그때 속도, 면으로 파고든 속도(유닛/초). FishTraits가 귀상어의 충격파에 쓴다. Landed와 달리 박히지 않아도 알린다
         public Fishwing.Player.PlayerArmAim Arm => armAim; // 이 찌를 휘두르는 팔. MaceSkillSlots가 읽는다
         public float RopeLength => currentLength; // 지금 줄 길이. 스킬이 찌 자리를 정할 때 읽는다
         public float LengthRatio => Mathf.InverseLerp(minLength, maxLength, currentLength); // 줄 길이 비율(가장 짧으면 0, 가장 길면 1). WeightHitter가 속도 보정에 읽는다
@@ -591,7 +592,12 @@ namespace Fishwing.Weapon
                 move = rest - normal * Vector2.Dot(rest, normal);
 
                 float into = -Vector2.Dot(weightVelocity, normal); // 면으로 파고드는 속도
-                if (into > 0f) weightVelocity += normal * into;
+                if (into > 0f)
+                {
+                    float speed = weightVelocity.magnitude; // 막히기 직전 속도
+                    weightVelocity += normal * into;
+                    Bumped?.Invoke(stop, speed, into);
+                }
                 if (normal.y > 0.7f)
                 {
                     groundedTimer = GroundedMemory;
@@ -744,6 +750,25 @@ namespace Fishwing.Weapon
                     height = Mathf.Min(height, Mathf.Max(0f, weightPosition.y - hits[i].centroid.y));
             float lowest = -height / heldReach; // 숙일 수 있는 가장 낮은 방향의 세로 성분
             return dir.y < lowest ? new Vector2(side * Mathf.Sqrt(1f - lowest * lowest), lowest) : dir;
+        }
+        #endregion
+
+        #region BodyTouchesTerrain - 든 물고기의 몸이 지형에 닿았는지
+        /// <summary>
+        /// 찌에서 머리 끝까지 굵기 radius인 몸이 바닥이나 벽에 닿았으면 true와 닿은 자리를 돌려준다. 귀상어를 들었을 때 FishTraits가 매 프레임 호출한다.
+        /// 이유: 지형에 막히는 것은 찌뿐이라 Bumped만 보면, 긴 머리가 벽에 닿아 보여도 아무 일이 없다.
+        /// </summary>
+        public bool BodyTouchesTerrain(float radius, out Vector2 point)
+        {
+            point = weightPosition;
+            int count = Physics2D.CircleCast(weightPosition, radius, Facing, groundFilter, hits, Mathf.Max(0f, heldReach - radius));
+            for (int i = 0; i < count; i++)
+            {
+                if (hits[i].collider.attachedRigidbody != null) continue; // 물고기나 플레이어가 아니라 지형만
+                point = hits[i].centroid;
+                return true;
+            }
+            return false;
         }
         #endregion
 
