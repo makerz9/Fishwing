@@ -1,6 +1,7 @@
 using System.Collections;
 using Fishwing.Combat;
 using Fishwing.Data;
+using Fishwing.Economy;
 using Fishwing.GameFlow;
 using Fishwing.Player;
 using UnityEngine;
@@ -56,6 +57,7 @@ namespace Fishwing.Character
 
         protected PlayerController2D Movement { get; private set; } // 이동과 점프. 자식이 캐릭터 능력을 만들 때도 쓴다
         protected PlayerArmAim Arm { get; private set; } // 휘두르는 팔. 자식이 캐릭터 능력을 만들 때 쓴다
+        public Wallet Wallet { get; private set; } // 골드 지갑. 적이 보상을 넣고 상점이 꺼내 쓴다
         protected PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
 
         public abstract string DisplayName { get; } // 화면에 보여 줄 한글 이름. 게임오버 화면에 나온다
@@ -80,6 +82,8 @@ namespace Fishwing.Character
             input = GetComponent<PlayerInputReader>();
             Movement = GetComponent<PlayerController2D>();
             Arm = GetComponent<PlayerArmAim>();
+            Wallet = GetComponent<Wallet>();
+            if (Wallet == null) Wallet = gameObject.AddComponent<Wallet>(); // 지갑을 붙이지 않은 예전 씬에서도 골드를 벌 수 있게
             interactFilter = new ContactFilter2D { useTriggers = true }; // 상점처럼 통과할 수 있는 대상은 트리거로 만든다
 
             if (Data != null && Data.Id != DataId)
@@ -233,11 +237,23 @@ namespace Fishwing.Character
 
         #region OnInteract - 가까운 대상과 상호작용
         /// <summary>
-        /// interactRadius 안에서 가장 가까운 IInteractable을 찾아 Interact를 부른다. F를 누르면 호출된다.
-        /// 물고기 놓기(FishingCatch)도 F를 쓴다. 대상이 없으면 여기서는 아무 일도 하지 않아 지금과 똑같다.
-        /// 이유: 매 프레임 찾지 않고 누른 순간에만 찾아도 충분하다.
+        /// 가장 가까운 대상의 Interact를 부른다. F를 누르면 호출된다.
+        /// 물고기 놓기(FishingCatch)도 F를 쓴다. 대상이 있으면 그쪽은 물고기를 놓지 않는다.
         /// </summary>
         private void OnInteract()
+        {
+            IInteractable target = FindInteractTarget(); // 지금 말을 걸 대상
+            if (target != null) target.Interact(this);
+        }
+        #endregion
+
+        #region FindInteractTarget - 가까운 대상 찾기
+        /// <summary>
+        /// interactRadius 안에서 가장 가까운 IInteractable을 돌려준다. 없으면 null.
+        /// OnInteract 말고도 상점(Shop)이 "F" 안내를 띄울지, FishingCatch가 F로 물고기를 놓아도 되는지 정할 때 호출한다.
+        /// 이유: 세 곳이 같은 함수로 찾아야 안내가 보일 때만 F가 상점에 쓰이고, 상점 앞에서 물고기를 실수로 놓지 않는다.
+        /// </summary>
+        public IInteractable FindInteractTarget()
         {
             Vector2 center = transform.position;
             int count = Physics2D.OverlapCircle(center, interactRadius, interactFilter, near);
@@ -252,7 +268,7 @@ namespace Fishwing.Character
                 best = distance;
                 closest = target;
             }
-            if (closest != null) closest.Interact(this);
+            return closest;
         }
         #endregion
 

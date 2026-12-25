@@ -18,6 +18,7 @@ namespace Fishwing.Combat
             public string Text; // 보여 줄 글자
             public float Heat; // 배율이 최대에 가까운 정도(0~1). 크기와 색을 정한다
             public bool Critical; // 치명타였는지. 색을 정한다
+            public Color? Tint; // 정해 둔 글자색. ShowText로 띄운 글자만 있다. 있으면 Heat와 Critical 대신 이 색을 쓴다
             public float Age; // 나타난 뒤 지난 시간(초)
         }
 
@@ -48,6 +49,18 @@ namespace Fishwing.Combat
                 Heat = Mathf.Clamp01(heat),
                 Critical = critical,
             });
+        }
+        #endregion
+
+        #region ShowText - 글자 띄우기
+        /// <summary>
+        /// position에 데미지가 아닌 글자를 color 색으로 띄운다. 적을 쓰러뜨려 골드를 받을 때 Wallet이 호출한다.
+        /// 데미지 숫자보다 한 칸 위에서 시작하는 이유: 마지막 타격의 숫자와 같은 순간에 떠서 겹치면 둘 다 읽을 수 없다.
+        /// </summary>
+        public static void ShowText(Vector2 position, string text, Color color)
+        {
+            if (instance == null) instance = new GameObject("DamageNumbers").AddComponent<DamageNumbers>();
+            instance.entries.Add(new Entry { Position = position + Vector2.up * (StartHeight * 2f), Text = text, Heat = 0.4f, Tint = color });
         }
         #endregion
 
@@ -87,7 +100,7 @@ namespace Fishwing.Combat
                 style.fontSize = Mathf.Max(12, Mathf.RoundToInt(Screen.height / 1080f * Mathf.Lerp(30f, 58f, entry.Heat)));
                 float alpha = Mathf.Clamp01((1f - t) * 2f); // 앞 절반은 또렷하게, 뒤 절반에 사라진다
                 var rect = new Rect(screen.x - 300f, Screen.height - screen.y - 50f, 600f, 100f);
-                Color color = entry.Critical ? CriticalColor : Color.Lerp(SlowColor, FastColor, entry.Heat);
+                Color color = entry.Tint ?? (entry.Critical ? CriticalColor : Color.Lerp(SlowColor, FastColor, entry.Heat));
 
                 style.normal.textColor = new Color(0f, 0f, 0f, alpha);
                 GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), entry.Text, style);

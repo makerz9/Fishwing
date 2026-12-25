@@ -97,7 +97,7 @@ namespace Fishwing.GameFlow
             if (IsRunning) DamageTaken += amount;
         }
 
-        public static void AddCatch() // 물고기를 낚았을 때. FishingCatch.Catch가 호출한다
+        public static void AddCatch() // 물고기를 낚았을 때. FishingCatch.Fight가 힘겨루기에 이겼을 때 호출한다
         {
             if (IsRunning) FishCaught++;
         }

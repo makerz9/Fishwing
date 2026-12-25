@@ -1,4 +1,5 @@
 using Fishwing.CameraSystem;
+using Fishwing.Character;
 using Fishwing.Combat;
 using Fishwing.Data;
 using Fishwing.GameFlow;
@@ -17,6 +18,7 @@ namespace Fishwing.Weapon
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
     /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
+    /// - 상점(Shop): 산 물고기는 Take로 바로 붙이고, Repair로 고치고, Release로 판다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
     /// </summary>
     [RequireComponent(typeof(FishingLine))]
@@ -83,6 +85,7 @@ namespace Fishwing.Weapon
         private CircleCollider2D bobberCircle; // 찌 크기. 낚는 판정 반지름
         private PlayerArmAim arm; // 클릭을 스킬에 넘겼는지 되돌리려고
         private PlayerInputReader input; // A/D 연타와 이동 잠금
+        private PlayerCharacter character; // F를 상점이 쓰는지 물어볼 캐릭터. 붙이지 않은 예전 씬이면 null
         private PlayerController2D player; // 리스폰 알림과 끌려오는 방향
         private CameraFollow2D cameraFollow; // 줌
         private ContactFilter2D filter; // 트리거까지 찾는 조건. 적의 맞는 판정(EnemyBase의 hurtbox)이 트리거다
@@ -106,6 +109,10 @@ namespace Fishwing.Weapon
 
         public bool HasFish => state == State.Holding; // 물고기를 들고 있는지
         public bool IsFighting => state == State.Fighting; // 힘겨루기 중인지
+        public bool IsBusy => IsFighting || (slots != null && slots.IsActive); // 힘겨루기나 스킬 도중인지. 이때는 물고기를 바꿀 수 없다
+        public FishWeaponData HeldData => HasFish && wearsOut ? fish.WeaponData : null; // 든 물고기의 표. 들지 않았으면 null. 상점이 수리와 판매 가격을 정할 때 읽는다
+        public string HeldName => HasFish ? fish.DisplayName : ""; // 든 물고기의 한글 이름
+        public float Durability => durability; // 든 물고기에 남은 내구도
 
         public event System.Action<IFishable> Caught; // 물고기를 낚아 무기로 들었다고 알림. FirstCatchReveal이 첫 획득 화면을 띄운다
 
@@ -144,6 +151,7 @@ namespace Fishwing.Weapon
             }
             input = arm.GetComponent<PlayerInputReader>();
             player = arm.GetComponent<PlayerController2D>();
+            character = arm.GetComponent<PlayerCharacter>();
             cameraFollow = FindAnyObjectByType<CameraFollow2D>();
             if (player != null) player.Respawned += OnRespawned;
             if (traits != null) traits.Exploded += OnExploded;
@@ -272,7 +280,11 @@ namespace Fishwing.Weapon
             if (cameraFollow != null) cameraFollow.ZoomTo(hook, zoomSize);
 
             if (red >= 1f) Escape();
-            else if (red <= 0f) Catch();
+            else if (red <= 0f)
+            {
+                RunRecord.AddCatch(); // 게임오버 화면의 "낚은 물고기". Catch에 두면 상점에서 산 물고기(Take)까지 세어 버린다
+                Catch();
+            }
         }
         #endregion
 
@@ -315,12 +327,38 @@ namespace Fishwing.Weapon
         {
             fish.BecomeWeapon(transform, line.FaceAngleOffset);
             Equip(fish);
-            RunRecord.AddCatch(); // 게임오버 화면의 "낚은 물고기"
             EndFight();
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
             SetArmed(true);
             Caught?.Invoke(fish); // 무기 준비가 모두 끝난 뒤에 알린다
+        }
+        #endregion
+
+        #region Take - 산 물고기 들기
+        /// <summary>
+        /// 힘겨루기 없이 newFish를 바로 찌에 붙인다. 들고 있던 물고기는 사라진다. 상점(Shop)이 물고기를 팔 때 호출한다. body는 그 물고기의 컴포넌트다.
+        /// 이유: 낚았을 때와 같은 Hook, Catch를 그대로 거쳐야 산 물고기와 낚은 물고기가 똑같이 움직인다. 바쁠 때(IsBusy)는 붙이지 않고 false.
+        /// </summary>
+        public bool Take(IFishable newFish, Component body)
+        {
+            if (IsBusy) return false;
+            Release();
+            fish = newFish;
+            fishBody = body;
+            fish.Hook();
+            Catch();
+            return true;
+        }
+        #endregion
+
+        #region Repair - 수리
+        /// <summary>
+        /// 든 물고기의 내구도를 가득 채운다. 상점(Shop)이 호출한다.
+        /// </summary>
+        public void Repair()
+        {
+            if (HeldData != null) durability = HeldData.MaxHp;
         }
         #endregion
 
@@ -421,10 +459,11 @@ namespace Fishwing.Weapon
 
         /// <summary>
         /// F를 누르면 물고기를 놓는다. PlayerInputReader.InteractPressed에서 호출된다.
+        /// 가까이에 상점처럼 F를 쓰는 대상이 있으면 놓지 않는다. 이유: 상점을 열 때마다 든 물고기가 사라진다.
         /// </summary>
         private void OnInteract()
         {
-            if (releaseWithInteract) Release();
+            if (releaseWithInteract && (character == null || character.FindInteractTarget() == null)) Release();
         }
         #endregion
 
