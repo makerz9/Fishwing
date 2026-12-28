@@ -551,7 +551,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &516666200
 Transform:
   m_ObjectHideFlags: 0
@@ -1150,7 +1150,9 @@ MonoBehaviour:
   showHitArea: 1
   weapon: {fileID: 0}
   baseDamage: 10
-  topSpeedMultiplier: 4
+  slowDamageMultiplier: 0.5
+  normalDamageSpeed: 30
+  fastDamageMultiplier: 2
   topDamageSpeed: 85
   longLineSpeedBonus: 1.6
   dragMultiplier: 0.5
@@ -1173,6 +1175,7 @@ MonoBehaviour:
   showTrail: 1
   trailTime: 0.15
   trailWidth: 0.35
+  fishTrailRatio: 1
   trailColor: {r: 1, g: 1, b: 1, a: 0.6}
   trailMinSpeed: 12
   faceMoveDirection: 1
@@ -1439,12 +1442,12 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 11
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: e04c81b7df80ec342ba549d6fb8ef7f8, type: 3}
-  m_Color: {r: 0.35, g: 0.35, b: 0.4, a: 1}
+  m_Sprite: {fileID: 21300000, guid: b7efc66e0b15a2041a62b25807dff9cc, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 1, y: 1}
+  m_Size: {x: 10.24, y: 15.36}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -1459,8 +1462,8 @@ Transform:
   m_GameObject: {fileID: 828031767}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -9.525526, y: -0.86756253, z: 0}
-  m_LocalScale: {x: 0.4, y: 0.4, z: 1}
+  m_LocalPosition: {x: -1.799, y: 0.038, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -2003,13 +2006,13 @@ MonoBehaviour:
   - prefab: {fileID: 1184672039, guid: 54679d1b7c65581ebbbbe58d243eae65, type: 3}
     chance: 20
   - prefab: {fileID: 1184672039, guid: 2db2bbf5fcfe4e3c8884ffa01c5f3fd8, type: 3}
-    chance: 10
-  - prefab: {fileID: 1184672039, guid: 2be9f9e5cb4a518c9807e0a17a14916d, type: 3}
-    chance: 10
-  - prefab: {fileID: 1184672039, guid: 657309a679cf55b9bc8382f6bf05d2bc, type: 3}
-    chance: 5
-  - prefab: {fileID: 1184672039, guid: c7bb74d2164152f1af455d08fa6b5602, type: 3}
     chance: 15
+  - prefab: {fileID: 1184672039, guid: 2be9f9e5cb4a518c9807e0a17a14916d, type: 3}
+    chance: 15
+  - prefab: {fileID: 1184672039, guid: 657309a679cf55b9bc8382f6bf05d2bc, type: 3}
+    chance: 10
+  - prefab: {fileID: 1184672039, guid: c7bb74d2164152f1af455d08fa6b5602, type: 3}
+    chance: 10
   spawnInterval: {x: 3, y: 5}
   spawnOnStart: 1
   maxAlive: 5
@@ -2312,6 +2315,8 @@ MonoBehaviour:
   spRegenDelay: 1
   showBars: 1
   interactRadius: 1.5
+  gameOverScene: GameOver
+  gameOverDelay: 1.5
 --- !u!114 &1402705625
 MonoBehaviour:
   m_ObjectHideFlags: 0
