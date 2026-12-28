@@ -13,7 +13,7 @@ namespace Fishwing.Combat
         /// <summary>지금 낚일 수 있는지. 죽는 중이거나 이미 낚였으면 false</summary>
         bool CanBeHooked { get; }
 
-        /// <summary>힘겨루기에서 빨간 바가 차오르는 빠르기 배율(1 = 기본). 센 물고기일수록 크다</summary>
+        /// <summary>A/D 연타와 스페이스바 연타 QTE에서 게이지가 줄어드는 빠르기 배율(1 = 기본). 센 물고기일수록 크다</summary>
         float FightStrength { get; }
 
         /// <summary>화면에 보여 줄 이름</summary>
