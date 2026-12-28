@@ -62,8 +62,8 @@ namespace Fishwing.Enemy
         [Tooltip("다 부풀었을 때의 크기 배율. 부푸는 능력(복어)이 있을 때만 쓴다")]
         [SerializeField, Min(1f)] private float swellScale = 1.6f; // 멀리서도 몇 단계인지 짐작되게 그림과 판정이 같이 커진다
 
-        [Header("쓰러질 때")]
-        [Tooltip("체력이 다해 쓰러질 때 튀어 나올 뼈 조각 그림. fishBone을 펼쳐 원하는 조각을 끌어다 넣는다. 머리 쪽 조각부터 순서대로. 비우면 아무것도 남기지 않는다")]
+        [Header("쓰러지거나 부서질 때")]
+        [Tooltip("적으로서 쓰러질 때와 무기로 쓰다 부서질 때 튀어 나올 뼈 조각 그림. fishBone을 펼쳐 원하는 조각을 끌어다 넣는다. 머리 쪽 조각부터 순서대로. 비우면 아무것도 남기지 않는다")]
         [SerializeField] private Sprite[] bonePieces = new Sprite[0]; // 물고기마다 다른 뼈를 남기려고 프리팹에서 직접 고른다
         [SerializeField] private BoneScatter boneScatter = new BoneScatter(); // 뼈가 튀는 높이, 방향, 튕김. 펼쳐서 바꾼다
 
@@ -298,15 +298,15 @@ namespace Fishwing.Enemy
 
         #region DropBones - 뼈 조각 튀기기
         /// <summary>
-        /// 프리팹에 지정한 뼈 조각(bonePieces)을 물고기가 있던 자리에서 튀어 오르게 한다(BoneScatter). OnDied가 한 번 호출한다.
+        /// 프리팹에 지정한 뼈 조각(bonePieces)을 물고기가 있던 자리에서 튀어 오르게 한다(BoneScatter). 적으로서 쓰러지면 OnDied가, 무기로 쓰다 부서지거나 터지면 FishingCatch(IFishable)가 한 번 호출한다.
         /// 조각이 나왔으면 물고기 그림을 바로 숨긴다. 이유: 물고기가 뼈로 부서진 것처럼 보여야 하는데, 줄어드는 그림(DeadStep)이 겹치면 둘 다 보인다. 조각을 지정하지 않은 물고기는 예전처럼 줄어들며 사라진다.
-        /// 낚여서 무기가 된 물고기는 부서져도 OnDied를 지나지 않으므로 뼈가 나오지 않는다.
+        /// 방향을 물리(Body.rotation)가 아니라 transform에서 읽는 이유: 무기가 되면 물리가 꺼지고 찌를 따라 돌기 때문에, transform만 적일 때와 무기일 때 모두 맞다.
         /// </summary>
-        private void DropBones()
+        public void DropBones()
         {
             if (Sprite == null) return;
-            Vector2 head = Quaternion.Euler(0f, 0f, Body.rotation) * (Vector2.right * Facing); // 머리가 향하는 방향. SetPose가 몸을 돌리고 그림을 뒤집은 것과 같다
-            if (boneScatter.Scatter(bonePieces, transform.position, head, bodyLength, Sprite.sharedMaterial)) Sprite.gameObject.SetActive(false); // 날개처럼 그림에 딸린 자식까지 같이 숨긴다
+            Vector2 head = transform.right * Facing; // 머리가 향하는 방향. 무기일 때 Facing은 늘 1이다(BecomeWeapon)
+            if (boneScatter.Scatter(bonePieces, transform.position, head, bodyLength * heldScale, Sprite.sharedMaterial)) Sprite.gameObject.SetActive(false); // 날개처럼 그림에 딸린 자식까지 같이 숨긴다
         }
         #endregion
 

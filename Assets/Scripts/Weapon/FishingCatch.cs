@@ -400,7 +400,7 @@ namespace Fishwing.Weapon
 
         #region BreakIfWornOut - 다 닳으면 부서지기
         /// <summary>
-        /// 내구도가 0이면 물고기 몸 가운데에서 그 물고기 크기만큼 터지는 연출을 내고 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
+        /// 내구도가 0이면 물고기 몸 가운데에서 그 물고기 크기만큼 터지는 연출을 내고, 뼈 조각을 튀기고(IFishable.DropBones), 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
         /// 이유: 스킬을 쓰는 중이면 끝날 때까지 기다린다. 도중에 무기가 사라지면 내려찍다 만 것처럼 끊기고, Release도 그동안은 막혀 있다.
         /// 부푼 복어도 기다린다(FishTraits.IsSwollen). 체력이 많이 깎인 채 낚인 복어는 다 부풀기 전에 내구도가 바닥나서, 바로 부수면 폭발을 볼 수 없다. 때리지 않아 다 쪼그라들면 그때 부서진다.
         /// </summary>
@@ -409,18 +409,20 @@ namespace Fishwing.Weapon
             if (!wearsOut || durability > 0f || (slots != null && slots.IsActive) || (traits != null && traits.IsSwollen)) return;
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(line.HeldCenter, BreakStrength, fish.HeadReach * BreakSize, breakColor, lineRenderer.sharedMaterial);
+            fish.DropBones(); // Release에 넣지 않는다. F로 놓거나 상점에서 바꿀 때도 불려서 그때까지 뼈가 튄다
             Release();
         }
         #endregion
 
         #region OnExploded - 터져서 사라지기
         /// <summary>
-        /// 복어가 터지면 내구도가 남았어도 바로 없애고 빈 찌로 돌아간다. FishTraits.Exploded에서 호출된다.
+        /// 복어가 터지면 내구도가 남았어도 뼈 조각을 튀기고 바로 없앤 뒤 빈 찌로 돌아간다. FishTraits.Exploded에서 호출된다.
         /// 다 닳았을 때(BreakIfWornOut)와 달리 스킬이 끝나기를 기다리지 않는다. 이유: 터진 복어가 손에 남아 있으면 이상하므로 스킬부터 끊고 놓는다.
         /// </summary>
         private void OnExploded()
         {
             if (slots != null) slots.Cancel();
+            fish.DropBones();
             Release();
         }
         #endregion

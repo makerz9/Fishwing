@@ -51,5 +51,8 @@ namespace Fishwing.Combat
 
         /// <summary>무기로 든 동안 부푼 정도(0 = 평소, 1 = 최대)를 정한다. 그림과 HeadReach, BodyRadius가 같이 커진다. 복어의 능력(FishTraits)이 부른다</summary>
         void SetSwell(float amount);
+
+        /// <summary>프리팹에 지정한 뼈 조각을 지금 자리에서 튀기고 물고기 그림을 숨긴다. 무기로 쓰다 부서지거나 터질 때 FishingCatch가 물고기를 없애기 직전에 부른다</summary>
+        void DropBones();
     }
 }

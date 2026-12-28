@@ -6,11 +6,11 @@ using Random = UnityEngine.Random;
 namespace Fishwing.Enemy
 {
     /// <summary>
-    /// 적 물고기가 체력이 다해 쓰러질 때 뼈 조각을 흩뿌린다. 조각들은 물고기가 있던 자리에 머리부터 꼬리 순서로 놓였다가, 저마다 랜덤 방향으로 튀며 위로 솟구친다.
+    /// 물고기가 적으로서 쓰러지거나 무기로 쓰다 부서질 때 뼈 조각을 흩뿌린다. 조각들은 물고기가 있던 자리에 머리부터 꼬리 순서로 놓였다가, 저마다 랜덤 방향으로 튀며 위로 솟구친다.
     /// - 어떤 조각을 남길지: 물고기 프리팹(EnemyBase)의 Bone Pieces 칸. 물고기마다 다르다.
     /// - 어떻게 튈지: 여기 값. 물고기 프리팹의 Bone Scatter를 펼치면 나온다. 프리팹 7개를 함께 선택하고 바꾸면 한꺼번에 바뀐다.
     /// - 튄 뒤의 움직임(떨어지기, 땅에 한 번 튕기기, 아래로 빠지기): BonePiece.
-    /// 순서: EnemyBase.OnDied > Scatter > 조각마다 BonePiece.Launch.
+    /// 순서: EnemyBase.DropBones > Scatter > 조각마다 BonePiece.Launch.
     /// </summary>
     [Serializable]
     public class BoneScatter
@@ -30,7 +30,7 @@ namespace Fishwing.Enemy
 
         #region Scatter - 조각 흩뿌리기
         /// <summary>
-        /// pieces의 그림마다 조각을 하나씩 만들어 물고기가 있던 자리에 늘어놓고 튀어 오르게 한다. EnemyBase.OnDied가 물고기가 쓰러지는 순간 한 번 호출한다.
+        /// pieces의 그림마다 조각을 하나씩 만들어 물고기가 있던 자리에 늘어놓고 튀어 오르게 한다. EnemyBase.DropBones가 물고기가 쓰러지거나 부서지는 순간 한 번 호출한다.
         /// 조각을 하나라도 만들었으면 true를 돌려준다. EnemyBase가 이것을 보고 물고기 그림을 숨길지 정한다.
         /// center는 몸 가운데, headDirection은 머리 쪽 방향, length는 몸길이, material은 물고기 그림의 재질이다(씬 조명을 똑같이 받게).
         /// 크기를 몸길이에 맞추는 이유: 뼈 그림은 물고기 그림과 픽셀 크기가 달라서, 그대로 쓰면 고등어보다 큰 머리뼈가 나온다. 모든 조각을 같은 배율로 줄여 조각끼리의 크기 비율은 지킨다.
