@@ -21,7 +21,7 @@ MonoBehaviour:
   criticalChance: 10
   criticalMultiplier: 200
   weight: 1
-  maxHp: 50
+  maxHp: 300
   cost: 5
   concept: "\uBC29\uB9DD\uC774"
   flavorText: "\uB3D9\uC11C\uC591 \uBAA8\uB450 \uC0AC\uB791\uBC1B\uB294 \uBB3C\uACE0\uAE30\uC785\uB2C8\uB2E4."
