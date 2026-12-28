@@ -72,7 +72,7 @@ namespace Fishwing.Weapon
 
         private const float TugReturn = 5f; // 끌려온 물고기가 제자리로 돌아가는 빠르기(1/초)
         private const float KeyClickTime = 0.12f; // 키가 눌려 들어갔다 돌아오는 시간(초)
-        private const float BreakRadius = 1.5f; // 부서질 때 퍼지는 원의 반지름(유닛)
+        private const float BreakSize = 0.65f; // 부서질 때 퍼지는 원의 반지름이 물고기 길이의 몇 배인지. 0.5면 몸길이에 딱 맞고, 조금 커야 터져 나가 보인다
         private const float BreakStrength = 1f; // 부서질 때 멈칫하고 흔들리는 세기. 가장 세게 때렸을 때와 같다
         private const float BarShake = 6f; // 빨간 바가 다 찼을 때 바가 흔들리는 폭(픽셀, 화면 높이 1080 기준)
 
@@ -377,7 +377,7 @@ namespace Fishwing.Weapon
                 hitter.Weapon = data != null ? data : bareWeapon;
                 hitter.SetHeldBody(held.HeadReach, held.BodyRadius); // 표가 없어도 몸은 있으므로 늘 넘긴다
             }
-            line.SetHeldFish(held.PointsOutward, held.HeadReach, data != null ? Mathf.Pow(Mathf.Max(0f, data.Weight), weightFeel) : 1f);
+            line.SetHeldFish(held.PointsOutward, held.HeadReach, held.BodyRadius, data != null ? Mathf.Pow(Mathf.Max(0f, data.Weight), weightFeel) : 1f);
             if (traits != null) traits.Equip(held);
             wearsOut = data != null;
             durability = data != null ? data.MaxHp : 0f; // 힘겨루기 전에 때려서 깎은 체력과 상관없이 새것으로 시작한다
@@ -397,14 +397,14 @@ namespace Fishwing.Weapon
 
         #region BreakIfWornOut - 다 닳으면 부서지기
         /// <summary>
-        /// 내구도가 0이면 터지는 연출을 내고 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
+        /// 내구도가 0이면 물고기 몸 가운데에서 그 물고기 크기만큼 터지는 연출을 내고 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
         /// 이유: 스킬을 쓰는 중이면 끝날 때까지 기다린다. 도중에 무기가 사라지면 내려찍다 만 것처럼 끊기고, Release도 그동안은 막혀 있다.
         /// </summary>
         private void BreakIfWornOut()
         {
             if (!wearsOut || durability > 0f || (slots != null && slots.IsActive)) return;
             if (HitFeedback.Instance != null)
-                HitFeedback.Instance.Play(transform.position, BreakStrength, BreakRadius, breakColor, lineRenderer.sharedMaterial);
+                HitFeedback.Instance.Play(line.HeldCenter, BreakStrength, fish.HeadReach * BreakSize, breakColor, lineRenderer.sharedMaterial);
             Release();
         }
         #endregion
@@ -445,7 +445,7 @@ namespace Fishwing.Weapon
             if (fishBody != null) Destroy(fishBody.gameObject);
             fish = null;
             fishBody = null;
-            line.SetHeldFish(false, 0f, 1f); // 빈 찌는 다시 움직이는 방향을 보고 원래 무게로 돌아간다
+            line.SetHeldFish(false, 0f, 0f, 1f); // 빈 찌는 다시 움직이는 방향을 보고 원래 무게로 돌아간다
             if (hitter != null)
             {
                 hitter.Weapon = bareWeapon;

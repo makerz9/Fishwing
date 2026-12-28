@@ -283,7 +283,7 @@ namespace Fishwing.Weapon
             hitter.DamageRatio = stage >= swellStages ? explodeDamage : 1f; // 다 부풀었으면 다음 한 방이 폭발이다
             held.SetSwell((float)stage / swellStages);
             hitter.SetHeldBody(held.HeadReach, held.BodyRadius);
-            line.SetHeldReach(held.HeadReach);
+            line.SetHeldSize(held.HeadReach, held.BodyRadius); // 잔상도 부푼 만큼 커진다
         }
         #endregion
 

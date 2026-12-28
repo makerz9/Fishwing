@@ -193,14 +193,17 @@ namespace Fishwing.Weapon
 
         #region OnLanded - 바닥에 박힌 순간
         /// <summary>
-        /// 내려치는 중에 찌가 바닥에 박히면 시간을 기록하고 충격파를 낸다. FishingLine.Landed에서 호출된다.
+        /// 내려치는 중에 찌가 바닥에 박히면 시간을 기록하고 든 물고기의 몸 가운데 아래에서 충격파를 낸다. FishingLine.Landed에서 호출된다.
+        /// 가로 자리만 물고기를 따르고 높이는 박힌 자리를 쓴다. 이유: 이 순간 머리는 아직 바닥 위나 아래로 기울어 있어서, 높이까지 따르면 충격파가 땅속이나 공중에서 난다.
+        /// 반경은 옮긴 거리만큼 키운다. 이유: 긴 물고기일수록 충격파도 커지고, 가운데가 바깥으로 옮겨 가도 플레이어 가까이의 적이 빠지지 않는다. 보이는 고리와 맞는 범위는 언제나 같다.
         /// 이유: 충격파가 있는 스킬(내려찍기)만 바닥을 기다린다. 다른 스킬은 바닥을 스쳐도 끝까지 이어져야 한다.
         /// </summary>
         private void OnLanded(Vector2 position)
         {
             if (current == null || current.ShockRadius <= 0f || context.LandedAt >= 0f || context.Time < current.StrikeStart) return;
             context.LandedAt = context.Time;
-            hitter.Shockwave(position, current.ShockRadius, current.TrailColor);
+            float centerX = line.HeldCenter.x - transform.position.x; // 찌에서 물고기 몸 가운데까지 가로 거리. 빈 찌면 0
+            hitter.Shockwave(position + Vector2.right * centerX, current.ShockRadius + Mathf.Abs(centerX), current.TrailColor);
         }
         #endregion
 

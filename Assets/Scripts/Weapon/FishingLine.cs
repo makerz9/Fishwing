@@ -14,6 +14,7 @@ namespace Fishwing.Weapon
     /// - 휘둘러 날아가는 중(IsSwungFast, UpdateSwungFast): 휘두른 찌가 trailMinSpeed보다 빠른 동안이다. 빈 찌는 이때만 잔상이 나오고, FishingCatch가 이 값을 읽어 이때만 물고기를 낚는다.
     /// - 낚시(Pin): 낚시 힘겨루기 동안 FishingCatch가 찌를 물고기 자리에 붙잡아 둔다. 줄은 팽팽하게 떨린다.
     /// - 방향(FaceDirection): 빈 찌는 움직이는 방향이나 매달린 방향을 본다. 든 물고기(SetHeldFish)는 평소에 아래로 매달려 흔들리고, 칼 계열은 휘두르거나 스킬을 쓸 때 플레이어 바깥쪽을 본다.
+    /// - 잔상: 빈 찌는 찌에서 가늘게 나온다(trail). 물고기를 들면 찌 대신 물고기 몸 가운데에서 그 물고기 크기만큼 넓게 나온다(fishTrail, UpdateTrails).
     /// - 줄 그림: 낚싯대 끝과 찌 사이를 잇는 가벼운 점들이다. 출렁이기만 하고 찌에는 힘을 주지 않는다.
     /// - 바닥과 벽: 찌만 부딪힌다. 위에서 세게 떨어지면 메이스처럼 박힌다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
@@ -32,7 +33,9 @@ namespace Fishwing.Weapon
         [Tooltip("추 뒤에 잔상을 남겨 빠르게 휘둘러도 궤적이 보이게 한다")]
         [SerializeField] private bool showTrail = true; // 빠른 스윙을 눈으로 읽기 쉽게
         [SerializeField] private float trailTime = 0.15f; // 잔상이 남는 시간(초)
-        [SerializeField] private float trailWidth = 0.35f; // 잔상 시작 굵기(유닛). 끝으로 갈수록 0
+        [SerializeField] private float trailWidth = 0.35f; // 빈 찌의 잔상 시작 굵기(유닛). 끝으로 갈수록 0
+        [Tooltip("물고기를 들었을 때 잔상 크기. 1 = 물고기가 쓸고 지나간 폭과 똑같음, 0.5 = 절반")]
+        [SerializeField, Range(0f, 2f)] private float fishTrailRatio = 1f; // 폭은 물고기마다 저절로 정해지고, 이 값은 전체를 한꺼번에 키우거나 줄일 때 쓴다
         [SerializeField] private Color trailColor = new Color(1f, 1f, 1f, 0.6f); // 잔상 색. 끝으로 갈수록 투명
         [Tooltip("추가 이 속도(유닛/초)보다 빠를 때만 잔상을 남긴다. 빈 찌는 휘둘러서 잔상이 나올 때만 물고기를 낚으므로, 올리면 더 세게 휘둘러야 낚인다")]
         [SerializeField] private float trailMinSpeed = 12f; // 가만히 흔들릴 때는 잔상을 안 남기려고
@@ -127,7 +130,10 @@ namespace Fishwing.Weapon
         private Rigidbody2D rb; // 찌의 물리 본체(Kinematic). 나중에 공격 판정에 쓴다
         private CircleCollider2D weightCollider; // 찌 충돌체. 반지름을 CircleCast에 쓴다
         private LineRenderer line; // 눈에 보이는 줄
-        private TrailRenderer trail; // 찌 잔상
+        private TrailRenderer trail; // 빈 찌의 잔상
+        private TrailRenderer fishTrail; // 든 물고기의 잔상. 물고기 몸 가운데를 따라다니는 별도 오브젝트에 붙어 있다
+        private Vector2 lastCenter; // 지난 프레임 물고기 몸 가운데. 지금 자리와 비교해 몸이 움직인 방향을 구한다
+        private bool hasLastCenter; // lastCenter를 믿어도 되는지. 막 낚았거나 순간이동했으면 false
         private Fishwing.Player.PlayerArmAim armAim; // 낚싯대 끝 위치와 휘두르는 속도를 알려 주는 곳. 찌 무게를 여기에 넣어 준다
         private Fishwing.Player.PlayerInputReader input; // 마우스 스크롤을 읽어 오는 곳
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
@@ -165,6 +171,7 @@ namespace Fishwing.Weapon
         private Vector2 pinPosition; // 붙잡힌 찌 자리(월드)
         private bool heldOutward; // 든 물고기가 공격할 때 바깥쪽을 보는지
         private float heldReach; // 든 물고기의 붙는 점에서 머리 끝까지 거리(유닛). 0이면 빈 찌
+        private float heldRadius; // 든 물고기 몸통 굵기의 절반(유닛). 잔상의 폭을 정할 때 쓴다
         private float heldWeight = 1f; // 든 물고기의 무게 배율. 빈 찌는 1이라 예전과 같다
         private float swingBoost = 1f; // 휘두르는 힘과 찌의 최고 속도에 곱하는 값. 채찍 계열만 1보다 크다
         private float heldSide = 1f; // 든 물고기가 바닥에 누울 때 머리가 갈 쪽(1 오른쪽, -1 왼쪽). 낚싯대가 있는 쪽을 따라간다
@@ -185,6 +192,7 @@ namespace Fishwing.Weapon
         public float Speed => weightVelocity.magnitude; // 찌 속력. 공격력 계산에서 읽을 예정
         public bool IsSwungFast => swungFast; // 휘두른 찌가 잔상(흰색, 주황색)이 나올 만큼 빠른지. FishingCatch가 낚을 수 있는지 볼 때 읽는다
         public Vector2 Facing => Quaternion.Euler(0f, 0f, transform.eulerAngles.z - faceAngleOffset) * Vector2.right; // 지금 찌가 보는 방향. 든 물고기의 머리 쪽이다. WeightHitter가 몸 판정을 놓을 때 읽는다
+        public Vector2 HeldCenter => (Vector2)transform.position + Facing * (heldReach * 0.5f); // 든 물고기의 몸 가운데(월드). 빈 찌면 찌 자리. 잔상, 내려찍기 충격파(MaceSkillSlots), 부서지는 연출(FishingCatch)이 여기서 나온다
         public float FaceAngleOffset => faceAngleOffset; // 찌 그림의 앞 방향 보정(도). 낚은 물고기를 찌 앞 방향에 맞춰 붙일 때 FishingCatch가 읽는다
 
         #region Awake - 준비
@@ -247,6 +255,8 @@ namespace Fishwing.Weapon
             weightVelocity = Vector2.zero;
             line.positionCount = segmentCount + 1;
             if (trail != null) trail.Clear(); // 순간이동한 자국이 잔상으로 남지 않게
+            if (fishTrail != null) fishTrail.Clear();
+            hasLastCenter = false;
             initialized = true;
         }
         #endregion
@@ -312,23 +322,67 @@ namespace Fishwing.Weapon
             FaceDirection(last);
             for (int i = 0; i <= last; i++) line.SetPosition(i, points[i]);
 
-            if (trail != null)
-            {
-                trail.enabled = showTrail;
-                trail.emitting = showTrail && isFast && (swungFast || driveSkill != null || heldReach > 0f); // 빈 찌는 낚을 수 있을 때만. 물고기나 스킬은 예전처럼 빠르기만 하면 나온다
-                trail.time = trailTime;
-                trail.widthMultiplier = trailWidth * Mathf.Lerp(1f, BurstTrailWidth, armAim.BurstAmount); // 순간 가속이 눈에 보이게 굵어진다
-                Color color = Color.Lerp(trailColor, burstTrailColor, armAim.BurstAmount); // 순간 가속 색으로 바꾼다
-                if (driveSkill != null)
-                {
-                    color = driveSkill.TrailColor; // 무슨 스킬인지 색으로 구분되게
-                    trail.widthMultiplier = trailWidth * BurstTrailWidth;
-                }
-                trail.startColor = color;
-                trail.endColor = new Color(color.r, color.g, color.b, 0f);
-            }
+            UpdateTrails(isFast);
             if (!driven) extraRope = Mathf.MoveTowards(extraRope, 0f, PullBackSpeed * Time.deltaTime); // 찌르기가 끊겨도 줄은 원래 길이로
             driven = false;
+        }
+        #endregion
+
+        #region UpdateTrails - 잔상 위치와 크기
+        /// <summary>
+        /// 빈 찌면 찌의 잔상을, 물고기를 들었으면 물고기의 잔상을 켜고 색과 굵기를 정한다. LateUpdate가 찌의 위치와 방향을 모두 정한 뒤 호출한다.
+        /// 잔상을 둘로 나눈 이유: TrailRenderer는 자기 오브젝트가 지나간 자리에만 그린다. 찌에 붙은 것 하나로는 물고기 몸 가운데에서 나오게 할 수 없고,
+        /// 하나를 옮겨 쓰면 낚거나 놓는 순간 찌와 물고기 사이가 잔상으로 이어진다.
+        /// 물고기의 잔상은 순간 가속이나 스킬에도 굵어지지 않고 색만 바뀐다. 이유: 크기는 언제나 지금 든 물고기의 크기여야 한다.
+        /// </summary>
+        private void UpdateTrails(bool isFast)
+        {
+            if (trail == null || fishTrail == null) return;
+            bool holding = heldReach > 0f; // 물고기를 들었는지
+            bool skill = driveSkill != null; // 스킬을 쓰는 중인지
+            Color color = skill ? driveSkill.TrailColor : Color.Lerp(trailColor, burstTrailColor, armAim.BurstAmount); // 무슨 스킬인지, 순간 가속인지 색으로 구분되게
+
+            trail.emitting = showTrail && isFast && !holding && (swungFast || skill); // 빈 찌는 낚을 수 있을 때만 나온다
+            trail.widthMultiplier = trailWidth * (skill ? BurstTrailWidth : Mathf.Lerp(1f, BurstTrailWidth, armAim.BurstAmount)); // 순간 가속이 눈에 보이게 굵어진다
+            ApplyTrailLook(trail, color);
+
+            Vector2 center = HeldCenter; // 지금 물고기 몸 가운데. 빈 찌면 찌 자리
+            Vector2 moved = center - lastCenter; // 이번 프레임에 몸이 움직인 거리와 방향
+            fishTrail.transform.position = center;
+            if (holding && hasLastCenter && moved.sqrMagnitude > 0.000001f) fishTrail.widthMultiplier = SweptWidth(moved.normalized) * fishTrailRatio; // 멈칫하는 동안(HitFeedback)에는 움직이지 않으므로 폭을 그대로 둔다
+            fishTrail.emitting = showTrail && isFast && holding && hasLastCenter;
+            ApplyTrailLook(fishTrail, color);
+            lastCenter = center;
+            hasLastCenter = holding;
+        }
+        #endregion
+
+        #region SweptWidth - 물고기가 쓸고 지나가는 폭
+        /// <summary>
+        /// 든 물고기가 dir(길이 1) 방향으로 움직일 때 지나간 자리의 폭(유닛)을 돌려준다. UpdateTrails가 물고기 잔상의 굵기로 쓴다.
+        /// 몸을 옆으로 휘두르면 몸길이, 찌르기처럼 머리 쪽으로 나아가면 몸통 굵기가 되고, 비스듬하면 그 사이가 된다.
+        /// 이유: 잔상은 움직이는 방향에 수직으로 굵어진다. 늘 몸길이로 두면 찌를 때 물고기보다 훨씬 뚱뚱한 잔상이 나온다.
+        /// </summary>
+        private float SweptWidth(Vector2 dir)
+        {
+            Vector2 facing = Facing; // 머리가 향하는 방향
+            float side = Mathf.Abs(facing.x * dir.y - facing.y * dir.x); // 몸을 옆으로 움직이는 정도(외적의 크기. 0 = 머리 쪽으로, 1 = 완전히 옆으로)
+            float thickness = heldRadius * 2f; // 몸통 굵기
+            return thickness + Mathf.Max(0f, heldReach - thickness) * side;
+        }
+        #endregion
+
+        #region ApplyTrailLook - 잔상 색과 시간
+        /// <summary>
+        /// 잔상 하나에 켜기/끄기, 남는 시간, 색을 넣는다. UpdateTrails가 두 잔상에 매 프레임 호출한다.
+        /// 이유: 플레이 중에 Inspector에서 바꾼 값이 바로 보이게 하고, 두 잔상이 같은 규칙을 쓰게 한다.
+        /// </summary>
+        private void ApplyTrailLook(TrailRenderer target, Color color)
+        {
+            target.enabled = showTrail;
+            target.time = trailTime;
+            target.startColor = color;
+            target.endColor = new Color(color.r, color.g, color.b, 0f); // 끝으로 갈수록 투명
         }
         #endregion
 
@@ -651,25 +705,30 @@ namespace Fishwing.Weapon
 
         #region SetHeldFish - 든 물고기에 맞추기
         /// <summary>
-        /// 든 물고기가 공격할 때 바깥쪽을 보는지, 머리까지의 길이, 무게 배율을 받는다. FishingCatch가 물고기를 붙이거나 놓을 때 호출한다.
-        /// 이유: 방향과 무게는 찌가 처리하지만 값은 물고기마다 다르다. 빈 찌는 (false, 0, 1)이다.
+        /// 든 물고기가 공격할 때 바깥쪽을 보는지, 머리까지의 길이, 몸통 굵기의 절반, 무게 배율을 받는다. FishingCatch가 물고기를 붙이거나 놓을 때 호출한다.
+        /// 이유: 방향과 무게는 찌가 처리하지만 값은 물고기마다 다르다. 빈 찌는 (false, 0, 0, 1)이다.
         /// 무게를 weight에 덮어쓰지 않고 따로 두는 이유: 놓았을 때 Inspector에서 맞춰 둔 찌 무게로 그대로 돌아가야 한다.
         /// </summary>
-        public void SetHeldFish(bool pointOutward, float headReach, float weightRatio)
+        public void SetHeldFish(bool pointOutward, float headReach, float bodyRadius, float weightRatio)
         {
             heldWeight = Mathf.Max(0.1f, weightRatio); // 표에 0을 적어도 팔 속도 계산이 망가지지 않게
             heldOutward = pointOutward;
-            heldReach = headReach;
+            SetHeldSize(headReach, bodyRadius);
             outwardLeft = 0f;
+            hasLastCenter = false; // 앞에 들었던 물고기의 자리와 이어지지 않게
         }
         #endregion
 
-        #region SetHeldReach, SetSwingBoost - 계열 특성과 능력 반영
+        #region SetHeldSize, SetSwingBoost - 계열 특성과 능력 반영
         /// <summary>
-        /// 든 물고기의 머리까지 길이만 바꾼다. 복어가 부풀 때 FishTraits가 호출한다.
+        /// 든 물고기의 머리까지 길이와 몸통 굵기의 절반만 바꾼다. SetHeldFish와, 복어가 부풀 때 FishTraits가 호출한다. 잔상도 이 크기를 따라간다.
         /// 이유: SetHeldFish를 다시 부르면 바깥쪽을 보던 시간까지 지워져 휘두르는 도중에 방향이 풀린다.
         /// </summary>
-        public void SetHeldReach(float headReach) => heldReach = headReach;
+        public void SetHeldSize(float headReach, float bodyRadius)
+        {
+            heldReach = headReach;
+            heldRadius = bodyRadius;
+        }
 
         /// <summary>
         /// 휘두르는 힘(swingForce)과 찌의 최고 속도에 곱할 값을 정한다. FishTraits가 채찍을 들 때 올리고 놓을 때 1로 되돌린다.
@@ -771,26 +830,45 @@ namespace Fishwing.Weapon
 
         #region SetupTrail - 잔상 만들기
         /// <summary>
-        /// 추에 TrailRenderer를 붙이고(없으면 새로 만든다) 색과 굵기를 설정한다. Awake가 호출한다.
-        /// 이유: 씬을 다시 만들지 않아도 잔상이 생기게 코드에서 붙인다. 재질은 줄(LineRenderer)과 같은 것을 써서 분홍색으로 깨지지 않는다.
-        /// 켜기/끄기와 시간, 굵기는 LateUpdate가 매 프레임 반영해 플레이 중 Inspector에서 바꿀 수 있다.
+        /// 빈 찌의 잔상은 찌에, 물고기의 잔상은 새로 만든 오브젝트에 붙인다. Awake가 호출한다.
+        /// 이유: 씬을 다시 만들지 않아도 잔상이 생기게 코드에서 붙인다. 위치, 색, 굵기는 UpdateTrails가 매 프레임 정한다.
+        /// 물고기의 잔상을 찌의 자식으로 두지 않는 이유: 찌는 크기가 작게 줄어 있고 계속 돈다. 자리만 따라가면 되므로 따로 둔다.
         /// </summary>
         private void SetupTrail()
         {
             trail = GetComponent<TrailRenderer>();
             if (trail == null) trail = gameObject.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = line.sharedMaterial;
-            trail.time = trailTime;
-            trail.widthMultiplier = trailWidth;
-            trail.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
-            trail.minVertexDistance = 0.05f;
-            trail.sortingOrder = line.sortingOrder;
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                new[] { new GradientColorKey(trailColor, 0f), new GradientColorKey(trailColor, 1f) },
-                new[] { new GradientAlphaKey(trailColor.a, 0f), new GradientAlphaKey(0f, 1f) });
-            trail.colorGradient = gradient;
-            trail.emitting = false;
+            InitTrail(trail);
+            fishTrail = new GameObject("FishTrail").AddComponent<TrailRenderer>();
+            InitTrail(fishTrail);
+        }
+        #endregion
+
+        #region InitTrail - 잔상 하나 초기 설정
+        /// <summary>
+        /// 잔상의 재질, 모양, 그리는 순서를 정하고 꺼 둔다. SetupTrail이 두 잔상에 호출한다.
+        /// 이유: 재질은 줄(LineRenderer)과 같은 것을 써서 분홍색으로 깨지지 않는다.
+        /// </summary>
+        private void InitTrail(TrailRenderer target)
+        {
+            target.sharedMaterial = line.sharedMaterial;
+            target.widthMultiplier = trailWidth;
+            target.widthCurve = AnimationCurve.Linear(0f, 1f, 1f, 0f);
+            target.minVertexDistance = 0.05f;
+            target.sortingOrder = line.sortingOrder;
+            ApplyTrailLook(target, trailColor);
+            target.emitting = false;
+        }
+        #endregion
+
+        #region OnDestroy - 물고기 잔상 치우기
+        /// <summary>
+        /// 찌가 사라질 때 따로 만든 물고기 잔상 오브젝트도 없앤다. Unity가 호출한다.
+        /// 이유: 찌의 자식이 아니라서 저절로 같이 사라지지 않는다.
+        /// </summary>
+        private void OnDestroy()
+        {
+            if (fishTrail != null) Destroy(fishTrail.gameObject);
         }
         #endregion
 
