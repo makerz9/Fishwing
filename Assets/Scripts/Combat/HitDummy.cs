@@ -16,6 +16,7 @@ namespace Fishwing.Combat
         [SerializeField] private float hitGap = 0.2f; // 한 번 휘둘렀는데 여러 번 맞지 않게. 좌우 흔들기 한 번(0.32)보다는 짧게
         [SerializeField] private Color flashColor = Color.white; // 맞은 순간의 색
 
+        private const float GroundNormal = 0.6f; // 닿은 면이 이보다 위를 보면 땅으로 친다. 벽에 부딪친 것은 착지가 아니다
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
         private const float FallLimit = -6f; // 이 높이보다 아래로 떨어지면 바로 돌아온다(맵 바닥)
         private const float SpinPerSpeed = 40f; // 날아가는 속도 1당 도는 속도(도/초). 데굴데굴 굴러가 보이게
@@ -26,6 +27,8 @@ namespace Fishwing.Combat
         private Vector3 home; // 처음 자리
         private float sinceHit = 100f; // 마지막으로 맞은 뒤 지난 시간(초)
         private bool away; // 맞아서 자리를 떠났는지
+
+        public int LaunchHits { get; private set; } // 땅에 닿기 전까지 맞은 횟수. 공중콤보 보너스를 정한다(IHittable)
 
         #region Awake - 준비
         /// <summary>
@@ -77,9 +80,30 @@ namespace Fishwing.Combat
             if (sinceHit < hitGap) return false;
             sinceHit = 0f;
             away = true;
+            LaunchHits++;
             rb.linearVelocity = launch;
             rb.angularVelocity = -launch.x * SpinPerSpeed;
             return true;
+        }
+        #endregion
+
+        #region OnCollisionEnter2D, OnCollisionStay2D - 땅에 닿기
+        /// <summary>
+        /// 땅에 닿으면 공중콤보를 끝낸다. 다른 충돌체에 막 닿았을 때와 닿아 있는 동안 Unity가 호출한다.
+        /// Stay에서만 속도를 보는 이유: 막 맞아 떠오르는 순간에는 아직 땅에 닿아 있어서, 그것을 착지로 보면 공중콤보가 시작되지 못한다. 새로 닿은 Enter는 튕겨 올라도 착지다.
+        /// </summary>
+        private void OnCollisionEnter2D(Collision2D collision) => Land(collision);
+        private void OnCollisionStay2D(Collision2D collision)
+        {
+            if (rb.linearVelocity.y <= 0.1f) Land(collision);
+        }
+
+        /// <summary>
+        /// 닿은 면이 위를 보는 땅이면 맞은 횟수를 0으로 되돌린다. 위의 두 함수가 호출한다.
+        /// </summary>
+        private void Land(Collision2D collision)
+        {
+            if (collision.GetContact(0).normal.y > GroundNormal) LaunchHits = 0;
         }
         #endregion
 
@@ -91,6 +115,7 @@ namespace Fishwing.Combat
         private void GoHome()
         {
             away = false;
+            LaunchHits = 0;
             rb.linearVelocity = Vector2.zero;
             rb.angularVelocity = 0f;
             rb.position = home;

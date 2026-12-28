@@ -37,15 +37,16 @@ namespace Fishwing.Combat
         /// <summary>
         /// position에 데미지와 배율을 띄운다. WeightHitter의 Hit이 정말 맞았을 때만 호출한다.
         /// ratio는 속도 배율이고 치명타 배율은 들어 있지 않다. heat(0~1)는 배율이 최대에 가까운 정도, critical은 치명타였는지다.
+        /// combo는 콤보 배율, airHits는 몇 번째 공중콤보인지다. 보너스가 있을 때만 글자를 덧붙인다.
         /// 이유: 담당 오브젝트가 없으면 여기서 만들어서, 이미 저장한 씬에서도 메뉴를 누르지 않고 바로 보인다.
         /// </summary>
-        public static void Show(Vector2 position, float damage, float ratio, float heat, bool critical)
+        public static void Show(Vector2 position, float damage, float ratio, float heat, bool critical, float combo = 1f, int airHits = 0)
         {
             if (instance == null) instance = new GameObject("DamageNumbers").AddComponent<DamageNumbers>();
             instance.entries.Add(new Entry
             {
                 Position = position + Vector2.up * StartHeight,
-                Text = $"{damage:0.#}  ({ratio * 100f:0}%)" + (critical ? "  치명타!" : ""),
+                Text = $"{damage:0.#}  ({ratio * 100f:0}%" + (combo > 1f ? $" x{combo:0.0}" : "") + ")" + (airHits > 0 ? $"  공중 {airHits}!" : "") + (critical ? "  치명타!" : ""),
                 Heat = Mathf.Clamp01(heat),
                 Critical = critical,
             });

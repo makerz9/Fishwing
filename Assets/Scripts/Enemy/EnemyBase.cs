@@ -43,6 +43,16 @@ namespace Fishwing.Enemy
         [Tooltip("맞아서 떨어질 때 받은 힘에 곱하는 값")]
         [SerializeField] private float knockScale = 0.8f; // 허수아비보다 무거워 덜 날아가게
         [SerializeField] private Color flashColor = new Color(1f, 0.55f, 0.55f); // 맞은 순간 색
+        [Tooltip("맞은 순간 그림이 찌그러지는 정도. 0.3 = 길이 30% 줄고 높이 30% 늘어남, 0 = 안 찌그러짐")]
+        [SerializeField, Range(0f, 0.8f)] private float squashAmount = 0.3f; // 색만 바뀌면 딱딱해 보인다. 판정 크기는 바뀌지 않는다
+
+        [Header("공중콤보")]
+        [Tooltip("맞으면 적어도 이 속도로 떠오른다(유닛/초). 0 = 맞은 방향 그대로")]
+        [SerializeField, Min(0f)] private float popSpeed = 7f; // 옆으로 맞으면 0.2초 만에 떨어져서, 다시 맞을 수 있는 시간(hitGap)과 같아 이어서 때릴 수 없었다
+        [Tooltip("맞아서 옆으로 밀려나는 속도에 곱하는 값. 작을수록 가까이에 떠 있다. 1 = 원래대로")]
+        [SerializeField, Range(0f, 1f)] private float airDriftRatio = 0.5f; // 오래 떠 있는 만큼 멀리 날아가 버리면 따라가서 이어 칠 수 없다
+        [Tooltip("떠 있는 동안 중력에 곱하는 값. 작을수록 오래 떠 있다. 1 = 원래대로")]
+        [SerializeField, Range(0.1f, 1f)] private float airGravityRatio = 0.5f; // popSpeed와 합쳐 약 0.9초 떠 있는다. 한 번 더 휘두를 만한 시간
 
         [Header("체력바")]
         [SerializeField] private FishHealthBar healthBar = new FishHealthBar(); // 물고기 아래에 남은 체력을 보여 준다. 모양과 색은 펼쳐서 바꾼다
@@ -71,6 +81,7 @@ namespace Fishwing.Enemy
 
         protected const int FrontSorting = 6; // 물 밖에서 그리는 순서. 땅(0)과 허수아비(5) 앞
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
+        private const float SquashTime = 0.2f; // 찌그러졌다 돌아오는 시간(초)
         private const float DieTime = 0.35f; // 쓰러져 사라지는 시간(초)
         private const float TouchDistance = 0.05f; // 플레이어와 이보다 가까우면 닿은 것(유닛)
 
@@ -95,6 +106,8 @@ namespace Fishwing.Enemy
         private float heldScale = 1f; // 무기로 든 동안의 크기 배율. 부풀면 커진다
         private Vector2 struggleOffset; // 힘겨루기로 끌려온 거리. FishingCatch가 정한다
 
+        public int LaunchHits { get; private set; } // 맞아서 뜬 뒤 착지할 때까지 맞은 횟수. 공중콤보 보너스를 정한다(IHittable). 자식이 Land로 0으로 되돌린다
+        protected float AirGravity => LaunchHits > 0 ? airGravityRatio : 1f; // 맞아서 떠 있는 동안 중력에 곱할 값. 자식이 떨어질 때 쓴다
         protected Rigidbody2D Body { get; private set; } // 움직임 물리
         protected CapsuleCollider2D Shape { get; private set; } // 땅을 밟고 플레이어를 들이받는 몸통. 맞는 판정은 hurtbox가 따로 맡는다
         protected SpriteRenderer Sprite { get; private set; } // 색과 그리는 순서를 바꿀 그림
@@ -208,16 +221,33 @@ namespace Fishwing.Enemy
         }
         #endregion
 
-        #region Update - 맞은 색
+        #region Update - 맞은 색과 찌그러짐
         /// <summary>
-        /// 체력 회복(CharacterBase)에 더해 맞은 색을 원래대로 되돌린다. Unity가 매 프레임 호출한다.
+        /// 체력 회복(CharacterBase)에 더해 맞은 색과 찌그러진 그림을 원래대로 되돌린다. Unity가 매 프레임 호출한다.
         /// 이유: 색은 물리와 상관없어서 화면 프레임마다 부드럽게 바꾼다. 쓰러진 뒤의 색은 DeadStep이 정하므로 건드리지 않는다.
         /// </summary>
         protected override void Update()
         {
             base.Update();
+            bool squashing = sinceHit < SquashTime; // 지난 프레임까지 찌그러져 있었는지. 다 돌아온 프레임까지 한 번 더 맞춰야 크기가 정확히 돌아온다
             sinceHit += Time.deltaTime;
             if (Sprite != null && !IsDead) Sprite.color = Color.Lerp(flashColor, baseColor, sinceHit / FlashTime);
+            if (squashing && !IsDead) Squash();
+        }
+        #endregion
+
+        #region Squash - 찌그러뜨리기
+        /// <summary>
+        /// 맞은 뒤 지난 시간에 맞춰 그림의 길이는 줄이고 높이는 늘린다. 맞은 직후에만 Update가 매 프레임 호출한다.
+        /// 멈칫하는 동안(HitFeedback)에는 시간이 멈춰 가장 찌그러진 모습으로 머문다. 이유: 그 한 장면이 보여야 묵직하게 맞은 것 같다.
+        /// 보던 쪽(scale.x의 부호)은 그대로 둔다. 방향은 SetPose가 정하기 때문이다.
+        /// </summary>
+        private void Squash()
+        {
+            if (visual == null) return;
+            float amount = squashAmount * Mathf.Clamp01(1f - sinceHit / SquashTime); // 지금 찌그러진 정도
+            float side = Mathf.Sign(visual.localScale.x); // 보던 쪽(1 또는 -1)
+            visual.localScale = new Vector3(visualScale.x * side * (1f - amount), visualScale.y * (1f + amount), 1f);
         }
         #endregion
 
@@ -267,20 +297,33 @@ namespace Fishwing.Enemy
         {
             if (!TakeDamage(damage, launch)) return false;
             RunRecord.AddDamageDealt(damage);
+            LaunchHits++;
             return true;
         }
+        #endregion
+
+        #region Land - 착지
+        /// <summary>
+        /// 땅이나 물에 닿았다고 알려 공중콤보를 끝낸다. 자식의 Act가 착지를 알았을 때 호출한다(LeapingFishEnemy의 GroundStep, BackToWater).
+        /// 이유: 땅에 닿았는지는 움직임을 만드는 자식이 이미 검사하고 있어서 여기서 또 검사하지 않는다. EnemyBase를 바로 상속받는 새 물고기도 이것을 불러야 공중콤보가 끝난다.
+        /// </summary>
+        protected void Land() => LaunchHits = 0;
         #endregion
 
         #region TryReact - 맞는 반응
         /// <summary>
         /// 맞을 수 있는 상태면 색을 바꾸고 밀려난다. 아니면 false. CharacterBase.TakeDamage가 체력을 깎기 전에 호출한다.
+        /// 옆으로 맞아도 popSpeed만큼은 떠오르고 옆으로는 덜 밀려나게 해서 공중콤보를 이을 시간을 준다.
         /// 이유: hitGap 동안 다시 맞지 않아야 한 번 휘둘렀을 때 여러 번 맞지 않는다. 낚인 동안에도 맞지 않는다.
         /// </summary>
         protected override bool TryReact(Vector2 knock)
         {
             if (phase != Phase.Free || !CanBeHit || sinceHit < hitGap) return false;
             sinceHit = 0f;
-            OnKnocked(knock * knockScale);
+            Vector2 velocity = knock * knockScale; // 밀려날 속도
+            velocity.x *= airDriftRatio;
+            velocity.y = Mathf.Max(velocity.y, popSpeed);
+            OnKnocked(velocity);
             return true;
         }
         #endregion

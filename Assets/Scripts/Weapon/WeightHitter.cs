@@ -35,6 +35,7 @@ namespace Fishwing.Weapon
     /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
     /// 속도 배율: 빠르게 때릴수록 배율(SpeedMultiplier)이 커진다. 살살 스치면 50%, 제대로 휘두르면 100%, 가장 빠르면 200%다. 공격력, 무기 데미지, 치명타까지 합친 최종 데미지는 DamageCalculator가 계산한다. 맞힌 자리에 DamageNumbers로 보여 준다.
     /// 줄 길이 보정: 줄이 길면 맞히기 어려운 대신, 데미지를 계산할 때 찌가 실제보다 빠른 것으로 친다(LengthSpeedBonus). 찌의 움직임은 그대로다.
+    /// 콤보: 이어서 때리면 ComboCounter가 데미지 배율과 공중콤보 데미지를 더해 준다. 모든 공격이 지나는 Hit에서만 적용해서 두 번 곱해지지 않는다.
     /// 무기 데이터: 물고기를 낚으면 FishingCatch가 그 물고기의 표를 Weapon에 넣는다. 때릴 때마다 Struck으로 알려서 FishingCatch가 내구도를 깎고, FishTraits가 계열 특성과 능력을 낸다. 능력으로 달라지는 데미지는 BonusDamage와 DamageRatio로 받는다.
     /// 문지르기 반감: 스킬 없이 바닥에 닿은 채 끌리는 찌(FishingLine.IsDragged)는 배율에 dragMultiplier를 곱한다. 바닥에 대고 왔다 갔다 하기보다 휘두르거나 스킬을 쓰게 하려고.
     /// </summary>
@@ -80,13 +81,20 @@ namespace Fishwing.Weapon
         [Tooltip("찌를 바닥에 문지르며 때렸을 때 속도 배율에 곱하는 값. 0.5 = 절반, 1 = 반감 없음")]
         [SerializeField, Range(0f, 1f)] private float dragMultiplier = 0.5f; // 문지르기만 해도 크게 휘두른 것만큼 아파서 다른 행동을 할 이유가 없었다
 
+        [Header("맞는 연출")]
+        [Tooltip("약하게 때려도 이만큼은 센 것처럼 멈칫하고 흔들린다(0~1). 0 = 약하면 거의 안 느껴짐")]
+        [SerializeField, Range(0f, 1f)] private float minHitFeel = 0.35f; // 0이면 약한 타격은 0.02초(한 프레임)만 멈춰서 맞힌 느낌이 없었다
+
         private const float MaxPath = 6f; // 한 프레임에 이보다 멀리 갔으면 순간이동으로 보고 때리지 않는다(유닛)
         private const float MinLift = 0.35f; // 맞은 대상이 위로 뜨는 최소 비율. 바닥에 눌리지 않고 날아가 보이게
         private const float MinRadius = 0.05f; // 몸 판정 원의 최소 반지름(유닛). 0이면 원을 끝없이 놓아야 한다
         private const float ShockLaunch = 14f; // 충격파 한가운데에서 튀어 오르는 속도(유닛/초)
 
+        private static readonly Color AirRingColor = new Color(0.5f, 0.9f, 1f); // 공중콤보로 맞혔을 때 충격 고리 색. 흰색과 구분되게 하늘색
+
         private FishingLine line; // 찌 속도를 읽는 곳
         private IAttackable attacker; // 찌를 휘두르는 캐릭터(피아, 원양, 부부). 공격력을 읽는다. 안 붙어 있으면 null
+        private ComboCounter combo; // 이어서 때린 횟수를 세고 보너스를 주는 곳
         private CircleCollider2D circle; // 찌 크기를 읽는 곳
         private LineRenderer lineRenderer; // 충격 표시가 빌려 쓸 재질을 가진 줄
         private ContactFilter2D filter; // 트리거까지 찾는 조건. 적의 맞는 판정(EnemyBase의 hurtbox)이 트리거다
@@ -124,6 +132,7 @@ namespace Fishwing.Weapon
         {
             line = GetComponent<FishingLine>();
             circle = GetComponent<CircleCollider2D>();
+            if (!TryGetComponent(out combo)) combo = gameObject.AddComponent<ComboCounter>(); // 씬에 안 붙였어도 콤보가 되게. 값을 저장하려면 직접 붙인다
             lineRenderer = GetComponent<LineRenderer>();
             filter = new ContactFilter2D { useTriggers = true }; // 때릴 수 없는 트리거(물 등)는 Hit이 IHittable로 거른다
         }
@@ -294,18 +303,24 @@ namespace Fishwing.Weapon
 
         #region Hit - 대상 하나 때리기
         /// <summary>
-        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, DamageCalculator가 계산한 데미지를 준 뒤 연출과 숫자를 낸다. 정말 맞았으면 true를 돌려준다. Sweep과 Burst가 호출한다.
+        /// 충돌체가 때릴 수 있는 대상이면 날려 보내고, DamageCalculator가 계산한 데미지를 준 뒤 연출(HitFeedback, HitSparks)과 숫자를 낸다. 정말 맞았으면 true를 돌려준다. Sweep과 Burst가 호출한다.
         /// 대상마다 따로 계산하므로 한 번에 여럿을 때리면 치명타도 저마다 따로 난다.
+        /// 콤보 배율(comboRatio)과 공중콤보 데미지는 여기서 더하고, 맞은 뒤에 콤보를 올린다(Register). 공중에서 맞은 횟수는 TryHit이 늘리므로 그 전에 읽어 둔다.
         /// 이유: 맞았는지는 대상이 정하고(TryHit), 정말 맞았을 때만 멈칫해야 헛친 것과 구분된다.
         /// </summary>
         private bool Hit(Collider2D other, Vector2 launch, float strength, float multiplier)
         {
             if (!other.TryGetComponent(out IHittable target)) return false;
-            DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier, BonusDamage); // 이번에 줄 데미지와 치명타 여부
+            float comboRatio = combo.NextDamageRatio; // 이번 타격의 콤보 배율
+            int airHits = target.LaunchHits; // 이번이 몇 번째 공중콤보인지. 0이면 공중콤보가 아니다
+            DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier * comboRatio, BonusDamage, combo.AirDamage(airHits)); // 이번에 줄 데미지와 치명타 여부
             if (!target.TryHit(launch, damage.Amount)) return false;
-            DamageNumbers.Show(other.bounds.center, damage.Amount, multiplier, Mathf.InverseLerp(1f, fastDamageMultiplier, multiplier), damage.IsCritical);
+            combo.Register();
+            DamageNumbers.Show(other.bounds.center, damage.Amount, multiplier, Mathf.InverseLerp(1f, fastDamageMultiplier, multiplier), damage.IsCritical, comboRatio, airHits);
+            float feel = Mathf.Max(minHitFeel, strength); // 연출의 세기. 날아가는 힘과 데미지에는 쓰지 않는다
             if (HitFeedback.Instance != null)
-                HitFeedback.Instance.Play(other.bounds.center, strength, 0.6f + strength * 0.6f, Color.white, lineRenderer.sharedMaterial);
+                HitFeedback.Instance.Play(other.bounds.center, feel, 0.6f + feel * 0.6f, airHits > 0 ? AirRingColor : Color.white, lineRenderer.sharedMaterial, combo.Heat);
+            HitSparks.Show(other.bounds.center, launch, feel, combo.Heat, damage.IsCritical, lineRenderer.sharedMaterial);
             return true;
         }
         #endregion

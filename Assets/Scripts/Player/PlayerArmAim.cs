@@ -11,7 +11,7 @@ namespace Fishwing.Player
     ///   이 제한이 없으면 마우스가 어깨 근처를 지날 때 방향이 순식간에 바뀌어 찌가 발사된다.
     /// - 무게(CarryWeight): FishingLine이 찌 무게를 알려 준다. 무거울수록 팔의 최고 속도와 가속이 줄어 출발이 묵직해진다.
     ///   예전에는 찌가 줄로 낚싯대 끝을 되당겼는데, 찌의 관성에 팔이 끌려다녀 조준이 마음대로 되지 않았다.
-    /// - 휘두르는 힘(Strength): 캐릭터의 SwingForce가 클수록 찌를 그만큼 가볍게 느낀다. 200이면 지금과 같다.
+    /// - 휘두르는 힘(Strength): 캐릭터의 SwingForce가 클수록 찌를 그만큼 가볍게 느낀다. 200이면 지금과 같다. 콤보를 이으면 ComboCounter가 StrengthBoost로 더 키운다.
     /// - 순간 가속(UpdateBurst): 휘두르며 좌클릭하면 팔이 마우스를 지나쳐 확 내려치고, FishingLine도 BurstAmount를 읽어 찌를 같은 방향으로 민다.
     /// - 스킬(DriveTo): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 각도를 그대로 따르고, 끝나면 마우스 쪽으로 돌아온다.
     /// - 자세(PoseTo): 낚싯대 끝 위치에 팔 그림을 맞춘다. 그림만 바꾸므로 A/D로 뒤집혀도 찌는 움직이지 않는다.
@@ -102,7 +102,8 @@ namespace Fishwing.Player
         public float SwingSpeed => Mathf.Min(TopSpeed, recentMouseSpeed * followGain * BurstRatio); // 마우스가 요구하는 낚싯대 끝 속도(유닛/초). FishingLine이 휘두르는 중인지 판단할 때 읽는다
         private float PowerRatio => Mathf.Lerp(normalSwingRatio, 1f, powerAmount); // 평소에는 normalSwingRatio, 우클릭 중에는 1
         private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
-        private float Strength => Data != null ? Data.SwingForce / tipAcceleration : 1f; // 팔 힘(지금 = 1배). SwingForce가 tipAcceleration(200)과 같으면 1이다
+        public float StrengthBoost { get; set; } = 1f; // 팔 힘에 곱하는 값. 콤보가 오르면 ComboCounter가 키우고, 끊기면 1로 되돌린다
+        private float Strength => (Data != null ? Data.SwingForce / tipAcceleration : 1f) * StrengthBoost; // 팔 힘(지금 = 1배). SwingForce가 tipAcceleration(200)과 같으면 1이다
         private float FeltWeight => Mathf.Max(0.1f, CarryWeight / Mathf.Max(0.1f, Strength)); // 힘까지 따져 팔이 느끼는 무게. 힘이 2배면 무게 2짜리를 1처럼 휘두른다
         private float ArmSpeedRatio => 1f / Mathf.Pow(FeltWeight, weightSlowdown); // 느끼는 무게에 따른 팔 속도 비율(1 = 지금). 힘이 세면 1을 넘는다
         public float WeightSpeedRatio => Mathf.Min(1f, ArmSpeedRatio); // 무게 때문에 느려진 비율. FishingLine이 휘두르기 기준 속도에, MaceSkillSlots가 스킬 속도에 곱한다. 1을 넘기면 힘센 캐릭터가 오히려 더 빨리 휘둘러야 인정된다

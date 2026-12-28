@@ -238,9 +238,11 @@ namespace Fishwing.Enemy
                 return;
             }
 
+            Body.gravityScale = groundGravity * AirGravity / Mathf.Abs(Physics2D.gravity.y); // 맞아서 뜬 동안에는 천천히 떨어져 공중콤보를 이을 수 있다
             bool grounded = !ignoringTerrain && Body.linearVelocity.y <= 0.1f && OnGround();
             if (grounded)
             {
+                Land(); // 땅에 닿았으니 공중콤보가 끝난다
                 Body.linearVelocity = new Vector2(Mathf.MoveTowards(Body.linearVelocity.x, 0f, 30f * dt), Body.linearVelocity.y); // 미끄러지지 않게
                 SetPose(0f);
                 nextFlop -= dt;
@@ -295,6 +297,7 @@ namespace Fishwing.Enemy
         private void BackToWater()
         {
             cooldown = Random.Range(attackInterval.x, attackInterval.y);
+            Land(); // 물에 빠져도 공중콤보가 끝난다
             retargetLeft = 0f; // 물에 들어가자마자 새 방향을 고른다
             Enter(State.Swim);
         }
