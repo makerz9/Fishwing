@@ -93,6 +93,7 @@ namespace Fishwing.Weapon
 
         public event System.Action Exploded; // 복어가 터졌다고 알림. FishingCatch가 물고기를 없앤다
 
+        public bool IsSwollen => stage > 0; // 복어가 부풀어 있는지. FishingCatch가 다 닳은 복어를 폭발할 때까지 부수지 않으려고 읽는다
         public string Status => Has(FishAbility.Swell) ? $"  부풀기 {stage}/{swellStages}" : ""; // 화면 안내에 덧붙일 글자. FishingCatch가 읽는다
 
         #region Has - 능력 확인

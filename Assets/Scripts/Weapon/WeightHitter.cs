@@ -33,7 +33,7 @@ namespace Fishwing.Weapon
     /// 찌와 든 물고기의 몸이 지나간 길에 있는 대상(IHittable: 허수아비, 괴물고기)을 때린다. 휘두르기와 스킬이 같이 쓴다.
     /// 몸 판정: 물고기를 들면 찌에서 머리 끝까지 원을 줄지어 놓고 원마다 지나간 길을 검사한다(SweepBody). 빈 찌는 찌만 검사한다. 바닥과 벽에 부딪히는 것은 여전히 찌만이다(FishingLine).
     /// 빠를수록 세게 날리고, 스킬은 MaceSkillSlots가 Power로 힘을 더한다. 맞는 순간의 연출은 HitFeedback에 부탁한다.
-    /// 속도 배율: 빠르게 때릴수록 배율(SpeedMultiplier, 100%부터)이 커진다. 공격력, 무기 데미지, 치명타까지 합친 최종 데미지는 DamageCalculator가 계산한다. 맞힌 자리에 DamageNumbers로 보여 준다.
+    /// 속도 배율: 빠르게 때릴수록 배율(SpeedMultiplier)이 커진다. 살살 스치면 50%, 제대로 휘두르면 100%, 가장 빠르면 200%다. 공격력, 무기 데미지, 치명타까지 합친 최종 데미지는 DamageCalculator가 계산한다. 맞힌 자리에 DamageNumbers로 보여 준다.
     /// 줄 길이 보정: 줄이 길면 맞히기 어려운 대신, 데미지를 계산할 때 찌가 실제보다 빠른 것으로 친다(LengthSpeedBonus). 찌의 움직임은 그대로다.
     /// 무기 데이터: 물고기를 낚으면 FishingCatch가 그 물고기의 표를 Weapon에 넣는다. 때릴 때마다 Struck으로 알려서 FishingCatch가 내구도를 깎고, FishTraits가 계열 특성과 능력을 낸다. 능력으로 달라지는 데미지는 BonusDamage와 DamageRatio로 받는다.
     /// 문지르기 반감: 스킬 없이 바닥에 닿은 채 끌리는 찌(FishingLine.IsDragged)는 배율에 dragMultiplier를 곱한다. 바닥에 대고 왔다 갔다 하기보다 휘두르거나 스킬을 쓰게 하려고.
@@ -64,11 +64,15 @@ namespace Fishwing.Weapon
         [SerializeField] private FishWeaponData weapon; // 데미지와 치명타를 읽는 표. 평소에는 비워 두면 된다
         [Tooltip("무기 데이터 칸이 비어 있을 때 쓰는 무기 데미지")]
         [SerializeField] private float baseDamage = 10f; // 데이터 없이도 때리는 것을 시험할 수 있게
-        // 아래 두 값은 이름을 새로 지었다. 옛 이름의 값(200%, 속도 50)이 열려 있던 씬에 남으면 코드의 기본값이 무시되기 때문이다
-        [Tooltip("가장 빠르게 때렸을 때 배율. 4 = 400%")]
-        [SerializeField, Min(1f)] private float topSpeedMultiplier = 4f; // 빠르게 휘두른 보상. 1이면 속도와 상관없이 늘 같다
+        // 아래 배율 두 값은 이름을 새로 지었다. 옛 이름(topSpeedMultiplier)의 값 400%가 저장된 씬에 남아 있어서, 같은 이름을 쓰면 코드의 기본값이 무시되기 때문이다
+        [Tooltip("때릴 수 있는 가장 느린 속도(Min Hit Speed)로 때렸을 때 배율. 0.5 = 50%")]
+        [SerializeField, Range(0f, 1f)] private float slowDamageMultiplier = 0.5f; // 살살 스치기만 해도 기본 데미지가 다 나오면 휘두를 이유가 없다
+        [Tooltip("이 속도(유닛/초)에서 100%가 된다. 클수록 세게 휘둘러야 기본 데미지가 나온다")]
+        [SerializeField] private float normalDamageSpeed = 30f; // 기본 줄 길이(2)로 시원하게 휘둘렀을 때의 속도쯤. 천천히 휘두르면 21쯤이다
+        [Tooltip("가장 빠르게 때렸을 때 배율. 2 = 200%")]
+        [SerializeField, Min(1f)] private float fastDamageMultiplier = 2f; // 빠르게 휘두른 보상. 400%일 때는 무기나 캐릭터보다 속도가 데미지를 거의 다 정했다
         [Tooltip("이 속도(유닛/초)에서 최대 배율이 된다. 작을수록 살살 휘둘러도 최대가 된다")]
-        [SerializeField] private float topDamageSpeed = 85f; // 스킬의 최고 속도. 짧은 줄로 그냥 휘두르면(최고 약 49) 250%쯤까지라서 휘두르기도 스킬도 빠른 만큼 차이가 난다
+        [SerializeField] private float topDamageSpeed = 85f; // 스킬의 최고 속도. 짧은 줄로 그냥 휘두르면(최고 약 49) 135%쯤까지라서 휘두르기도 스킬도 빠른 만큼 차이가 난다
 
         [Tooltip("줄이 가장 길 때 데미지 계산에 쓰는 속도를 몇 배로 칠지. 1.6 = 160%, 1 = 보정 없음")]
         [SerializeField, Min(1f)] private float longLineSpeedBonus = 1.6f; // 긴 줄은 맞히기 어렵고 빠르게 휘두르면 찌가 손을 못 따라와서, 그만큼 보상한다
@@ -225,14 +229,20 @@ namespace Fishwing.Weapon
 
         #region SpeedMultiplier - 속도 배율
         /// <summary>
-        /// 찌 속도에 줄 길이 보정(LengthSpeedBonus)을 곱한 뒤 데미지 배율로 바꾼다. 보정한 속도가 minHitSpeed일 때 1(100%), topDamageSpeed부터 topSpeedMultiplier다. LateUpdate와 Shockwave가 호출한다.
-        /// 이유: 때릴 수 있는 가장 느린 속도를 100%로 두어, 약하게 맞아도 기본 데미지는 보장하고 빠를수록 보상만 더한다.
+        /// 찌 속도에 줄 길이 보정(LengthSpeedBonus)을 곱한 뒤 데미지 배율로 바꾼다. LateUpdate와 Shockwave가 호출한다.
+        /// 보정한 속도가 minHitSpeed면 slowDamageMultiplier(50%), normalDamageSpeed면 100%, topDamageSpeed부터 fastDamageMultiplier(200%)다. 그 사이는 고르게 커진다.
+        /// 100%를 기준으로 두 구간으로 나눈 이유: 느릴 때 깎는 정도와 빠를 때 더하는 정도를 따로 조절할 수 있다. 한 구간이면 하나를 바꿀 때 100%가 되는 속도까지 바뀐다.
         /// 최대에 닿는 속도를 스킬의 최고 속도에 맞춰, 그 아래에서는 언제나 더 빠를수록 더 아프다.
-        /// 보정을 배율이 아니라 속도에 곱하는 이유: 빠르게 휘두를수록 보정의 이득도 커지고, 최대 배율(topSpeedMultiplier)은 넘지 않는다.
+        /// 보정을 배율이 아니라 속도에 곱하는 이유: 빠르게 휘두를수록 보정의 이득도 커지고, 최대 배율(fastDamageMultiplier)은 넘지 않는다.
         /// 때릴 수 있는지(minHitSpeed)와 날리는 힘은 실제 속도로 정한다. 긴 줄을 끌고 다니다 스친 것이 공격이 되면 안 되기 때문이다.
         /// </summary>
         private float SpeedMultiplier(float speed)
-            => Mathf.Lerp(1f, topSpeedMultiplier, Mathf.InverseLerp(minHitSpeed, topDamageSpeed, speed * LengthSpeedBonus));
+        {
+            float felt = speed * LengthSpeedBonus; // 줄 길이 보정까지 더한, 데미지 계산용 속도
+            return felt < normalDamageSpeed
+                ? Mathf.Lerp(slowDamageMultiplier, 1f, Mathf.InverseLerp(minHitSpeed, normalDamageSpeed, felt)) // 느린 구간: 50% ~ 100%
+                : Mathf.Lerp(1f, fastDamageMultiplier, Mathf.InverseLerp(normalDamageSpeed, topDamageSpeed, felt)); // 빠른 구간: 100% ~ 200%
+        }
         #endregion
 
         #region Shockwave - 바닥 충격파
@@ -293,7 +303,7 @@ namespace Fishwing.Weapon
             if (!other.TryGetComponent(out IHittable target)) return false;
             DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier, BonusDamage); // 이번에 줄 데미지와 치명타 여부
             if (!target.TryHit(launch, damage.Amount)) return false;
-            DamageNumbers.Show(other.bounds.center, damage.Amount, multiplier, Mathf.InverseLerp(1f, topSpeedMultiplier, multiplier), damage.IsCritical);
+            DamageNumbers.Show(other.bounds.center, damage.Amount, multiplier, Mathf.InverseLerp(1f, fastDamageMultiplier, multiplier), damage.IsCritical);
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(other.bounds.center, strength, 0.6f + strength * 0.6f, Color.white, lineRenderer.sharedMaterial);
             return true;

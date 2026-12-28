@@ -17,11 +17,11 @@ MonoBehaviour:
   type: 0
   image: {fileID: -8149534315733338546, guid: b61bc07276c06934cbeba9f4f2fc3c45, type: 3}
   abilityKind: 0
-  damage: 10
+  damage: 5
   criticalChance: 20
   criticalMultiplier: 150
   weight: 1
-  maxHp: 10
+  maxHp: 300
   cost: 5
   concept: "\uB2E8\uAC80"
   flavorText: "\uB9DB\uACFC \uC601\uC591\uC774 \uC88B\uC740 \uACE0\uB4F1\uC5B4\uC785\uB2C8\uB2E4 \uC774\uAC70\uB098 \uBA39\uC5B4\uB77C!"
