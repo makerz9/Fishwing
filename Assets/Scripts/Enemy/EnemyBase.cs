@@ -46,14 +46,6 @@ namespace Fishwing.Enemy
         [Tooltip("맞은 순간 그림이 찌그러지는 정도. 0.3 = 길이 30% 줄고 높이 30% 늘어남, 0 = 안 찌그러짐")]
         [SerializeField, Range(0f, 0.8f)] private float squashAmount = 0.3f; // 색만 바뀌면 딱딱해 보인다. 판정 크기는 바뀌지 않는다
 
-        [Header("공중콤보")]
-        [Tooltip("맞으면 적어도 이 속도로 떠오른다(유닛/초). 0 = 맞은 방향 그대로")]
-        [SerializeField, Min(0f)] private float popSpeed = 7f; // 옆으로 맞으면 0.2초 만에 떨어져서, 다시 맞을 수 있는 시간(hitGap)과 같아 이어서 때릴 수 없었다
-        [Tooltip("맞아서 옆으로 밀려나는 속도에 곱하는 값. 작을수록 가까이에 떠 있다. 1 = 원래대로")]
-        [SerializeField, Range(0f, 1f)] private float airDriftRatio = 0.5f; // 오래 떠 있는 만큼 멀리 날아가 버리면 따라가서 이어 칠 수 없다
-        [Tooltip("떠 있는 동안 중력에 곱하는 값. 작을수록 오래 떠 있다. 1 = 원래대로")]
-        [SerializeField, Range(0.1f, 1f)] private float airGravityRatio = 0.5f; // popSpeed와 합쳐 약 0.9초 떠 있는다. 한 번 더 휘두를 만한 시간
-
         [Header("체력바")]
         [SerializeField] private FishHealthBar healthBar = new FishHealthBar(); // 물고기 아래에 남은 체력을 보여 준다. 모양과 색은 펼쳐서 바꾼다
 
@@ -107,7 +99,6 @@ namespace Fishwing.Enemy
         private Vector2 struggleOffset; // 힘겨루기로 끌려온 거리. FishingCatch가 정한다
 
         public int LaunchHits { get; private set; } // 맞아서 뜬 뒤 착지할 때까지 맞은 횟수. 공중콤보 보너스를 정한다(IHittable). 자식이 Land로 0으로 되돌린다
-        protected float AirGravity => LaunchHits > 0 ? airGravityRatio : 1f; // 맞아서 떠 있는 동안 중력에 곱할 값. 자식이 떨어질 때 쓴다
         protected Rigidbody2D Body { get; private set; } // 움직임 물리
         protected CapsuleCollider2D Shape { get; private set; } // 땅을 밟고 플레이어를 들이받는 몸통. 맞는 판정은 hurtbox가 따로 맡는다
         protected SpriteRenderer Sprite { get; private set; } // 색과 그리는 순서를 바꿀 그림
@@ -313,17 +304,13 @@ namespace Fishwing.Enemy
         #region TryReact - 맞는 반응
         /// <summary>
         /// 맞을 수 있는 상태면 색을 바꾸고 밀려난다. 아니면 false. CharacterBase.TakeDamage가 체력을 깎기 전에 호출한다.
-        /// 옆으로 맞아도 popSpeed만큼은 떠오르고 옆으로는 덜 밀려나게 해서 공중콤보를 이을 시간을 준다.
         /// 이유: hitGap 동안 다시 맞지 않아야 한 번 휘둘렀을 때 여러 번 맞지 않는다. 낚인 동안에도 맞지 않는다.
         /// </summary>
         protected override bool TryReact(Vector2 knock)
         {
             if (phase != Phase.Free || !CanBeHit || sinceHit < hitGap) return false;
             sinceHit = 0f;
-            Vector2 velocity = knock * knockScale; // 밀려날 속도
-            velocity.x *= airDriftRatio;
-            velocity.y = Mathf.Max(velocity.y, popSpeed);
-            OnKnocked(velocity);
+            OnKnocked(knock * knockScale);
             return true;
         }
         #endregion

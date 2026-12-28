@@ -238,7 +238,6 @@ namespace Fishwing.Enemy
                 return;
             }
 
-            Body.gravityScale = groundGravity * AirGravity / Mathf.Abs(Physics2D.gravity.y); // 맞아서 뜬 동안에는 천천히 떨어져 공중콤보를 이을 수 있다
             bool grounded = !ignoringTerrain && Body.linearVelocity.y <= 0.1f && OnGround();
             if (grounded)
             {

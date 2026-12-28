@@ -10,8 +10,9 @@ namespace Fishwing.Weapon
     /// - SP 회복: 콤보가 오를 때마다 SP를 돌려준다(PlayerCharacter.RestoreSP). 스킬을 또 쓸 수 있어서 스킬과 휘두르기가 끊기지 않고 이어진다.
     /// - 데미지: 콤보가 오를 때마다 데미지 배율에 damagePerCombo를 더한다. 0이면 올리지 않는다.
     /// - 팔 힘: 콤보가 오르면 PlayerArmAim.StrengthBoost를 키워 팔이 더 빨리 돈다.
+    /// - 띄우기: launchCombo(3)번째 타격부터 맞은 적을 위로 높이 띄운다(Launch). 그 전에는 맞은 방향으로 밀려나기만 한다.
     /// - 공중콤보: 띄운 적이 땅에 닿기 전에 또 때리면 고정 데미지가 5씩 더 붙는다. 몇 번째인지는 맞는 쪽(IHittable.LaunchHits)이 센다.
-    /// WeightHitter가 때리기 전에 보너스를 읽고(NextDamageRatio, AirDamage), 정말 맞으면 Register로 알린다. 계산은 DamageCalculator가 한다.
+    /// WeightHitter가 때리기 전에 보너스를 읽고(NextDamageRatio, Launch, AirDamage), 정말 맞으면 Register로 알린다. 계산은 DamageCalculator가 한다.
     /// 찌에 없으면 WeightHitter가 붙인다. Inspector 값을 저장하려면 찌에 직접 붙인다.
     /// </summary>
     [RequireComponent(typeof(FishingLine))]
@@ -32,6 +33,14 @@ namespace Fishwing.Weapon
         [SerializeField, Min(0f)] private float strengthPerCombo = 0.1f; // 6콤보에서 최대가 되게
         [Tooltip("콤보로 더할 수 있는 팔 힘의 최대치. 0.5 = 1.5배")]
         [SerializeField, Min(0f)] private float maxStrengthBonus = 0.5f; // 팔 속도로는 약 1.22배. 더 올리면 조준이 달라져 오히려 맞히기 어렵다
+
+        [Header("띄우기")]
+        [Tooltip("이 콤보부터 맞은 적을 높이 띄운다. 3 = 세 번째 타격부터, 1 = 언제나")]
+        [SerializeField, Min(1)] private int launchCombo = 3; // 두 번 때린 뒤의 마무리처럼 띄워야, 이어서 때린 보상으로 느껴진다
+        [Tooltip("띄울 때 위로 날아가는 속도(유닛/초). 클수록 높이 뜬다. 물고기는 무거워서 이 값의 80%(EnemyBase의 Knock Scale)만 받는다")]
+        [SerializeField, Min(0f)] private float popSpeed = 14f; // 물고기가 약 2유닛 높이로 0.75초쯤 뜬다. 중력은 바꾸지 않아야 떨어지는 모습이 자연스럽다
+        [Tooltip("띄울 때 옆으로 밀려나는 속도에 곱하는 값. 작을수록 가까이에 뜬다. 1 = 원래대로")]
+        [SerializeField, Range(0f, 1f)] private float popDrift = 0.5f; // 멀리 날아가 버리면 따라가서 이어 칠 수 없다
 
         [Header("공중콤보")]
         [Tooltip("띄운 적을 땅에 닿기 전에 또 때릴 때마다 더하는 고정 데미지")]
@@ -108,6 +117,15 @@ namespace Fishwing.Weapon
             SetCount(next);
             if (Count > 1 && character != null) character.RestoreSP(spPerCombo);
         }
+        #endregion
+
+        #region Launch - 띄우는 속도 정하기
+        /// <summary>
+        /// 지금 맞히면 launchCombo번째 이상이 될 때, 날아갈 속도(velocity)를 위로 높이 뜨게 바꿔서 돌려준다. 아직이면 그대로 돌려준다. WeightHitter의 Hit이 때리기 직전에 호출한다.
+        /// 이미 더 빠르게 위로 날아가는 타격이면 그 속도를 지킨다(Max). 이유: 올려친 것이 오히려 낮게 뜨면 안 된다.
+        /// 중력을 줄이지 않고 처음 속도만 올리는 이유: 천천히 떨어지면 물속처럼 부자연스럽다.
+        /// </summary>
+        public Vector2 Launch(Vector2 velocity) => NextCount < launchCombo ? velocity : new Vector2(velocity.x * popDrift, Mathf.Max(velocity.y, popSpeed));
         #endregion
 
         #region AirDamage - 공중콤보 데미지
