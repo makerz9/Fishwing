@@ -41,7 +41,7 @@ namespace Fishwing.Weapon
         [Tooltip("나올 QTE. Random이면 셋 중 하나가 매번 랜덤으로 나온다. 하나만 연습하거나 값을 맞출 때 바꾼다")]
         [SerializeField] private QtePick qtePick = QtePick.Random;
         [Tooltip("QTE를 진행하는 시간(초). 셋 다 이 시간이 끝나야 성공인지 실패인지 정해진다")]
-        [SerializeField, Min(1f)] private float qteTime = 3f; // 한곳에 두어야 셋의 길이가 늘 같다
+        [SerializeField, Min(1f)] private float qteTime = 2f; // 한곳에 두어야 셋의 길이가 늘 같다. 바꾸면 세 QTE의 값도 이 시간에 다시 맞춰야 한다
         [SerializeField] private AlternateKeysQte alternateKeys = new AlternateKeysQte(); // A/D 연타의 값
         [SerializeField] private SpaceMashQte spaceMash = new SpaceMashQte(); // 스페이스바 연타의 값
         [SerializeField] private NoteTimingQte noteTiming = new NoteTimingQte(); // 노트 타이밍 클릭의 값

@@ -5,9 +5,9 @@ using UnityEngine;
 namespace Fishwing.Weapon.Qte
 {
     /// <summary>
-    /// 노트 타이밍 QTE. 빨간 원이 3초 동안 5번 생겨 가운데로 줄어든다. 빨간 원이 빗금 친 띠 안에 있을 때 좌클릭하면 맞힌 것이다.
+    /// 노트 타이밍 QTE. 빨간 원이 2초 동안 3번 생겨 가운데로 줄어든다. 빨간 원이 빗금 친 띠 안에 있을 때 좌클릭하면 맞힌 것이다.
     /// 띠의 바깥 원은 늘 같고, 물고기의 남은 체력이 적을수록 안쪽 원이 작아져 띠가 넓어진다. 원의 빠르기와 박자는 어떤 물고기든 같다.
-    /// 시간이 끝났을 때 3개 이상 맞혔으면 성공이다. 일찍 3개를 맞혀도 끝까지 진행한다.
+    /// 시간이 끝났을 때 2개 이상 맞혔으면 성공이다. 일찍 2개를 맞혀도 끝까지 진행한다.
     /// 물고기가 걸린 자리에 그린다. FishingCatch가 고르고 진행한다.
     /// </summary>
     [Serializable]
@@ -16,9 +16,9 @@ namespace Fishwing.Weapon.Qte
         private enum Note { Waiting, Hit, Miss }
 
         [Tooltip("노트(빨간 원) 개수")]
-        [SerializeField, Range(1, 10)] private int noteCount = 5; // 마지막 노트까지 QTE 시간 안에 끝나게 간격이 저절로 맞춰진다
+        [SerializeField, Range(1, 10)] private int noteCount = 3; // 마지막 노트까지 QTE 시간 안에 끝나게 간격이 저절로 맞춰진다
         [Tooltip("성공에 필요한 개수")]
-        [SerializeField, Min(1)] private int needed = 3;
+        [SerializeField, Min(1)] private int needed = 2;
         [Tooltip("노트가 생겨서 점이 될 때까지 줄어드는 시간(초). 짧을수록 빨리 줄어들고, 띠를 지나가는 시간도 짧아진다")]
         [SerializeField, Min(0.2f)] private float shrinkTime = 0.95f; // 띠에 닿기 전에 0.4초는 볼 수 있는 빠르기
         [Tooltip("남은 체력 단계마다 안쪽 원의 크기(바깥 원의 몇 배, 0~1). 작을수록 빗금 띠가 넓어져 쉽다")]

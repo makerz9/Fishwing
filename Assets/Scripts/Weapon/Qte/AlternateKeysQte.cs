@@ -14,13 +14,13 @@ namespace Fishwing.Weapon.Qte
     public class AlternateKeysQte : FishingQte
     {
         [Tooltip("시작할 때 바가 찬 정도(0~1)")]
-        [SerializeField, Range(0.05f, 0.95f)] private float start = 0.4f; // 처음부터 줄다리기하는 느낌이 나게
+        [SerializeField, Range(0.05f, 0.95f)] private float start = 0.55f; // 처음부터 줄다리기하는 느낌이 나고, 2초 안에 파란 선까지 갈 수 있게
         [Tooltip("끝날 때 넘어 있어야 하는 파란 선의 위치(0~1)")]
         [SerializeField, Range(0.1f, 1f)] private float goal = 0.85f; // 끝보다 조금 앞에 두어야 목표가 눈에 띈다
         [Tooltip("한 번 누를 때 차오르는 양(0~1)")]
         [SerializeField, Min(0f)] private float pushPerPress = 0.09f; // 남은 체력이 75%일 때 1초에 6번쯤이 겨우 성공하는 선이다
         [Tooltip("남은 체력 단계마다 1초에 줄어드는 양(0~1). 클수록 어렵다. 물고기의 FightStrength가 곱해진다")]
-        [SerializeField] private ValueByHp drainByHp = new ValueByHp(0.4f, 0.3f, 0.2f, 0.1f); // 한 단계 약하게 만들 때마다 확실히 쉬워지게 같은 폭으로 줄인다
+        [SerializeField] private ValueByHp drainByHp = new ValueByHp(0.37f, 0.28f, 0.19f, 0.1f); // 한 단계 약하게 만들 때마다 확실히 쉬워지게 같은 폭으로 줄인다
         [Tooltip("켜면 A와 D를 번갈아 눌러야만 차오른다. 끄면 같은 키를 연타해도 된다")]
         [SerializeField] private bool mustAlternate = true; // 한 키만 두드리는 것보다 손이 바쁘게
 
