@@ -13,7 +13,7 @@ namespace Fishwing.Weapon.Qte
         public static readonly Color Goal = new Color(0.3f, 0.65f, 1f); // 넘겨야 하는 선
         public static readonly Color Border = new Color(0.93f, 0.8f, 0.45f); // 바 테두리
         public static readonly Color Back = new Color(0.05f, 0.08f, 0.1f, 0.9f); // 바 바탕
-        public static readonly Color Good = new Color(0.35f, 0.9f, 0.45f); // 맞힘
+        public static readonly Color Good = new Color(0.35f, 0.9f, 0.45f); // 맞힘, 지금 끝나면 성공
         public static readonly Color Bad = new Color(0.45f, 0.45f, 0.5f); // 놓침
 
         private static GUIStyle keyStyle; // 키 글자 모양. 매번 만들면 그릴 때마다 메모리가 쌓여서 한 번만 만든다
@@ -51,6 +51,17 @@ namespace Fishwing.Weapon.Qte
             float edge = 4f * unit; // 테두리 두께
             Fill(new Rect(rect.x - edge, rect.y - edge, rect.width + edge * 2f, rect.height + edge * 2f), Border);
             Fill(rect, new Color(Back.r, Back.g, Back.b)); // 테두리 색이 비치지 않게 불투명하게
+        }
+        #endregion
+
+        #region Timer - 남은 시간 줄
+        /// <summary>
+        /// 남은 시간을 줄어드는 노란 줄로 그린다. left는 남은 비율(1 = 가득). 세 QTE가 똑같이 쓴다.
+        /// </summary>
+        public static void Timer(Rect rect, float left, float unit)
+        {
+            Frame(rect, unit);
+            Fill(new Rect(rect.x, rect.y, rect.width * left, rect.height), Spark);
         }
         #endregion
 

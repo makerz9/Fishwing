@@ -39,6 +39,8 @@ namespace Fishwing.Weapon
         [Header("힘겨루기")]
         [Tooltip("나올 QTE. Random이면 셋 중 하나가 매번 랜덤으로 나온다. 하나만 연습하거나 값을 맞출 때 바꾼다")]
         [SerializeField] private QtePick qtePick = QtePick.Random;
+        [Tooltip("QTE를 진행하는 시간(초). 셋 다 이 시간이 끝나야 성공인지 실패인지 정해진다")]
+        [SerializeField, Min(1f)] private float qteTime = 3f; // 한곳에 두어야 셋의 길이가 늘 같다
         [SerializeField] private AlternateKeysQte alternateKeys = new AlternateKeysQte(); // A/D 연타의 값
         [SerializeField] private SpaceMashQte spaceMash = new SpaceMashQte(); // 스페이스바 연타의 값
         [SerializeField] private NoteTimingQte noteTiming = new NoteTimingQte(); // 노트 타이밍 클릭의 값
@@ -244,7 +246,7 @@ namespace Fishwing.Weapon
             pinOffset = (Vector2)transform.position - (Vector2)body.transform.position;
             int pick = qtePick == QtePick.Random ? Random.Range(0, qtes.Length) : (int)qtePick - 1; // 정수 Range는 끝값이 빠져서 0, 1, 2만 나온다
             qte = qtes[pick];
-            qte.Begin(fish.FightStrength);
+            qte.Begin(fish.FightStrength, qteTime);
             tug = 0f;
             state = State.Fighting;
             input.MoveLocked = true;
@@ -256,7 +258,7 @@ namespace Fishwing.Weapon
         #region Fight - 힘겨루기
         /// <summary>
         /// 이번에 나온 QTE를 한 프레임 진행하고, 찌를 물고기에 붙잡고 카메라를 줌한다. Update가 매 프레임 호출한다.
-        /// QTE가 실패면 Escape, 성공이면 Catch로 끝낸다. 어떤 QTE인지는 확인하지 않는다.
+        /// QTE는 qteTime이 다 지나야 결과를 돌려준다. 실패면 Escape, 성공이면 Catch로 끝낸다. 어떤 QTE인지는 확인하지 않는다.
         /// </summary>
         private void Fight(float dt)
         {
@@ -304,7 +306,7 @@ namespace Fishwing.Weapon
         #region Catch - 낚기
         /// <summary>
         /// 물고기를 찌에 붙이고 표의 값을 무기에 넣은 뒤(Equip) 무기(스킬, 때리기)를 켠다. Fight가 QTE에 성공하면 호출한다.
-        /// 스킬 칸에는 누르고 있던 클릭을 무시하게 한다. 이유: 마지막 노트를 맞힌 그 클릭으로 스킬이 바로 나가 버린다.
+        /// 스킬 칸에는 누르고 있던 클릭을 무시하게 한다. 이유: 마지막 노트를 클릭한 채로 시간이 끝나면 그 클릭으로 스킬이 바로 나가 버린다.
         /// </summary>
         private void Catch()
         {
