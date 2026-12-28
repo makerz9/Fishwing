@@ -63,10 +63,10 @@ namespace Fishwing.Weapon
         [Header("무기가 된 물고기")]
         [Tooltip("표의 무게를 휘두르는 느낌에 얼마나 반영할지. 0 = 무게 무시, 0.5 = 무게 5가 약 2.2로 느껴짐, 1 = 표 그대로")]
         [SerializeField, Range(0f, 1f)] private float weightFeel = 0.5f; // 표 그대로 쓰면 무게 5인 청새치의 팔 속도가 절반 아래로 떨어져 답답하다
-        [Tooltip("한 번 때릴 때 닳는 내구도 중 비율로 닳는 부분. 0.05 = 전체 내구도(표의 hp)의 5%")]
-        [SerializeField, Range(0f, 1f)] private float wearRatio = 0.05f; // hp가 아주 큰 물고기도 끝없이 쓰지는 못하게
+        [Tooltip("한 번 때릴 때 닳는 내구도 중 비율로 닳는 부분. 0.01 = 전체 내구도(표의 hp)의 1%")]
+        [SerializeField, Range(0f, 1f)] private float wearRatio = 0.01f; // hp가 아주 큰 물고기도 끝없이 쓰지는 못하게
         [Tooltip("한 번 때릴 때 닳는 내구도 중 고정으로 닳는 부분. 위의 비율에 더한다. 둘 다 0이면 닳지 않는다")]
-        [SerializeField, Min(0f)] private float wearFlat = 5f; // 비율만 있으면 모든 물고기의 횟수가 같아진다. 고정값이 있어야 hp가 큰 물고기를 더 오래 쓴다
+        [SerializeField, Min(0f)] private float wearFlat = 2f; // 비율만 있으면 모든 물고기의 횟수가 같아진다. 고정값이 있어야 hp가 큰 물고기를 더 오래 쓴다
         [SerializeField] private Color breakColor = new Color(1f, 0.4f, 0.3f); // 부서질 때 터지는 색
 
         [Header("화면 표시")]
@@ -389,7 +389,7 @@ namespace Fishwing.Weapon
 
         #region OnStruck - 부딪쳐서 닳기
         /// <summary>
-        /// 내구도를 전체의 wearRatio(5%) + wearFlat(5)만큼 깎는다. 무기가 대상을 때릴 때마다 WeightHitter.Struck에서 호출된다. 바닥이나 벽에 닿은 것은 때린 것이 아니라서 닳지 않는다.
+        /// 내구도를 전체의 wearRatio(1%) + wearFlat(2)만큼 깎는다. 무기가 대상을 때릴 때마다 WeightHitter.Struck에서 호출된다. 바닥이나 벽에 닿은 것은 때린 것이 아니라서 닳지 않는다.
         /// 여기서 바로 부수지 않는 이유: WeightHitter가 아직 다른 대상을 때리는 중일 수 있다. 부수는 것은 다음 Update의 BreakIfWornOut이 한다.
         /// </summary>
         private void OnStruck(Strike strike)
