@@ -14,7 +14,7 @@ namespace Fishwing.Weapon
     /// 낚시. 물고기를 들고 있지 않은 찌를 휘둘러 적(IFishable)을 맞히면 QTE(힘겨루기)를 시작하고, 이기면 그 물고기가 찌에 붙어 무기가 된다.
     /// - 빈 찌: 스킬(MaceSkillSlots)과 때리기(WeightHitter)를 끈다. 찌는 휘두를 수 있지만 낚는 도구일 뿐이다.
     ///   휘둘러서 잔상(흰색, 주황색)이 나올 때만 낚인다. 살짝 닿거나 물고기가 와서 부딪힌 것은 무시한다.
-    /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. QTE 3종(A/D 연타, 스페이스바 연타, 노트 타이밍 클릭) 중 하나가 랜덤으로 나온다.
+    /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. QTE 3종(A/D 연타, 스페이스바 연타, 노트 타이밍에 스페이스바) 중 하나가 랜덤으로 나온다.
     ///   낚는 순간 물고기에 남은 체력이 많을수록 어렵다(StepOf). 그래서 먼저 때려서 약하게 만들면 낚기 쉽다.
     ///   규칙과 화면은 Qte 폴더의 각 스크립트가 맡고, 여기서는 고르고 진행시켜 성공이면 붙이고 실패면 놓아 준다(물고기는 하던 대로 다시 움직인다).
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
@@ -44,7 +44,7 @@ namespace Fishwing.Weapon
         [SerializeField, Min(1f)] private float qteTime = 2f; // 한곳에 두어야 셋의 길이가 늘 같다. 바꾸면 세 QTE의 값도 이 시간에 다시 맞춰야 한다
         [SerializeField] private AlternateKeysQte alternateKeys = new AlternateKeysQte(); // A/D 연타의 값
         [SerializeField] private SpaceMashQte spaceMash = new SpaceMashQte(); // 스페이스바 연타의 값
-        [SerializeField] private NoteTimingQte noteTiming = new NoteTimingQte(); // 노트 타이밍 클릭의 값
+        [SerializeField] private NoteTimingQte noteTiming = new NoteTimingQte(); // 노트 타이밍의 값
         [Tooltip("플레이어 기준점에서 QTE를 띄울 높이(유닛)")]
         [SerializeField] private float qteHeight = 1.3f; // 머리를 가리지 않게
         [Tooltip("힘겨루기 동안 카메라 화면 크기(세로 절반, 유닛). 평소는 5.4")]
@@ -237,7 +237,7 @@ namespace Fishwing.Weapon
         #region BeginFight - 힘겨루기 시작
         /// <summary>
         /// 물고기를 멈추고 이동을 막고, 나올 QTE를 골라 남은 체력에 맞는 난이도로 시작한다. TryHook이 물고기를 찾으면 호출한다.
-        /// 좌클릭도 막는다(LeftClickTaken). 이유: 노트를 클릭할 때마다 순간 가속이 터져 팔이 튀고, emptyCanAttack이 켜져 있으면 스킬까지 나간다. EndFight가 되돌린다.
+        /// 좌클릭도 막는다(LeftClickTaken). 이유: 물고기를 붙잡고 있는데 순간 가속이 터지면 팔이 튀고, emptyCanAttack이 켜져 있으면 스킬까지 나간다. EndFight가 되돌린다.
         /// </summary>
         private void BeginFight(IFishable target, Component body)
         {
@@ -322,7 +322,7 @@ namespace Fishwing.Weapon
         #region Catch - 낚기
         /// <summary>
         /// 물고기를 찌에 붙이고 표의 값을 무기에 넣은 뒤(Equip) 무기(스킬, 때리기)를 켠다. Fight가 QTE에 성공하면 호출한다.
-        /// 스킬 칸에는 누르고 있던 클릭을 무시하게 한다. 이유: 마지막 노트를 클릭한 채로 시간이 끝나면 그 클릭으로 스킬이 바로 나가 버린다.
+        /// 스킬 칸에는 누르고 있던 클릭을 무시하게 한다. 이유: 휘두르며 누른 좌클릭을 QTE가 끝날 때까지 떼지 않았으면 그 클릭으로 스킬이 바로 나가 버린다.
         /// </summary>
         private void Catch()
         {

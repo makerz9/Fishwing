@@ -143,7 +143,7 @@ namespace Fishwing.Weapon
         #region IgnoreHeldClick - 누르고 있던 클릭 무시
         /// <summary>
         /// 지금 누르고 있는 좌클릭은 뗄 때까지 무시하고, 기억해 둔 클릭도 지운다. 물고기를 낚아 스킬이 켜질 때 FishingCatch.Catch가 호출한다.
-        /// 이유: 낚시 QTE도 좌클릭을 쓰므로, 마지막 노트를 클릭한 채로 끝나면 그대로 스킬로 이어져 SP를 써 버린다.
+        /// 이유: 물고기를 맞히려고 휘두르며 누른 좌클릭을 QTE 내내 떼지 않았으면, 낚은 순간 그대로 스킬로 이어져 SP를 써 버린다.
         /// </summary>
         public void IgnoreHeldClick()
         {
