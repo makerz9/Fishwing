@@ -69,10 +69,6 @@ namespace Fishwing.Weapon
         [SerializeField, Min(0f)] private float wearFlat = 2f; // 비율만 있으면 모든 물고기의 횟수가 같아진다. 고정값이 있어야 hp가 큰 물고기를 더 오래 쓴다
         [SerializeField] private Color breakColor = new Color(1f, 0.4f, 0.3f); // 부서질 때 터지는 색
 
-        [Header("뼈 조각")]
-        [Tooltip("물고기가 부서질 때 뼈 조각이 튀는 모습. 어떤 조각을 남길지는 물고기 프리팹의 Bone Pieces에서 고른다")]
-        [SerializeField] private BoneScatter boneScatter = new BoneScatter(); // 튀는 느낌은 모든 물고기가 같아서 한곳에서 맞춘다
-
         [Header("화면 표시")]
         [SerializeField] private bool showLabel = true; // 왼쪽 위에 지금 상태를 보여줄지
 
@@ -404,7 +400,7 @@ namespace Fishwing.Weapon
 
         #region BreakIfWornOut - 다 닳으면 부서지기
         /// <summary>
-        /// 내구도가 0이면 물고기 몸 가운데에서 그 물고기 크기만큼 터지는 연출을 내고, 뼈 조각을 남기고(DropBones), 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
+        /// 내구도가 0이면 물고기 몸 가운데에서 그 물고기 크기만큼 터지는 연출을 내고 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
         /// 이유: 스킬을 쓰는 중이면 끝날 때까지 기다린다. 도중에 무기가 사라지면 내려찍다 만 것처럼 끊기고, Release도 그동안은 막혀 있다.
         /// 부푼 복어도 기다린다(FishTraits.IsSwollen). 체력이 많이 깎인 채 낚인 복어는 다 부풀기 전에 내구도가 바닥나서, 바로 부수면 폭발을 볼 수 없다. 때리지 않아 다 쪼그라들면 그때 부서진다.
         /// </summary>
@@ -413,20 +409,7 @@ namespace Fishwing.Weapon
             if (!wearsOut || durability > 0f || (slots != null && slots.IsActive) || (traits != null && traits.IsSwollen)) return;
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(line.HeldCenter, BreakStrength, fish.HeadReach * BreakSize, breakColor, lineRenderer.sharedMaterial);
-            DropBones();
             Release();
-        }
-        #endregion
-
-        #region DropBones - 뼈 조각 남기기
-        /// <summary>
-        /// 물고기 프리팹에 지정한 뼈 조각(IFishable.BonePieces)을 물고기가 있던 자리에서 튀어 오르게 한다(BoneScatter). BreakIfWornOut이 물고기를 없애기 직전에 호출한다.
-        /// Release에 넣지 않는 이유: Release는 F로 놓을 때, 상점에서 바꿀 때, 복어가 터질 때도 불린다. 뼈는 다 닳아 부서졌을 때만 남아야 한다.
-        /// </summary>
-        private void DropBones()
-        {
-            var fishSprite = fishBody.GetComponentInChildren<SpriteRenderer>(); // 물고기 그림. 뼈가 같은 재질로 조명을 받게
-            boneScatter.Scatter(fish.BonePieces, line.HeldCenter, line.Facing, fish.HeadReach, fishSprite != null ? fishSprite.sharedMaterial : lineRenderer.sharedMaterial);
         }
         #endregion
 

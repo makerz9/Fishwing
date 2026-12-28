@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Fishwing.Data;
 using UnityEngine;
 
@@ -31,9 +30,6 @@ namespace Fishwing.Combat
 
         /// <summary>이 물고기의 표 데이터. 무기로 들었을 때 데미지, 치명타, 무게, 최대 내구도를 여기서 읽는다. 적에 데이터를 넣지 않았으면 null</summary>
         FishWeaponData WeaponData { get; }
-
-        /// <summary>무기로 쓰다 부서질 때 남길 뼈 조각 그림. 머리 쪽부터 꼬리 순서다. FishingCatch가 읽어 BoneScatter에 넘긴다. 비어 있으면 아무것도 남기지 않는다</summary>
-        IReadOnlyList<Sprite> BonePieces { get; }
 
         /// <summary>지금 남은 체력. 찌에 걸린 순간 FishingCatch가 읽어 QTE 난이도를 정하고, 낚으면 무기 내구도의 시작값으로 쓴다. 적은 CharacterBase의 CurrentHP가 그대로 이 값이다</summary>
         float CurrentHP { get; }
