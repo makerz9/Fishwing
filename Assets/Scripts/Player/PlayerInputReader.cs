@@ -6,7 +6,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타(ReelMash), 노트 클릭(좌클릭).
+    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -42,7 +42,7 @@ namespace Fishwing.Player
         public bool PowerSwingHeld => powerSwing != null && powerSwing.IsPressed(); // PlayerArmAim이 팔/추 속도를 올릴지 정할 때 읽는다
 
         /// <summary>순간 가속 버튼(좌클릭)을 이번 프레임에 눌렀는지</summary>
-        public bool SwingBurstPressed => swingBurst != null && swingBurst.WasPressedThisFrame(); // PlayerArmAim이 순간 가속을 시작할 때, NoteTimingQte가 노트를 판정할 때 읽는다
+        public bool SwingBurstPressed => swingBurst != null && swingBurst.WasPressedThisFrame(); // PlayerArmAim이 순간 가속을 시작할 때 읽는다
 
         /// <summary>순간 가속 버튼(좌클릭)을 누르고 있는지</summary>
         public bool SwingBurstHeld => swingBurst != null && swingBurst.IsPressed(); // 꾹 누르면 반복해서 터지게 PlayerArmAim이 읽는다
@@ -60,7 +60,7 @@ namespace Fishwing.Player
         public bool ReelRightPressed => reelRight != null && reelRight.WasPressedThisFrame(); // AlternateKeysQte가 읽는다
 
         /// <summary>낚시 연타: 스페이스바를 이번 프레임에 눌렀는지. 이동을 잠가도 읽힌다</summary>
-        public bool ReelMashPressed => jump != null && jump.WasPressedThisFrame(); // SpaceMashQte가 읽는다. 점프와 같은 키라 액션을 새로 만들지 않고 같이 쓴다
+        public bool ReelMashPressed => jump != null && jump.WasPressedThisFrame(); // SpaceMashQte와 NoteTimingQte가 읽는다. 점프와 같은 키라 액션을 새로 만들지 않고 같이 쓴다
 
         public event Action JumpPressed; // 점프를 누른 순간 알림. PlayerController2D가 구독
         public event Action InteractPressed; // 상호작용을 누른 순간 알림. PlayerActionSlots가 구독
