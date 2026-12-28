@@ -16,7 +16,7 @@ namespace Fishwing.Weapon
     /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. 빨간 바가 오른쪽에서 왼쪽으로 차오르고, A/D를 번갈아 연타하면 밀어낸다.
     ///   빨간 바가 다 차면 실패(물고기는 하던 대로 다시 움직인다), 다 밀어내면 성공.
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
-    /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
+    /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 낚는 순간 물고기에 남은 체력에서 시작해 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
     /// - 상점(Shop): 산 물고기는 Take로 바로 붙이고, Repair로 고치고, Release로 판다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
@@ -369,6 +369,7 @@ namespace Fishwing.Weapon
         /// 든 물고기의 표(FishWeaponData)를 나눠 준다. 데미지와 치명타는 WeightHitter(계산은 DamageCalculator), 무게는 FishingLine(팔 속도는 PlayerArmAim), 내구도는 이 스크립트가 쓴다. Catch가 호출한다.
         /// 어떤 물고기인지 확인하지 않고 표만 읽으므로, 새 물고기가 생겨도 이 코드는 그대로다.
         /// 무게를 weightFeel만큼 거듭제곱하는 이유: 표의 무게는 0.5부터 10까지 20배 차이가 나서 그대로 쓰면 무거운 물고기를 휘두를 수 없다. 거듭제곱(0.5면 제곱근)은 무거운 순서를 지키면서 차이만 줄이고, 무게 1은 그대로 1이다.
+        /// 내구도를 표의 hp가 아니라 물고기의 남은 체력(IFishable.CurrentHP)에서 시작하는 이유: 표의 hp는 최대치라서, 그 값을 넣으면 때려서 약하게 만든 물고기도 낚는 순간 다 나아 버린다. 상점에서 산 물고기는 맞은 적이 없어 저절로 가득 찬 채 시작한다.
         /// 적에 데이터가 없으면 원래 Weapon 칸의 값을 쓰고, 무게는 빈 찌와 같고, 닳지 않는다.
         /// </summary>
         private void Equip(IFishable held)
@@ -382,7 +383,7 @@ namespace Fishwing.Weapon
             line.SetHeldFish(held.PointsOutward, held.HeadReach, held.BodyRadius, data != null ? Mathf.Pow(Mathf.Max(0f, data.Weight), weightFeel) : 1f);
             if (traits != null) traits.Equip(held);
             wearsOut = data != null;
-            durability = data != null ? data.MaxHp : 0f; // 힘겨루기 전에 때려서 깎은 체력과 상관없이 새것으로 시작한다
+            durability = data != null ? Mathf.Min(held.CurrentHP, data.MaxHp) : 0f; // 낚기 전에 때려서 깎은 체력이 그대로 이어진다. 최대치를 넘지는 않게 막는다
         }
         #endregion
 
@@ -401,7 +402,7 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 내구도가 0이면 물고기 몸 가운데에서 그 물고기 크기만큼 터지는 연출을 내고 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
         /// 이유: 스킬을 쓰는 중이면 끝날 때까지 기다린다. 도중에 무기가 사라지면 내려찍다 만 것처럼 끊기고, Release도 그동안은 막혀 있다.
-        /// 부푼 복어도 기다린다(FishTraits.IsSwollen). 내구도는 다 부풀 때쯤(10번) 바닥나고 폭발은 그다음 한 방이라, 바로 부수면 폭발을 한 번도 볼 수 없다. 때리지 않아 다 쪼그라들면 그때 부서진다.
+        /// 부푼 복어도 기다린다(FishTraits.IsSwollen). 체력이 많이 깎인 채 낚인 복어는 다 부풀기 전에 내구도가 바닥나서, 바로 부수면 폭발을 볼 수 없다. 때리지 않아 다 쪼그라들면 그때 부서진다.
         /// </summary>
         private void BreakIfWornOut()
         {

@@ -28,8 +28,11 @@ namespace Fishwing.Combat
         /// <summary>몸통 굵기의 절반(유닛). 무기로 들었을 때 몸 전체로 때리는 판정(WeightHitter)의 두께가 된다</summary>
         float BodyRadius { get; }
 
-        /// <summary>이 물고기의 표 데이터. 무기로 들었을 때 데미지, 치명타, 무게, 내구도를 여기서 읽는다. 적에 데이터를 넣지 않았으면 null</summary>
+        /// <summary>이 물고기의 표 데이터. 무기로 들었을 때 데미지, 치명타, 무게, 최대 내구도를 여기서 읽는다. 적에 데이터를 넣지 않았으면 null</summary>
         FishWeaponData WeaponData { get; }
+
+        /// <summary>지금 남은 체력. 낚이는 순간 FishingCatch가 읽어 무기 내구도의 시작값으로 쓴다. 적은 CharacterBase의 CurrentHP가 그대로 이 값이다</summary>
+        float CurrentHP { get; }
 
         /// <summary>찌에 걸린 순간 하던 움직임을 기억하고 그 자리에 멈춘다</summary>
         void Hook();
