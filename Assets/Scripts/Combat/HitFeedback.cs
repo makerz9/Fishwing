@@ -18,6 +18,9 @@ namespace Fishwing.Combat
         [Tooltip("화면 흔들림이 사라지는 시간(초)")]
         [SerializeField] private float shakeTime = 0.22f; // 짧게 끝나야 다음 조준을 방해하지 않는다
 
+        [Tooltip("콤보가 높을 때 멈칫함과 흔들림이 더 커지는 정도. 0.6 = 가장 높을 때 1.6배, 0 = 콤보와 상관없음")]
+        [SerializeField, Range(0f, 2f)] private float comboPower = 0.6f; // 이어 갈수록 한 방 한 방이 묵직해지게
+
         private const int RingCount = 4; // 동시에 보일 수 있는 충격 고리 수
         private const int RingPoints = 28; // 고리를 이루는 점의 수. 많을수록 둥글다
         private const float RingTime = 0.22f; // 고리가 퍼지는 시간(초)
@@ -29,7 +32,7 @@ namespace Fishwing.Combat
         private int nextRing; // 다음에 쓸 고리 번호
         private float stopLeft; // 멈칫하는 남은 시간(초)
         private float shakeLeft; // 흔들림의 남은 정도(1에서 0으로)
-        private float shakePower; // 이번 흔들림의 세기(0~1)
+        private float shakePower; // 이번 흔들림의 세기(0~1, 콤보가 높으면 1을 넘는다)
         private Vector3 shakeOffset; // 이번 프레임에 화면을 옮긴 거리. 다음 프레임에 되돌리려고 기억한다
 
         public static HitFeedback Instance { get; private set; } // 씬에 하나뿐인 연출 담당. WeightHitter가 찾지 않고 바로 부르게
@@ -60,14 +63,16 @@ namespace Fishwing.Combat
         #region Play - 연출 시작
         /// <summary>
         /// 세기(strength, 0~1)에 맞춰 멈칫함, 흔들림, 충격 고리를 시작한다. WeightHitter가 맞은 순간과 바닥 충격파 때 호출한다.
+        /// heat(0~1)는 콤보가 높은 정도다. 콤보와 상관없는 연출(다쳤을 때, 부서질 때)은 비워 둔다.
         /// 여러 대상이 한꺼번에 맞으면 더하지 않고 가장 센 것만 쓴다. 이유: 더하면 여럿을 때릴 때 게임이 길게 끊긴다.
         /// </summary>
-        public void Play(Vector2 position, float strength, float radius, Color color, Material material)
+        public void Play(Vector2 position, float strength, float radius, Color color, Material material, float heat = 0f)
         {
+            float boost = 1f + comboPower * heat; // 콤보로 커진 비율
             strength = Mathf.Clamp01(strength);
-            stopLeft = Mathf.Max(stopLeft, Mathf.Lerp(stopTime.x, stopTime.y, strength));
+            stopLeft = Mathf.Max(stopLeft, Mathf.Lerp(stopTime.x, stopTime.y, strength) * boost);
             if (stopTime.y > 0f) GamePause.Request(this);
-            shakePower = Mathf.Max(shakePower * shakeLeft, strength);
+            shakePower = Mathf.Max(shakePower * shakeLeft, strength * boost);
             shakeLeft = 1f;
             ShowRing(position, radius, color, material);
         }

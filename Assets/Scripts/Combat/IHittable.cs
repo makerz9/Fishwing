@@ -14,5 +14,11 @@ namespace Fishwing.Combat
         /// 이유: false일 때 WeightHitter가 멈칫함과 충격 고리를 내지 않아 헛친 것과 구분된다.
         /// </summary>
         bool TryHit(Vector2 launch, float damage);
+
+        /// <summary>
+        /// 맞아서 뜬 뒤 땅(적은 물에 빠져도)에 닿을 때까지 맞은 횟수. 닿으면 0이 된다. WeightHitter가 때리기 직전에 읽어 공중콤보 보너스를 정한다(ComboCounter.AirDamage).
+        /// 이유: 땅에 닿았는지는 대상만 안다. 대상마다 따로 세야 한 마리가 떨어져도 다른 마리의 공중콤보가 이어진다.
+        /// </summary>
+        int LaunchHits { get; }
     }
 }

@@ -156,6 +156,14 @@ namespace Fishwing.Character
         }
         #endregion
 
+        #region RestoreSP - SP 돌려받기
+        /// <summary>
+        /// SP를 amount만큼 바로 채운다. 최대치는 넘지 않는다. 콤보를 이었을 때 ComboCounter가 호출한다.
+        /// 회복을 기다리는 시간(sinceSpent)은 건드리지 않는다. 이유: 저절로 차는 것과 별개인 보상이라, 맞혔다고 저절로 차기까지 빨라지면 안 된다.
+        /// </summary>
+        public void RestoreSP(float amount) => CurrentSP = Mathf.Min(MaxSP, CurrentSP + amount);
+        #endregion
+
         #region SpendSP - SP 줄이기
         /// <summary>
         /// SP를 줄이고 회복을 기다리는 시간을 처음부터 다시 센다. 달리기와 TrySpendSP가 호출한다.
