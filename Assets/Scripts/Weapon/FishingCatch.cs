@@ -63,10 +63,10 @@ namespace Fishwing.Weapon
         [Header("무기가 된 물고기")]
         [Tooltip("표의 무게를 휘두르는 느낌에 얼마나 반영할지. 0 = 무게 무시, 0.5 = 무게 5가 약 2.2로 느껴짐, 1 = 표 그대로")]
         [SerializeField, Range(0f, 1f)] private float weightFeel = 0.5f; // 표 그대로 쓰면 무게 5인 청새치의 팔 속도가 절반 아래로 떨어져 답답하다
-        [Tooltip("한 번 때릴 때 닳는 내구도 중 비율로 닳는 부분. 0.01 = 전체 내구도(표의 hp)의 1%")]
-        [SerializeField, Range(0f, 1f)] private float wearRatio = 0.01f; // hp가 아주 큰 물고기도 끝없이 쓰지는 못하게
+        [Tooltip("한 번 때릴 때 닳는 내구도 중 비율로 닳는 부분. 0.02 = 전체 내구도(표의 hp)의 2%")]
+        [SerializeField, Range(0f, 1f)] private float wearRatio = 0.02f; // hp가 아주 큰 물고기도 끝없이 쓰지는 못하게
         [Tooltip("한 번 때릴 때 닳는 내구도 중 고정으로 닳는 부분. 위의 비율에 더한다. 둘 다 0이면 닳지 않는다")]
-        [SerializeField, Min(0f)] private float wearFlat = 2f; // 비율만 있으면 모든 물고기의 횟수가 같아진다. 고정값이 있어야 hp가 큰 물고기를 더 오래 쓴다
+        [SerializeField, Min(0f)] private float wearFlat = 5f; // 비율만 있으면 모든 물고기의 횟수가 같아진다. 고정값이 있어야 hp가 큰 물고기를 더 오래 쓴다
         [SerializeField] private Color breakColor = new Color(1f, 0.4f, 0.3f); // 부서질 때 터지는 색
 
         [Header("화면 표시")]
@@ -389,7 +389,7 @@ namespace Fishwing.Weapon
 
         #region OnStruck - 부딪쳐서 닳기
         /// <summary>
-        /// 내구도를 전체의 wearRatio(1%) + wearFlat(2)만큼 깎는다. 무기가 대상을 때릴 때마다 WeightHitter.Struck에서 호출된다. 바닥이나 벽에 닿은 것은 때린 것이 아니라서 닳지 않는다.
+        /// 내구도를 전체의 wearRatio(2%) + wearFlat(5)만큼 깎는다. 무기가 대상을 때릴 때마다 WeightHitter.Struck에서 호출된다. 바닥이나 벽에 닿은 것은 때린 것이 아니라서 닳지 않는다.
         /// 여기서 바로 부수지 않는 이유: WeightHitter가 아직 다른 대상을 때리는 중일 수 있다. 부수는 것은 다음 Update의 BreakIfWornOut이 한다.
         /// </summary>
         private void OnStruck(Strike strike)
@@ -400,7 +400,7 @@ namespace Fishwing.Weapon
 
         #region BreakIfWornOut - 다 닳으면 부서지기
         /// <summary>
-        /// 내구도가 0이면 물고기 몸 가운데에서 그 물고기 크기만큼 터지는 연출을 내고 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
+        /// 내구도가 0이면 물고기 몸 가운데에서 그 물고기 크기만큼 터지는 연출을 내고, 뼈 조각을 튀기고(IFishable.DropBones), 물고기를 없앤다. Update가 물고기를 든 동안 매 프레임 호출한다.
         /// 이유: 스킬을 쓰는 중이면 끝날 때까지 기다린다. 도중에 무기가 사라지면 내려찍다 만 것처럼 끊기고, Release도 그동안은 막혀 있다.
         /// 부푼 복어도 기다린다(FishTraits.IsSwollen). 체력이 많이 깎인 채 낚인 복어는 다 부풀기 전에 내구도가 바닥나서, 바로 부수면 폭발을 볼 수 없다. 때리지 않아 다 쪼그라들면 그때 부서진다.
         /// </summary>
@@ -409,18 +409,20 @@ namespace Fishwing.Weapon
             if (!wearsOut || durability > 0f || (slots != null && slots.IsActive) || (traits != null && traits.IsSwollen)) return;
             if (HitFeedback.Instance != null)
                 HitFeedback.Instance.Play(line.HeldCenter, BreakStrength, fish.HeadReach * BreakSize, breakColor, lineRenderer.sharedMaterial);
+            fish.DropBones(); // Release에 넣지 않는다. F로 놓거나 상점에서 바꿀 때도 불려서 그때까지 뼈가 튄다
             Release();
         }
         #endregion
 
         #region OnExploded - 터져서 사라지기
         /// <summary>
-        /// 복어가 터지면 내구도가 남았어도 바로 없애고 빈 찌로 돌아간다. FishTraits.Exploded에서 호출된다.
+        /// 복어가 터지면 내구도가 남았어도 뼈 조각을 튀기고 바로 없앤 뒤 빈 찌로 돌아간다. FishTraits.Exploded에서 호출된다.
         /// 다 닳았을 때(BreakIfWornOut)와 달리 스킬이 끝나기를 기다리지 않는다. 이유: 터진 복어가 손에 남아 있으면 이상하므로 스킬부터 끊고 놓는다.
         /// </summary>
         private void OnExploded()
         {
             if (slots != null) slots.Cancel();
+            fish.DropBones();
             Release();
         }
         #endregion

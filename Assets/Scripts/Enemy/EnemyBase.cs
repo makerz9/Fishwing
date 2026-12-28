@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Fishwing.Enemy
 {
     /// <summary>
-    /// 모든 적(괴물고기)의 공용 부모. 어떤 물고기든 똑같이 하는 일을 둔다: 표에서 스탯 읽기, 맞기, 몸이 닿은 플레이어에게 데미지 주기, 쓰러져 사라지기, 낚여서 무기 되기, 체력바(FishHealthBar) 보여 주기.
+    /// 모든 적(괴물고기)의 공용 부모. 어떤 물고기든 똑같이 하는 일을 둔다: 표에서 스탯 읽기, 맞기, 몸이 닿은 플레이어에게 데미지 주기, 쓰러져 뼈 조각(BoneScatter)을 남기고 사라지기, 낚여서 무기 되기, 체력바(FishHealthBar) 보여 주기.
     /// 상속 순서: CharacterBase(체력) > EnemyBase(적 공용) > LeapingFishEnemy(튀어 올라 덮치는 움직임) > MarlinEnemy(청새치) 등 물고기 7종.
     /// 새 물고기는 LeapingFishEnemy를 상속받아 DataId, DisplayName만 정하면 된다. 움직임이 다르면 이것을 바로 상속받아 Act(움직임)까지 만든다.
     /// 적과 무기는 같은 데이터(FishWeaponData)를 쓴다. 적일 때 hp는 체력, damage는 몸에 닿았을 때 주는 데미지다.
@@ -61,6 +61,13 @@ namespace Fishwing.Enemy
 
         [Tooltip("다 부풀었을 때의 크기 배율. 부푸는 능력(복어)이 있을 때만 쓴다")]
         [SerializeField, Min(1f)] private float swellScale = 1.6f; // 멀리서도 몇 단계인지 짐작되게 그림과 판정이 같이 커진다
+
+        [Header("쓰러지거나 부서질 때")]
+        [Tooltip("적으로서 쓰러질 때와 무기로 쓰다 부서질 때 튀어 나올 뼈 조각 그림. fishBone을 펼쳐 원하는 조각을 끌어다 넣는다. 머리 쪽 조각부터 순서대로. 비우면 아무것도 남기지 않는다")]
+        [SerializeField] private Sprite[] bonePieces = new Sprite[0]; // 물고기마다 다른 뼈를 남기려고 프리팹에서 직접 고른다
+        [Tooltip("위 조각의 크기 배율. Element 번호가 같은 조각에 곱한다. 1 = 원래 크기, 2 = 두 배. 칸 수는 조각 수에 저절로 맞춰진다")]
+        [SerializeField, Range(0.1f, 4f)] private float[] bonePieceSizes = new float[0]; // 자른 그림은 Unity에서 한 장씩 크기를 못 바꿔서 여기서 정한다. 조각과 한 묶음으로 만들지 않은 이유: Bone Pieces의 형식이 바뀌면 프리팹에 이미 넣어 둔 조각이 지워진다
+        [SerializeField] private BoneScatter boneScatter = new BoneScatter(); // 뼈가 튀는 높이, 방향, 튕김. 펼쳐서 바꾼다
 
         protected const int FrontSorting = 6; // 물 밖에서 그리는 순서. 땅(0)과 허수아비(5) 앞
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
@@ -187,6 +194,20 @@ namespace Fishwing.Enemy
         }
         #endregion
 
+        #region OnValidate - 조각 크기 칸 맞추기
+        /// <summary>
+        /// 크기 칸(bonePieceSizes)의 수를 조각(bonePieces)의 수와 같게 하고, 새로 생긴 칸은 1(원래 크기)로 채운다. Unity가 에디터에서 Inspector 값이 바뀔 때와 스크립트를 다시 읽을 때 호출한다. 게임을 빌드하면 불리지 않는다.
+        /// 이유: 두 목록의 칸 수를 손으로 맞추면 틀리기 쉽고, 새 칸이 0이면 조각이 보이지 않는다.
+        /// </summary>
+        private void OnValidate()
+        {
+            int before = bonePieceSizes.Length; // 늘리기 전 칸 수
+            if (before == bonePieces.Length) return;
+            System.Array.Resize(ref bonePieceSizes, bonePieces.Length); // 앞쪽 값은 그대로 두고 뒤만 늘리거나 줄인다
+            for (int i = before; i < bonePieceSizes.Length; i++) bonePieceSizes[i] = 1f;
+        }
+        #endregion
+
         #region Update - 맞은 색
         /// <summary>
         /// 체력 회복(CharacterBase)에 더해 맞은 색을 원래대로 되돌린다. Unity가 매 프레임 호출한다.
@@ -274,7 +295,7 @@ namespace Fishwing.Enemy
 
         #region OnDied - 쓰러지기 시작
         /// <summary>
-        /// 잡은 적으로 기록하고, 플레이어에게 골드를 주고, 충돌을 끄고 천천히 떠가게 한다. CharacterBase가 체력이 0일 때 호출하고, 그 뒤로는 DeadStep이 사라지는 모습을 만든다.
+        /// 잡은 적으로 기록하고, 플레이어에게 골드를 주고, 뼈 조각을 튀기고(DropBones), 충돌을 끄고 천천히 떠가게 한다. CharacterBase가 체력이 0일 때 호출하고, 그 뒤로는 DeadStep이 사라지는 모습을 만든다.
         /// 이유: 충돌이 켜져 있으면 사라지는 동안에도 찌가 걸린다.
         /// </summary>
         protected override void OnDied()
@@ -287,6 +308,21 @@ namespace Fishwing.Enemy
             Shape.enabled = false;
             hurtbox.enabled = false;
             healthBar.Hide();
+            DropBones();
+        }
+        #endregion
+
+        #region DropBones - 뼈 조각 튀기기
+        /// <summary>
+        /// 프리팹에 지정한 뼈 조각(bonePieces)을 물고기가 있던 자리에서 튀어 오르게 한다(BoneScatter). 적으로서 쓰러지면 OnDied가, 무기로 쓰다 부서지거나 터지면 FishingCatch(IFishable)가 한 번 호출한다.
+        /// 조각이 나왔으면 물고기 그림을 바로 숨긴다. 이유: 물고기가 뼈로 부서진 것처럼 보여야 하는데, 줄어드는 그림(DeadStep)이 겹치면 둘 다 보인다. 조각을 지정하지 않은 물고기는 예전처럼 줄어들며 사라진다.
+        /// 방향을 물리(Body.rotation)가 아니라 transform에서 읽는 이유: 무기가 되면 물리가 꺼지고 찌를 따라 돌기 때문에, transform만 적일 때와 무기일 때 모두 맞다.
+        /// </summary>
+        public void DropBones()
+        {
+            if (Sprite == null) return;
+            Vector2 head = transform.right * Facing; // 머리가 향하는 방향. 무기일 때 Facing은 늘 1이다(BecomeWeapon)
+            if (boneScatter.Scatter(bonePieces, bonePieceSizes, transform.position, head, bodyLength * heldScale, Sprite.sharedMaterial)) Sprite.gameObject.SetActive(false); // 날개처럼 그림에 딸린 자식까지 같이 숨긴다
         }
         #endregion
 
