@@ -65,6 +65,8 @@ namespace Fishwing.Enemy
         [Header("쓰러지거나 부서질 때")]
         [Tooltip("적으로서 쓰러질 때와 무기로 쓰다 부서질 때 튀어 나올 뼈 조각 그림. fishBone을 펼쳐 원하는 조각을 끌어다 넣는다. 머리 쪽 조각부터 순서대로. 비우면 아무것도 남기지 않는다")]
         [SerializeField] private Sprite[] bonePieces = new Sprite[0]; // 물고기마다 다른 뼈를 남기려고 프리팹에서 직접 고른다
+        [Tooltip("위 조각의 크기 배율. Element 번호가 같은 조각에 곱한다. 1 = 원래 크기, 2 = 두 배. 칸 수는 조각 수에 저절로 맞춰진다")]
+        [SerializeField, Range(0.1f, 4f)] private float[] bonePieceSizes = new float[0]; // 자른 그림은 Unity에서 한 장씩 크기를 못 바꿔서 여기서 정한다. 조각과 한 묶음으로 만들지 않은 이유: Bone Pieces의 형식이 바뀌면 프리팹에 이미 넣어 둔 조각이 지워진다
         [SerializeField] private BoneScatter boneScatter = new BoneScatter(); // 뼈가 튀는 높이, 방향, 튕김. 펼쳐서 바꾼다
 
         protected const int FrontSorting = 6; // 물 밖에서 그리는 순서. 땅(0)과 허수아비(5) 앞
@@ -192,6 +194,20 @@ namespace Fishwing.Enemy
         }
         #endregion
 
+        #region OnValidate - 조각 크기 칸 맞추기
+        /// <summary>
+        /// 크기 칸(bonePieceSizes)의 수를 조각(bonePieces)의 수와 같게 하고, 새로 생긴 칸은 1(원래 크기)로 채운다. Unity가 에디터에서 Inspector 값이 바뀔 때와 스크립트를 다시 읽을 때 호출한다. 게임을 빌드하면 불리지 않는다.
+        /// 이유: 두 목록의 칸 수를 손으로 맞추면 틀리기 쉽고, 새 칸이 0이면 조각이 보이지 않는다.
+        /// </summary>
+        private void OnValidate()
+        {
+            int before = bonePieceSizes.Length; // 늘리기 전 칸 수
+            if (before == bonePieces.Length) return;
+            System.Array.Resize(ref bonePieceSizes, bonePieces.Length); // 앞쪽 값은 그대로 두고 뒤만 늘리거나 줄인다
+            for (int i = before; i < bonePieceSizes.Length; i++) bonePieceSizes[i] = 1f;
+        }
+        #endregion
+
         #region Update - 맞은 색
         /// <summary>
         /// 체력 회복(CharacterBase)에 더해 맞은 색을 원래대로 되돌린다. Unity가 매 프레임 호출한다.
@@ -306,7 +322,7 @@ namespace Fishwing.Enemy
         {
             if (Sprite == null) return;
             Vector2 head = transform.right * Facing; // 머리가 향하는 방향. 무기일 때 Facing은 늘 1이다(BecomeWeapon)
-            if (boneScatter.Scatter(bonePieces, transform.position, head, bodyLength * heldScale, Sprite.sharedMaterial)) Sprite.gameObject.SetActive(false); // 날개처럼 그림에 딸린 자식까지 같이 숨긴다
+            if (boneScatter.Scatter(bonePieces, bonePieceSizes, transform.position, head, bodyLength * heldScale, Sprite.sharedMaterial)) Sprite.gameObject.SetActive(false); // 날개처럼 그림에 딸린 자식까지 같이 숨긴다
         }
         #endregion
 
