@@ -5,7 +5,8 @@ using UnityEngine;
 namespace Fishwing.Weapon.Qte
 {
     /// <summary>
-    /// 노트 타이밍 QTE. 빨간 원이 3초 동안 5번 생겨 가운데 원으로 줄어든다. 겹치는 순간 좌클릭하면 맞힌 것이다.
+    /// 노트 타이밍 QTE. 빨간 원이 3초 동안 5번 생겨 가운데로 줄어든다. 빨간 원이 빗금 친 띠 안에 있을 때 좌클릭하면 맞힌 것이다.
+    /// 띠의 바깥 원은 늘 같고, 물고기의 남은 체력이 적을수록 안쪽 원이 작아져 띠가 넓어진다. 원의 빠르기와 박자는 어떤 물고기든 같다.
     /// 시간이 끝났을 때 3개 이상 맞혔으면 성공이다. 일찍 3개를 맞혀도 끝까지 진행한다.
     /// 물고기가 걸린 자리에 그린다. FishingCatch가 고르고 진행한다.
     /// </summary>
@@ -18,16 +19,20 @@ namespace Fishwing.Weapon.Qte
         [SerializeField, Range(1, 10)] private int noteCount = 5; // 마지막 노트까지 QTE 시간 안에 끝나게 간격이 저절로 맞춰진다
         [Tooltip("성공에 필요한 개수")]
         [SerializeField, Min(1)] private int needed = 3;
-        [Tooltip("노트가 생겨서 가운데 원에 겹칠 때까지 시간(초). 짧을수록 빨리 줄어든다")]
-        [SerializeField, Min(0.2f)] private float shrinkTime = 0.9f; // 처음 보는 사람도 한 번은 볼 수 있는 빠르기
-        [Tooltip("딱 겹치는 순간에서 이만큼 빠르거나 늦어도 맞힌 것으로 친다(초)")]
-        [SerializeField, Range(0.03f, 0.3f)] private float hitWindow = 0.13f; // 리듬 게임의 보통 판정과 비슷하게
+        [Tooltip("노트가 생겨서 점이 될 때까지 줄어드는 시간(초). 짧을수록 빨리 줄어들고, 띠를 지나가는 시간도 짧아진다")]
+        [SerializeField, Min(0.2f)] private float shrinkTime = 0.95f; // 띠에 닿기 전에 0.4초는 볼 수 있는 빠르기
+        [Tooltip("남은 체력 단계마다 안쪽 원의 크기(바깥 원의 몇 배, 0~1). 작을수록 빗금 띠가 넓어져 쉽다")]
+        [SerializeField] private ValueByHp innerByHp = new ValueByHp(0.7f, 0.53f, 0.33f, 0.12f); // 띠를 지나는 시간이 약 0.17, 0.26, 0.37, 0.48초가 된다
 
-        private const float EarlyLimit = 0.3f; // 겹치기까지 이보다 많이 남았을 때의 클릭은 무시한다(초). 실수로 두 번 눌렀다고 다음 노트까지 잃지 않게
+        private const float EarlyLimit = 0.2f; // 띠에 닿기까지 이보다 많이 남았을 때의 클릭은 무시한다(초). 아직 볼 노트가 없을 때 누른 것까지 벌하지 않게
+        private const float ForgiveTime = 0.15f; // 노트가 판정된 뒤 이 시간 안에 띠 밖에서 한 클릭은 무시한다(초). 조금 늦었거나 실수로 두 번 눌렀다고 다음 노트까지 잃지 않게
         private const float FlashTime = 0.25f; // 맞힘/놓침 색이 남는 시간(초)
-        private const float TargetSize = 48f; // 가운데 원의 반지름(픽셀, 1080 기준)
-        private const float StartSize = 160f; // 노트가 생길 때의 반지름(픽셀, 1080 기준)
+        private const float OuterSize = 110f; // 띠 바깥 원의 반지름(픽셀, 1080 기준)
+        private const float StartSize = 190f; // 노트가 생길 때의 반지름(픽셀, 1080 기준)
+        private const float HatchGap = 13f; // 빗금 사이 간격(픽셀, 1080 기준)
 
+        private float innerSize; // 이번 띠 안쪽 원의 반지름(픽셀, 1080 기준). 체력 단계로 시작할 때 정한다
+        private float lastJudge; // 마지막으로 맞히거나 놓친 시각(시작한 뒤 몇 초)
         private Note[] notes; // 노트마다 맞혔는지
         private int current; // 지금 판정할 노트의 번호. 먼저 생긴 것부터 차례로 본다
         private int hits; // 맞힌 개수
@@ -39,10 +44,12 @@ namespace Fishwing.Weapon.Qte
 
         #region OnBegin - 시작
         /// <summary>
-        /// 노트를 모두 기다림으로 되돌린다. FishingQte.Begin이 호출한다. 물고기의 힘은 쓰지 않는다. 이유: 박자가 물고기마다 달라지면 익힐 수가 없다.
+        /// 띠의 너비를 체력 단계에 맞추고 노트를 모두 기다림으로 되돌린다. FishingQte.Begin이 호출한다. 물고기의 힘(fishStrength)은 쓰지 않는다. 이유: 박자가 물고기마다 달라지면 익힐 수가 없다.
         /// </summary>
         protected override void OnBegin(float fishStrength)
         {
+            innerSize = InnerOf(innerByHp.Pick(Step));
+            lastJudge = -ForgiveTime; // 아직 판정한 노트가 없다
             notes = new Note[noteCount]; // Inspector에서 개수를 바꿔도 다음 낚시부터 맞게
             current = hits = 0;
             flash = 0f;
@@ -56,34 +63,56 @@ namespace Fishwing.Weapon.Qte
         protected override void OnTick(float dt, PlayerInputReader input)
         {
             flash = Mathf.MoveTowards(flash, 0f, dt / FlashTime);
-            while (current < notes.Length && Elapsed - HitTime(current) > hitWindow) Judge(false); // 누르지 않고 지나갔다
+            while (current < notes.Length && RingSize(current) < innerSize) Judge(false); // 누르지 않았는데 띠를 다 지나갔다
             if (input.SwingBurstPressed && current < notes.Length) Click();
         }
         #endregion
 
-        #region HitTime - 겹치는 시각
+        #region InnerOf, TimeTo - 크기와 시간 계산
         /// <summary>
-        /// index번 노트가 가운데 원과 딱 겹치는 시각(시작한 뒤 몇 초). OnTick, Click, Draw가 함께 쓴다.
-        /// 첫 노트는 시작하자마자 생기고, 마지막 노트는 늦은 클릭까지 받아도 시간이 끝나기 전에 겹친다. 나머지는 그 사이를 똑같이 나눈다.
-        /// 이유: 판정과 그림이 같은 계산을 써야 보이는 대로 눌렀을 때 맞는다.
+        /// 안쪽 원의 비율(0~1)을 반지름으로 바꾼다. OnBegin과 EnterTime이 쓴다. 0.95에서 막는 이유: 1이면 띠가 없어져서 절대 맞힐 수 없다.
         /// </summary>
-        private float HitTime(int index)
+        private static float InnerOf(float ratio) => OuterSize * Mathf.Clamp(ratio, 0f, 0.95f);
+
+        /// <summary>
+        /// 노트가 생긴 뒤 반지름이 size까지 줄어드는 데 걸리는 시간(초). 늘 같은 빠르기로 줄어든다. EnterTime과 RingSize가 쓴다.
+        /// </summary>
+        private float TimeTo(float size) => shrinkTime * (1f - size / StartSize);
+        #endregion
+
+        #region EnterTime - 띠에 닿는 시각
+        /// <summary>
+        /// index번 노트가 띠의 바깥 원에 닿는 시각(시작한 뒤 몇 초). 이때부터 클릭할 수 있다. Click과 RingSize가 쓴다.
+        /// 첫 노트는 시작하자마자 생기고, 마지막 노트는 띠를 다 지나가도 시간이 남게 한다. 나머지는 그 사이를 똑같이 나눈다.
+        /// 이번 띠가 아니라 가장 넓은 띠(25%)로 끝을 맞추는 이유: 이번 띠로 맞추면 체력마다 박자가 달라진다. 이러면 박자는 늘 같고 띠 너비만 달라져서, 약하게 만든 만큼 쉬워진 것이 바로 느껴진다.
+        /// </summary>
+        private float EnterTime(int index)
         {
-            float last = Mathf.Max(shrinkTime, Duration - hitWindow); // 마지막 노트가 겹치는 시각
-            return notes.Length > 1 ? Mathf.Lerp(shrinkTime, last, index / (notes.Length - 1f)) : shrinkTime;
+            float widest = InnerOf(Mathf.Min(innerByHp.hp100, innerByHp.hp75, innerByHp.hp50, innerByHp.hp25)); // 네 단계 중 가장 작은 안쪽 원
+            float first = TimeTo(OuterSize); // 첫 노트가 닿는 시각
+            float last = Mathf.Max(first, Duration - (TimeTo(widest) - first)); // 마지막 노트가 닿는 시각
+            return notes.Length > 1 ? Mathf.Lerp(first, last, index / (notes.Length - 1f)) : first;
         }
+        #endregion
+
+        #region RingSize - 지금 원의 크기
+        /// <summary>
+        /// index번 노트의 지금 반지름(픽셀, 1080 기준). 아직 안 생겼으면 StartSize보다 크다. OnTick, Click, Draw가 함께 쓴다.
+        /// 이유: 판정과 그림이 같은 크기를 써야 보이는 대로 눌렀을 때 맞는다.
+        /// </summary>
+        private float RingSize(int index) => OuterSize - (Elapsed - EnterTime(index)) * StartSize / shrinkTime;
         #endregion
 
         #region Click - 클릭 판정
         /// <summary>
-        /// 지금 노트가 겹치는 순간과 클릭한 순간의 차이로 맞혔는지 정한다. OnTick이 좌클릭한 프레임에 호출한다.
+        /// 지금 노트가 띠 안에 있으면 맞힌 것으로, 아직 바깥이면 놓친 것으로 한다. OnTick이 좌클릭한 프레임에 호출한다.
         /// 너무 일찍 누르면 그 노트를 놓친다. 이유: 벌이 없으면 박자를 보지 않고 연타만 해도 모두 맞는다.
         /// </summary>
         private void Click()
         {
-            float left = HitTime(current) - Elapsed; // 겹치기까지 남은 시간. 늦었으면 음수
-            if (left > EarlyLimit) return;
-            Judge(left <= hitWindow); // 늦은 쪽은 OnTick이 이미 걸렀다
+            bool inside = RingSize(current) <= OuterSize; // 띠 안에 있는지. 안쪽 원보다 작아진 것은 OnTick이 이미 걸렀다
+            if (!inside && (Elapsed - lastJudge < ForgiveTime || EnterTime(current) - Elapsed > EarlyLimit)) return; // 봐주는 클릭
+            Judge(inside);
         }
         #endregion
 
@@ -95,6 +124,7 @@ namespace Fishwing.Weapon.Qte
         {
             notes[current] = hit ? Note.Hit : Note.Miss;
             current++;
+            lastJudge = Elapsed;
             flash = 1f;
             flashHit = hit;
             if (!hit) return;
@@ -103,26 +133,49 @@ namespace Fishwing.Weapon.Qte
         }
         #endregion
 
+        #region DrawBand - 빗금 띠
+        /// <summary>
+        /// 클릭해야 하는 범위를 빗금 친 띠로 그린다. ready면 지금 누르면 맞는다는 뜻으로 밝아진다. Draw가 호출한다.
+        /// 빗금은 세로줄을 그은 뒤 안쪽 원에 가리는 부분을 빼서 만든다. 이유: OnGUI에는 원 모양으로 잘라 내는 기능이 없어서, 원의 식(높이² = 반지름² - x²)으로 줄이 어디서 시작하고 끝나는지 계산한다.
+        /// </summary>
+        private void DrawBand(Vector2 center, bool ready, float unit)
+        {
+            Color color = QteGui.Spark; // 띠 색
+            color.a = ready ? 0.6f : 0.25f;
+            QteGui.Ring(center, OuterSize * unit, (OuterSize - innerSize) * unit, color);
+            color.a = ready ? 1f : 0.65f;
+            for (float x = -OuterSize + HatchGap * 0.5f; x < OuterSize; x += HatchGap)
+            {
+                float top = Mathf.Sqrt(OuterSize * OuterSize - x * x); // 이 줄이 바깥 원과 만나는 높이
+                float hole = Mathf.Sqrt(Mathf.Max(0f, innerSize * innerSize - x * x)); // 안쪽 원과 만나는 높이. 안쪽 원을 지나지 않는 줄은 0
+                float left = center.x + (x - 1.5f) * unit; // 줄의 왼쪽 끝
+                QteGui.Fill(new Rect(left, center.y - top * unit, 3f * unit, (top - hole) * unit), color);
+                QteGui.Fill(new Rect(left, center.y + hole * unit, 3f * unit, (top - hole) * unit), color);
+            }
+            QteGui.Ring(center, (OuterSize + 2f) * unit, 5f * unit, Color.black);
+            QteGui.Ring(center, (innerSize + 2f) * unit, 4f * unit, Color.black);
+        }
+        #endregion
+
         #region Draw - 줄어드는 원
         /// <summary>
-        /// 물고기 자리에 가운데 원과 줄어드는 빨간 원들을 그리고, 아래에 노트마다 맞혔는지(점)와 남은 시간을 보여 준다. FishingCatch.OnGUI가 호출한다.
+        /// 물고기 자리에 빗금 띠와 줄어드는 빨간 원들을 그리고, 아래에 노트마다 맞혔는지(점)와 남은 시간을 보여 준다. FishingCatch.OnGUI가 호출한다.
         /// 가장 먼저 눌러야 할 원만 진하게 그린다. 이유: 원이 두 개 겹쳐 보일 때 어느 것을 볼지 헷갈리지 않게.
         /// </summary>
         public override void Draw(Vector2 head, Vector2 fish, float unit)
         {
             fish = QteGui.KeepOnScreen(fish, new Vector2(StartSize, StartSize) * unit, (StartSize + 45f) * unit);
             Color result = flashHit ? QteGui.Good : QteGui.Bad; // 방금 판정한 색
-            QteGui.Disc(fish, TargetSize * unit, Color.Lerp(new Color(0f, 0f, 0f, 0.35f), result, flash * 0.6f));
-            QteGui.Ring(fish, (TargetSize + 3f) * unit, 12f * unit, Color.white); // 어두운 배경에서도 보이게 검은 원 바깥에 흰 테두리
-            QteGui.Ring(fish, TargetSize * unit, 6f * unit, Color.black);
+            QteGui.Disc(fish, OuterSize * unit, Color.Lerp(new Color(0f, 0f, 0f, 0.35f), result, flash * 0.6f));
+            DrawBand(fish, current < notes.Length && RingSize(current) <= OuterSize, unit); // 띠를 다 지난 노트는 OnTick이 이미 넘겼다
 
             for (int i = notes.Length - 1; i >= current; i--) // 먼저 눌러야 할 것이 맨 위에 오게 뒤에서부터
             {
-                float progress = 1f - (HitTime(i) - Elapsed) / shrinkTime; // 0 = 방금 생김, 1 = 딱 겹침
-                if (progress < 0f) continue; // 아직 안 생겼다
+                float size = RingSize(i); // 이 노트의 지금 반지름
+                if (size > StartSize) continue; // 아직 안 생겼다
                 Color color = QteGui.Red;
                 color.a = i == current ? 1f : 0.4f;
-                QteGui.Ring(fish, Mathf.LerpUnclamped(StartSize, TargetSize, progress) * unit, 7f * unit, color); // 겹친 뒤에도 판정이 끝날 때까지 계속 줄어든다
+                QteGui.Ring(fish, size * unit, 7f * unit, color);
             }
 
             const float dot = 9f, gap = 28f; // 점 반지름과 간격(픽셀, 1080 기준)

@@ -7,6 +7,7 @@ namespace Fishwing.Weapon.Qte
     /// <summary>
     /// A/D 연타 QTE. 번갈아 누르면 빨간 바가 왼쪽에서 오른쪽으로 차오르고, 가만히 있으면 줄어든다.
     /// 시간이 끝났을 때 파란 선을 넘은 상태면 성공이다. 일찍 넘겨도 쉬면 다시 내려가므로 끝까지 눌러야 한다. 바닥나도 시간이 남았으면 다시 채울 수 있다.
+    /// 물고기의 남은 체력이 많을수록 바가 빨리 줄어들어 더 빨리 눌러야 한다.
     /// 플레이어 머리 위에 작은 바와 키 두 개만 그린다. FishingCatch가 고르고 진행한다.
     /// </summary>
     [Serializable]
@@ -17,16 +18,16 @@ namespace Fishwing.Weapon.Qte
         [Tooltip("끝날 때 넘어 있어야 하는 파란 선의 위치(0~1)")]
         [SerializeField, Range(0.1f, 1f)] private float goal = 0.85f; // 끝보다 조금 앞에 두어야 목표가 눈에 띈다
         [Tooltip("한 번 누를 때 차오르는 양(0~1)")]
-        [SerializeField, Min(0f)] private float pushPerPress = 0.09f; // 1초에 6번쯤이 겨우 성공하는 선이다
-        [Tooltip("1초에 줄어드는 양(0~1). 물고기의 FightStrength가 곱해진다")]
-        [SerializeField, Min(0f)] private float drain = 0.3f; // 가득 채우고 0.5초를 쉬면 파란 선 아래로 떨어져서 끝까지 긴장하게
+        [SerializeField, Min(0f)] private float pushPerPress = 0.09f; // 남은 체력이 75%일 때 1초에 6번쯤이 겨우 성공하는 선이다
+        [Tooltip("남은 체력 단계마다 1초에 줄어드는 양(0~1). 클수록 어렵다. 물고기의 FightStrength가 곱해진다")]
+        [SerializeField] private ValueByHp drainByHp = new ValueByHp(0.4f, 0.3f, 0.2f, 0.1f); // 한 단계 약하게 만들 때마다 확실히 쉬워지게 같은 폭으로 줄인다
         [Tooltip("켜면 A와 D를 번갈아 눌러야만 차오른다. 끄면 같은 키를 연타해도 된다")]
         [SerializeField] private bool mustAlternate = true; // 한 키만 두드리는 것보다 손이 바쁘게
 
         private const float KeyClickTime = 0.12f; // 키가 눌려 들어갔다 돌아오는 시간(초)
 
         private float fill; // 바가 찬 정도(0~1)
-        private float strength; // 물고기의 힘. 줄어드는 빠르기에 곱한다
+        private float drain; // 이번에 1초에 줄어드는 양. 시작할 때 체력 단계와 물고기의 힘으로 한 번 정한다
         private int lastSide; // 마지막으로 누른 키(-1 = A, 1 = D, 0 = 아직 없음)
         private float leftClick, rightClick; // A, D 키가 눌려 들어간 정도(0~1)
 
@@ -35,11 +36,11 @@ namespace Fishwing.Weapon.Qte
 
         #region OnBegin - 시작
         /// <summary>
-        /// 바를 start만큼 채우고 누른 기록을 지운다. FishingQte.Begin이 호출한다.
+        /// 줄어드는 빠르기를 체력 단계에 맞추고, 바를 start만큼 채우고 누른 기록을 지운다. FishingQte.Begin이 호출한다.
         /// </summary>
         protected override void OnBegin(float fishStrength)
         {
-            strength = fishStrength;
+            drain = drainByHp.Pick(Step) * fishStrength;
             fill = start;
             lastSide = 0;
             leftClick = rightClick = 0f;
@@ -54,7 +55,7 @@ namespace Fishwing.Weapon.Qte
         {
             leftClick = Mathf.MoveTowards(leftClick, 0f, dt / KeyClickTime);
             rightClick = Mathf.MoveTowards(rightClick, 0f, dt / KeyClickTime);
-            fill = Mathf.Max(0f, fill - drain * strength * dt);
+            fill = Mathf.Max(0f, fill - drain * dt);
             if (input.ReelLeftPressed) Press(-1);
             if (input.ReelRightPressed) Press(1);
         }

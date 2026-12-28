@@ -15,6 +15,7 @@ namespace Fishwing.Weapon
     /// - 빈 찌: 스킬(MaceSkillSlots)과 때리기(WeightHitter)를 끈다. 찌는 휘두를 수 있지만 낚는 도구일 뿐이다.
     ///   휘둘러서 잔상(흰색, 주황색)이 나올 때만 낚인다. 살짝 닿거나 물고기가 와서 부딪힌 것은 무시한다.
     /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. QTE 3종(A/D 연타, 스페이스바 연타, 노트 타이밍 클릭) 중 하나가 랜덤으로 나온다.
+    ///   낚는 순간 물고기에 남은 체력이 많을수록 어렵다(StepOf). 그래서 먼저 때려서 약하게 만들면 낚기 쉽다.
     ///   규칙과 화면은 Qte 폴더의 각 스크립트가 맡고, 여기서는 고르고 진행시켜 성공이면 붙이고 실패면 놓아 준다(물고기는 하던 대로 다시 움직인다).
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
     /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 낚는 순간 물고기에 남은 체력에서 시작해 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
@@ -235,7 +236,7 @@ namespace Fishwing.Weapon
 
         #region BeginFight - 힘겨루기 시작
         /// <summary>
-        /// 물고기를 멈추고 이동을 막고, 나올 QTE를 골라 시작한다. TryHook이 물고기를 찾으면 호출한다.
+        /// 물고기를 멈추고 이동을 막고, 나올 QTE를 골라 남은 체력에 맞는 난이도로 시작한다. TryHook이 물고기를 찾으면 호출한다.
         /// 좌클릭도 막는다(LeftClickTaken). 이유: 노트를 클릭할 때마다 순간 가속이 터져 팔이 튀고, emptyCanAttack이 켜져 있으면 스킬까지 나간다. EndFight가 되돌린다.
         /// </summary>
         private void BeginFight(IFishable target, Component body)
@@ -246,12 +247,27 @@ namespace Fishwing.Weapon
             pinOffset = (Vector2)transform.position - (Vector2)body.transform.position;
             int pick = qtePick == QtePick.Random ? Random.Range(0, qtes.Length) : (int)qtePick - 1; // 정수 Range는 끝값이 빠져서 0, 1, 2만 나온다
             qte = qtes[pick];
-            qte.Begin(fish.FightStrength, qteTime);
+            qte.Begin(fish.FightStrength, StepOf(fish), qteTime);
             tug = 0f;
             state = State.Fighting;
             input.MoveLocked = true;
             if (slots != null) slots.enabled = false; // 켜져 있으면 LeftClickTaken을 매 프레임 덮어쓴다
             arm.LeftClickTaken = true;
+        }
+        #endregion
+
+        #region StepOf - 남은 체력으로 난이도 정하기
+        /// <summary>
+        /// 물고기의 남은 체력이 최대 체력의 몇 %인지 보고 네 단계(100, 75, 50, 25%) 중 하나로 나눈다. BeginFight가 낚는 순간 한 번 호출해 FishingQte.Begin에 넘긴다.
+        /// 75%까지 깎아야 75% 단계가 된다(76%는 아직 100% 단계). 이유: 살짝 때린 것만으로는 쉬워지지 않고, 일정량을 깎아야 한 단계 쉬워진다.
+        /// 단계마다 얼마나 어려운지는 여기서 정하지 않고 각 QTE의 ValueByHp가 갖는다.
+        /// </summary>
+        private static HpStep StepOf(IFishable target)
+        {
+            float left = target.CurrentHP / Mathf.Max(1f, target.MaxHP); // 남은 비율(0~1)
+            if (left > 0.75f) return HpStep.Hp100;
+            if (left > 0.5f) return HpStep.Hp75;
+            return left > 0.25f ? HpStep.Hp50 : HpStep.Hp25;
         }
         #endregion
 
