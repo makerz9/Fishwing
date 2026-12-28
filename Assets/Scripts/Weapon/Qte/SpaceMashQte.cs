@@ -7,7 +7,7 @@ namespace Fishwing.Weapon.Qte
     /// <summary>
     /// 스페이스바 연타 QTE. 누를 때마다 오른쪽 세로 게이지가 차오르고, 안 누르면 내려간다.
     /// 시간이 끝났을 때 제한선을 넘은 상태면 성공이다. 일찍 넘겨도 쉬면 다시 내려가므로 끝까지 눌러야 한다.
-    /// FishingCatch가 고르고 진행한다.
+    /// 물고기의 남은 체력이 많을수록 게이지가 빨리 내려가 더 빨리 눌러야 한다. FishingCatch가 고르고 진행한다.
     /// </summary>
     [Serializable]
     public class SpaceMashQte : FishingQte
@@ -15,15 +15,15 @@ namespace Fishwing.Weapon.Qte
         [Tooltip("끝날 때 넘어 있어야 하는 제한선의 높이(0~1)")]
         [SerializeField, Range(0.1f, 1f)] private float goal = 0.8f; // 그림처럼 꼭대기보다 조금 아래
         [Tooltip("한 번 누를 때 차오르는 양(0~1)")]
-        [SerializeField, Min(0f)] private float pushPerPress = 0.11f; // 1초에 5번쯤이 겨우 성공하는 선이다
-        [Tooltip("1초에 내려가는 양(0~1). 물고기의 FightStrength가 곱해진다")]
-        [SerializeField, Min(0f)] private float drain = 0.25f; // 가득 채워도 1초를 쉬면 제한선 아래로 떨어지게
+        [SerializeField, Min(0f)] private float pushPerPress = 0.16f; // 남은 체력이 75%일 때 1초에 5번쯤이 겨우 성공하는 선이다
+        [Tooltip("남은 체력 단계마다 1초에 내려가는 양(0~1). 클수록 어렵다. 물고기의 FightStrength가 곱해진다")]
+        [SerializeField] private ValueByHp drainByHp = new ValueByHp(0.43f, 0.33f, 0.2f, 0.06f); // 한 손가락 연타라서 가장 어려울 때도 A/D보다 1초에 1번쯤 적게 눌러도 되게
 
         private const float KeyClickTime = 0.1f; // 키가 눌려 들어갔다 돌아오는 시간(초)
         private const int Slices = 36; // 게이지를 몇 줄로 나눠 그릴지. 많을수록 곡선이 매끈하다
 
         private float fill; // 게이지가 찬 정도(0~1)
-        private float strength; // 물고기의 힘. 내려가는 빠르기에 곱한다
+        private float drain; // 이번에 1초에 내려가는 양. 시작할 때 체력 단계와 물고기의 힘으로 한 번 정한다
         private float click; // 스페이스바가 눌려 들어간 정도(0~1)
 
         protected override bool IsPassing => fill >= goal; // 제한선을 넘어 있는지
@@ -31,11 +31,11 @@ namespace Fishwing.Weapon.Qte
 
         #region OnBegin - 시작
         /// <summary>
-        /// 게이지를 비운다. FishingQte.Begin이 호출한다.
+        /// 내려가는 빠르기를 체력 단계에 맞추고 게이지를 비운다. FishingQte.Begin이 호출한다.
         /// </summary>
         protected override void OnBegin(float fishStrength)
         {
-            strength = fishStrength;
+            drain = drainByHp.Pick(Step) * fishStrength;
             fill = click = 0f;
         }
         #endregion
@@ -47,7 +47,7 @@ namespace Fishwing.Weapon.Qte
         protected override void OnTick(float dt, PlayerInputReader input)
         {
             click = Mathf.MoveTowards(click, 0f, dt / KeyClickTime);
-            fill = Mathf.Max(0f, fill - drain * strength * dt);
+            fill = Mathf.Max(0f, fill - drain * dt);
             if (input.ReelMashPressed)
             {
                 fill = Mathf.Min(1f, fill + pushPerPress);

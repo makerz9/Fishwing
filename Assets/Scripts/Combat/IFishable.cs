@@ -31,8 +31,11 @@ namespace Fishwing.Combat
         /// <summary>이 물고기의 표 데이터. 무기로 들었을 때 데미지, 치명타, 무게, 최대 내구도를 여기서 읽는다. 적에 데이터를 넣지 않았으면 null</summary>
         FishWeaponData WeaponData { get; }
 
-        /// <summary>지금 남은 체력. 낚이는 순간 FishingCatch가 읽어 무기 내구도의 시작값으로 쓴다. 적은 CharacterBase의 CurrentHP가 그대로 이 값이다</summary>
+        /// <summary>지금 남은 체력. 찌에 걸린 순간 FishingCatch가 읽어 QTE 난이도를 정하고, 낚으면 무기 내구도의 시작값으로 쓴다. 적은 CharacterBase의 CurrentHP가 그대로 이 값이다</summary>
         float CurrentHP { get; }
+
+        /// <summary>최대 체력. 남은 체력이 몇 %인지 계산해 QTE 난이도를 정할 때 쓴다. 적은 CharacterBase의 MaxHP가 그대로 이 값이다</summary>
+        float MaxHP { get; }
 
         /// <summary>찌에 걸린 순간 하던 움직임을 기억하고 그 자리에 멈춘다</summary>
         void Hook();
