@@ -5,16 +5,17 @@ using Fishwing.Data;
 using Fishwing.GameFlow;
 using Fishwing.Player;
 using Fishwing.UI;
+using Fishwing.Weapon.Qte;
 using UnityEngine;
 
 namespace Fishwing.Weapon
 {
     /// <summary>
-    /// 낚시. 물고기를 들고 있지 않은 찌를 휘둘러 적(IFishable)을 맞히면 힘겨루기를 시작하고, 이기면 그 물고기가 찌에 붙어 무기가 된다.
+    /// 낚시. 물고기를 들고 있지 않은 찌를 휘둘러 적(IFishable)을 맞히면 QTE(힘겨루기)를 시작하고, 이기면 그 물고기가 찌에 붙어 무기가 된다.
     /// - 빈 찌: 스킬(MaceSkillSlots)과 때리기(WeightHitter)를 끈다. 찌는 휘두를 수 있지만 낚는 도구일 뿐이다.
     ///   휘둘러서 잔상(흰색, 주황색)이 나올 때만 낚인다. 살짝 닿거나 물고기가 와서 부딪힌 것은 무시한다.
-    /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. 빨간 바가 오른쪽에서 왼쪽으로 차오르고, A/D를 번갈아 연타하면 밀어낸다.
-    ///   빨간 바가 다 차면 실패(물고기는 하던 대로 다시 움직인다), 다 밀어내면 성공.
+    /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. QTE 3종(A/D 연타, 스페이스바 연타, 노트 타이밍 클릭) 중 하나가 랜덤으로 나온다.
+    ///   규칙과 화면은 Qte 폴더의 각 스크립트가 맡고, 여기서는 고르고 진행시켜 성공이면 붙이고 실패면 놓아 준다(물고기는 하던 대로 다시 움직인다).
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
     /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 낚는 순간 물고기에 남은 체력에서 시작해 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
@@ -25,6 +26,7 @@ namespace Fishwing.Weapon
     public class FishingCatch : MonoBehaviour
     {
         private enum State { Empty, Fighting, Holding }
+        private enum QtePick { Random, AlternateKeys, SpaceMash, NoteTiming } // 나올 QTE. 1번부터는 qtes 배열의 순서와 같다
 
         [Header("낚시 시작")]
         [Tooltip("켜면 물고기가 없어도 스킬과 때리기를 쓸 수 있다(예전처럼). 끄면 빈 찌는 낚는 데만 쓴다")]
@@ -35,19 +37,20 @@ namespace Fishwing.Weapon
         [SerializeField] private float hookExtraRadius = 0.1f;
 
         [Header("힘겨루기")]
-        [Tooltip("시작할 때 빨간 바가 찬 정도(0~1)")]
-        [SerializeField, Range(0.05f, 0.95f)] private float startRed = 0.5f; // 가운데에서 시작해 어느 쪽으로든 끝날 수 있게
-        [Tooltip("가만히 있을 때 빨간 바가 1초에 차오르는 양(0~1). 물고기의 FightStrength가 곱해진다")]
-        [SerializeField] private float fishPull = 0.25f; // 아무것도 안 하면 2초 만에 놓친다
-        [Tooltip("A/D를 한 번 누를 때 빨간 바를 밀어내는 양(0~1)")]
-        [SerializeField] private float pushPerPress = 0.07f; // 1초에 6번 누르면 3초쯤에 낚는다
-        [Tooltip("켜면 A와 D를 번갈아 눌러야만 밀어낸다. 끄면 같은 키를 연타해도 된다")]
-        [SerializeField] private bool mustAlternate = true; // "AD 빨리 누르기". 한 키만 두드리는 것보다 손이 바쁘게
+        [Tooltip("나올 QTE. Random이면 셋 중 하나가 매번 랜덤으로 나온다. 하나만 연습하거나 값을 맞출 때 바꾼다")]
+        [SerializeField] private QtePick qtePick = QtePick.Random;
+        [Tooltip("QTE를 진행하는 시간(초). 셋 다 이 시간이 끝나야 성공인지 실패인지 정해진다")]
+        [SerializeField, Min(1f)] private float qteTime = 2f; // 한곳에 두어야 셋의 길이가 늘 같다
+        [SerializeField] private AlternateKeysQte alternateKeys = new AlternateKeysQte(); // A/D 연타의 값
+        [SerializeField] private SpaceMashQte spaceMash = new SpaceMashQte(); // 스페이스바 연타의 값
+        [SerializeField] private NoteTimingQte noteTiming = new NoteTimingQte(); // 노트 타이밍 클릭의 값
+        [Tooltip("플레이어 기준점에서 QTE를 띄울 높이(유닛)")]
+        [SerializeField] private float qteHeight = 1.3f; // 머리를 가리지 않게
         [Tooltip("힘겨루기 동안 카메라 화면 크기(세로 절반, 유닛). 평소는 5.4")]
         [SerializeField] private float zoomSize = 3.4f;
         [Tooltip("한 번 누를 때 물고기가 플레이어 쪽으로 끌려오는 거리(유닛)")]
         [SerializeField] private float tugDistance = 0.35f; // 누를 때마다 당겨지는 게 보이게
-        [Tooltip("팽팽한 줄이 떨리는 폭(유닛). 빨간 바가 찰수록 세게 떤다")]
+        [Tooltip("팽팽한 줄이 떨리는 폭(유닛). 질 것 같을수록 세게 떤다")]
         [SerializeField] private float lineShake = 0.12f;
 
         [Header("잡은 뒤")]
@@ -67,16 +70,10 @@ namespace Fishwing.Weapon
 
         [Header("화면 표시")]
         [SerializeField] private bool showLabel = true; // 왼쪽 위에 지금 상태를 보여줄지
-        [SerializeField] private Color redColor = new Color(0.9f, 0.15f, 0.15f); // 물고기 힘
-        [SerializeField] private Color playerColor = new Color(0.25f, 0.6f, 1f); // 플레이어 힘
-        [SerializeField] private Color keyColor = new Color(0.97f, 0.97f, 0.97f); // 키 그림
-        [SerializeField] private Color nextKeyColor = new Color(1f, 0.85f, 0.2f); // 다음에 누를 키 테두리
 
         private const float TugReturn = 5f; // 끌려온 물고기가 제자리로 돌아가는 빠르기(1/초)
-        private const float KeyClickTime = 0.12f; // 키가 눌려 들어갔다 돌아오는 시간(초)
         private const float BreakSize = 0.65f; // 부서질 때 퍼지는 원의 반지름이 물고기 길이의 몇 배인지. 0.5면 몸길이에 딱 맞고, 조금 커야 터져 나가 보인다
         private const float BreakStrength = 1f; // 부서질 때 멈칫하고 흔들리는 세기. 가장 세게 때렸을 때와 같다
-        private const float BarShake = 6f; // 빨간 바가 다 찼을 때 바가 흔들리는 폭(픽셀, 화면 높이 1080 기준)
 
         private FishingLine line; // 찌 물리. 힘겨루기 동안 Pin으로 붙잡는다
         private WeightHitter hitter; // 때리기. 빈 찌일 때 끈다
@@ -100,14 +97,12 @@ namespace Fishwing.Weapon
         private float durability; // 든 물고기에 남은 내구도. 에셋은 같은 종류끼리 같이 쓰므로 여기서 따로 센다
         private bool wearsOut; // 든 물고기가 닳는지. 데이터가 없는 물고기는 내구도를 몰라서 닳지 않는다
         private Vector2 pinOffset; // 물고기 위치에서 찌가 닿은 곳까지
-        private float red; // 빨간 바가 찬 정도(0~1)
-        private int lastSide; // 마지막으로 누른 키(-1 = A, 1 = D, 0 = 아직 없음)
+        private FishingQte[] qtes; // QTE 3종. 순서는 QtePick에서 Random을 뺀 것과 같다
+        private FishingQte qte; // 이번에 나온 QTE
         private float tug; // 끌려온 정도(0~1). 누르면 1이 되고 줄어든다
-        private float leftClick, rightClick; // A, D 키가 눌려 들어간 정도(0~1)
         private Object escaped; // 방금 놓친 물고기
         private float rehookLeft; // 그 물고기를 다시 낚을 수 있을 때까지 남은 시간(초)
         private Vector2 lastPosition; // 지난 프레임 찌 위치. 빠른 찌가 물고기를 건너뛰지 않게 길을 훑는다
-        private Texture2D white; // 바와 키를 그릴 흰 그림
 
         public bool HasFish => state == State.Holding; // 물고기를 들고 있는지
         public bool IsFighting => state == State.Fighting; // 힘겨루기 중인지
@@ -134,7 +129,7 @@ namespace Fishwing.Weapon
             bobberCircle = GetComponent<CircleCollider2D>();
             if (!TryGetComponent(out FirstCatchReveal _)) gameObject.AddComponent<FirstCatchReveal>(); // 씬에 아직 안 붙였어도 첫 획득 화면이 나오게. 값을 저장하려면 메뉴로 붙인다
             filter = new ContactFilter2D { useTriggers = true }; // 낚을 수 없는 트리거는 TryHook이 IFishable로 거른다
-            white = Texture2D.whiteTexture;
+            qtes = new FishingQte[] { alternateKeys, spaceMash, noteTiming };
         }
         #endregion
 
@@ -182,21 +177,21 @@ namespace Fishwing.Weapon
                 input.InteractPressed -= OnInteract;
                 input.MoveLocked = false;
             }
-            if (cameraFollow != null && state == State.Fighting) cameraFollow.EndZoom();
+            if (state != State.Fighting) return;
+            if (arm != null) arm.LeftClickTaken = false;
+            if (cameraFollow != null) cameraFollow.EndZoom();
         }
         #endregion
 
         #region Update - 상태마다 진행
         /// <summary>
-        /// 빈 찌면 휘둘러 맞힌 물고기를 찾고, 힘겨루기 중이면 연타를 읽어 바를 움직이고, 물고기를 들었으면 부서질 때가 됐는지 본다. Unity가 매 프레임 호출한다.
+        /// 빈 찌면 휘둘러 맞힌 물고기를 찾고, 힘겨루기 중이면 QTE를 진행하고, 물고기를 들었으면 부서질 때가 됐는지 본다. Unity가 매 프레임 호출한다.
         /// 이유: FishingLine(LateUpdate)이 찌를 옮기기 전에 Pin을 불러야 이번 프레임에 찌가 붙잡힌다.
         /// </summary>
         private void Update()
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return; // 멈칫하는 동안(HitFeedback)
-            leftClick = Mathf.MoveTowards(leftClick, 0f, dt / KeyClickTime);
-            rightClick = Mathf.MoveTowards(rightClick, 0f, dt / KeyClickTime);
             switch (state)
             {
                 case State.Empty: TryHook(dt); break;
@@ -240,7 +235,8 @@ namespace Fishwing.Weapon
 
         #region BeginFight - 힘겨루기 시작
         /// <summary>
-        /// 물고기를 멈추고 이동을 막고 줌을 켠다. TryHook이 물고기를 찾으면 호출한다.
+        /// 물고기를 멈추고 이동을 막고, 나올 QTE를 골라 시작한다. TryHook이 물고기를 찾으면 호출한다.
+        /// 좌클릭도 막는다(LeftClickTaken). 이유: 노트를 클릭할 때마다 순간 가속이 터져 팔이 튀고, emptyCanAttack이 켜져 있으면 스킬까지 나간다. EndFight가 되돌린다.
         /// </summary>
         private void BeginFight(IFishable target, Component body)
         {
@@ -248,18 +244,21 @@ namespace Fishwing.Weapon
             fishBody = body;
             fish.Hook();
             pinOffset = (Vector2)transform.position - (Vector2)body.transform.position;
-            red = startRed;
-            lastSide = 0;
+            int pick = qtePick == QtePick.Random ? Random.Range(0, qtes.Length) : (int)qtePick - 1; // 정수 Range는 끝값이 빠져서 0, 1, 2만 나온다
+            qte = qtes[pick];
+            qte.Begin(fish.FightStrength, qteTime);
             tug = 0f;
             state = State.Fighting;
             input.MoveLocked = true;
+            if (slots != null) slots.enabled = false; // 켜져 있으면 LeftClickTaken을 매 프레임 덮어쓴다
+            arm.LeftClickTaken = true;
         }
         #endregion
 
         #region Fight - 힘겨루기
         /// <summary>
-        /// 빨간 바를 물고기 힘만큼 채우고, A/D 연타만큼 밀어낸다. 찌를 물고기에 붙잡고 카메라를 줌한다. Update가 매 프레임 호출한다.
-        /// 빨간 바가 다 차면 Escape, 다 밀어내면 Catch로 끝낸다.
+        /// 이번에 나온 QTE를 한 프레임 진행하고, 찌를 물고기에 붙잡고 카메라를 줌한다. Update가 매 프레임 호출한다.
+        /// QTE는 qteTime이 다 지나야 결과를 돌려준다. 실패면 Escape, 성공이면 Catch로 끝낸다. 어떤 QTE인지는 확인하지 않는다.
         /// </summary>
         private void Fight(float dt)
         {
@@ -269,20 +268,18 @@ namespace Fishwing.Weapon
                 state = State.Empty;
                 return;
             }
-            red += fishPull * Mathf.Max(0f, fish.FightStrength) * dt;
-            if (input.ReelLeftPressed) Press(-1);
-            if (input.ReelRightPressed) Press(1);
-            tug = Mathf.MoveTowards(tug, 0f, TugReturn * dt);
+            QteResult result = qte.Tick(dt, input);
+            tug = qte.Pulled ? 1f : Mathf.MoveTowards(tug, 0f, TugReturn * dt); // 제대로 누른 순간 물고기가 끌려온다
 
             Vector2 toPlayer = (Vector2)arm.transform.position - (Vector2)fishBody.transform.position;
             Vector2 pull = toPlayer.sqrMagnitude > 0.0001f ? toPlayer.normalized * (tug * tugDistance) : Vector2.zero;
             fish.Struggle(pull);
             Vector2 hook = (Vector2)fishBody.transform.position + pinOffset;
-            line.Pin(hook, lineShake * (0.3f + 0.7f * Mathf.Clamp01(red)));
+            line.Pin(hook, lineShake * (0.3f + 0.7f * Mathf.Clamp01(qte.Danger)));
             if (cameraFollow != null) cameraFollow.ZoomTo(hook, zoomSize);
 
-            if (red >= 1f) Escape();
-            else if (red <= 0f)
+            if (result == QteResult.Fail) Escape();
+            else if (result == QteResult.Success)
             {
                 RunRecord.AddCatch(); // 게임오버 화면의 "낚은 물고기". Catch에 두면 상점에서 산 물고기(Take)까지 세어 버린다
                 Catch();
@@ -290,24 +287,9 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region Press - 한 번 누르기
-        /// <summary>
-        /// 키 그림을 눌러 들어가게 하고, 번갈아 눌렀으면 빨간 바를 밀어내고 물고기를 당긴다. Fight가 A나 D가 눌린 프레임에 호출한다.
-        /// </summary>
-        private void Press(int side)
-        {
-            if (side < 0) leftClick = 1f;
-            else rightClick = 1f;
-            if (mustAlternate && side == lastSide) return; // 같은 키를 또 누르면 딸깍이기만 한다
-            lastSide = side;
-            red -= pushPerPress;
-            tug = 1f;
-        }
-        #endregion
-
         #region Escape - 놓치기
         /// <summary>
-        /// 물고기를 풀어 주어 원래 하던 움직임을 이어 가게 하고, 잠깐 같은 물고기를 다시 낚지 못하게 한다. Fight가 빨간 바가 다 차면 호출한다.
+        /// 물고기를 풀어 주어 원래 하던 움직임을 이어 가게 하고, 잠깐 같은 물고기를 다시 낚지 못하게 한다. Fight가 QTE에 실패하면 호출한다.
         /// </summary>
         private void Escape()
         {
@@ -323,7 +305,8 @@ namespace Fishwing.Weapon
 
         #region Catch - 낚기
         /// <summary>
-        /// 물고기를 찌에 붙이고 표의 값을 무기에 넣은 뒤(Equip) 무기(스킬, 때리기)를 켠다. Fight가 빨간 바를 다 밀어내면 호출한다.
+        /// 물고기를 찌에 붙이고 표의 값을 무기에 넣은 뒤(Equip) 무기(스킬, 때리기)를 켠다. Fight가 QTE에 성공하면 호출한다.
+        /// 스킬 칸에는 누르고 있던 클릭을 무시하게 한다. 이유: 마지막 노트를 클릭한 채로 시간이 끝나면 그 클릭으로 스킬이 바로 나가 버린다.
         /// </summary>
         private void Catch()
         {
@@ -333,6 +316,7 @@ namespace Fishwing.Weapon
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
             SetArmed(true);
+            if (slots != null) slots.IgnoreHeldClick();
             Caught?.Invoke(fish); // 무기 준비가 모두 끝난 뒤에 알린다
         }
         #endregion
@@ -427,11 +411,12 @@ namespace Fishwing.Weapon
 
         #region EndFight - 힘겨루기 정리
         /// <summary>
-        /// 이동 잠금과 줌을 푼다. 힘겨루기가 어떻게 끝나든 호출한다.
+        /// 이동 잠금과 좌클릭, 줌을 푼다. 힘겨루기가 어떻게 끝나든 호출한다.
         /// </summary>
         private void EndFight()
         {
             input.MoveLocked = false;
+            SetArmed(false); // 막아 둔 좌클릭과 스킬 칸을 빈 찌 상태로. 낚았으면 Catch가 이어서 켠다
             if (cameraFollow != null) cameraFollow.EndZoom();
         }
         #endregion
@@ -483,7 +468,7 @@ namespace Fishwing.Weapon
 
         #region SetArmed - 무기 켜고 끄기
         /// <summary>
-        /// 물고기를 들었을 때만(또는 emptyCanAttack) 스킬과 때리기를 켠다. Start, Catch, Release가 호출한다.
+        /// 물고기를 들었을 때만(또는 emptyCanAttack) 스킬과 때리기를 켠다. Start, Catch, EndFight, Release가 호출한다.
         /// 이유: 스킬 칸이 꺼져 있으면 좌클릭과 우클릭을 다시 순간 가속과 빠른 스윙에 돌려준다.
         /// </summary>
         private void SetArmed(bool armed)
@@ -495,10 +480,9 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region OnGUI - 힘겨루기 바와 상태 안내
+        #region OnGUI - QTE와 상태 안내
         /// <summary>
-        /// 힘겨루기 중이면 화면 아래쪽에 빨간 바와 A/D 키를 그린다. 아니면 왼쪽 위(스킬 안내 아래)에 지금 상태를 적는다. Unity가 호출한다.
-        /// 빨간 바는 오른쪽에서 왼쪽으로 차오르고, 두 키는 두 힘이 맞닿은 곳에 붙어 함께 밀려다닌다. 누르면 딸깍 눌려 들어간다.
+        /// 힘겨루기 중이면 이번 QTE를 그린다. 아니면 왼쪽 위(스킬 안내 아래)에 지금 상태를 적는다. Unity가 호출한다.
         /// 이유: UI를 만들기 전에 시험하는 용도라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 그린다.
         /// </summary>
         private void OnGUI()
@@ -506,7 +490,7 @@ namespace Fishwing.Weapon
             float unit = Screen.height / 1080f; // 해상도에 맞춘 배율
             if (state == State.Fighting)
             {
-                DrawFight(unit);
+                DrawQte(unit);
                 return;
             }
             if (!showLabel) return;
@@ -520,74 +504,23 @@ namespace Fishwing.Weapon
         }
 
         /// <summary>
-        /// 힘겨루기 바와 키를 그린다. OnGUI가 호출한다.
+        /// 플레이어 머리 위와 물고기의 화면 위치를 구해 이번 QTE에게 그리게 한다. OnGUI가 호출한다.
+        /// Repaint일 때만 그리는 이유: Unity는 한 프레임에 OnGUI를 여러 번(배치, 입력, 그리기) 부르는데, 그림은 그리기 때만 필요하다.
         /// </summary>
-        private void DrawFight(float unit)
+        private void DrawQte(float unit)
         {
-            float width = Screen.width * 0.42f;
-            float height = 34f * unit;
-            float shake = Mathf.Sin(Time.time * 60f) * BarShake * unit * Mathf.Clamp01((red - 0.5f) * 2f); // 놓치기 직전에 바가 떤다
-            var bar = new Rect((Screen.width - width) * 0.5f + shake, Screen.height * 0.78f, width, height);
-
-            float r = Mathf.Clamp01(red);
-            float front = bar.x + bar.width * (1f - r); // 두 힘이 맞닿은 곳
-            Fill(new Rect(bar.x - 4f * unit, bar.y - 4f * unit, bar.width + 8f * unit, bar.height + 8f * unit), new Color(0f, 0f, 0f, 0.75f));
-            Fill(new Rect(bar.x, bar.y, front - bar.x, bar.height), playerColor);
-            Fill(new Rect(front, bar.y, bar.xMax - front, bar.height), redColor);
-            Fill(new Rect(front - 2f * unit, bar.y - 6f * unit, 4f * unit, bar.height + 12f * unit), Color.white);
-
-            float key = 52f * unit; // 키 한 변
-            float gap = 8f * unit;
-            float keyY = bar.y - key - 14f * unit;
-            int next = mustAlternate ? -lastSide : 0; // 다음에 눌러야 하는 키(0이면 아무거나)
-            DrawKey(new Rect(front - gap * 0.5f - key, keyY, key, key), "A", leftClick, next <= 0, unit);
-            DrawKey(new Rect(front + gap * 0.5f, keyY, key, key), "D", rightClick, next >= 0, unit);
-
-            var title = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(30f * unit), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            title.normal.textColor = Color.white;
-            string fishName = fish != null ? fish.DisplayName : "";
-            Outlined(new Rect(bar.x, bar.yMax + 8f * unit, bar.width, 40f * unit), $"{fishName} 힘겨루기!  A D 번갈아 연타", title);
+            Camera view = Camera.main; // 월드 좌표를 화면 좌표로 바꿀 카메라
+            if (Event.current.type != EventType.Repaint || view == null || fishBody == null) return;
+            qte.Draw(ToGui(view, arm.transform.position + Vector3.up * qteHeight), ToGui(view, fishBody.transform.position), unit);
         }
 
         /// <summary>
-        /// 키 하나를 그린다. click(0~1)만큼 아래로 눌려 들어가고 어두워진다. ready면 다음에 누를 키로 테두리를 밝힌다.
+        /// 월드 좌표를 OnGUI 좌표로 바꾼다. 카메라는 화면 아래가 0이고 OnGUI는 위가 0이라 세로를 뒤집는다.
         /// </summary>
-        private void DrawKey(Rect rect, string label, float click, bool ready, float unit)
+        private static Vector2 ToGui(Camera view, Vector3 world)
         {
-            float press = click * click; // 눌린 순간 깊게, 빨리 돌아온다
-            float depth = 7f * unit; // 키의 옆면 높이
-            var face = new Rect(rect.x, rect.y + depth * press, rect.width, rect.height - depth);
-            Fill(new Rect(rect.x, rect.y + depth, rect.width, rect.height - depth), new Color(0.35f, 0.35f, 0.4f)); // 옆면
-            if (ready) Fill(new Rect(face.x - 3f * unit, face.y - 3f * unit, face.width + 6f * unit, face.height + 6f * unit), nextKeyColor);
-            Fill(face, Color.Lerp(keyColor, new Color(0.7f, 0.7f, 0.75f), press));
-            var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(28f * unit), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            style.normal.textColor = new Color(0.15f, 0.15f, 0.2f);
-            GUI.Label(face, label, style);
-        }
-
-        /// <summary>
-        /// 사각형을 color로 칠한다.
-        /// </summary>
-        private void Fill(Rect rect, Color color)
-        {
-            Color old = GUI.color;
-            GUI.color = color;
-            GUI.DrawTexture(rect, white);
-            GUI.color = old;
-        }
-
-        /// <summary>
-        /// 밝은 배경에서도 읽히게 검은 테두리를 두른 글자를 쓴다.
-        /// </summary>
-        private static void Outlined(Rect rect, string text, GUIStyle style)
-        {
-            Color main = style.normal.textColor;
-            style.normal.textColor = Color.black;
-            for (int x = -2; x <= 2; x += 2)
-                for (int y = -2; y <= 2; y += 2)
-                    if (x != 0 || y != 0) GUI.Label(new Rect(rect.x + x, rect.y + y, rect.width, rect.height), text, style);
-            style.normal.textColor = main;
-            GUI.Label(rect, text, style);
+            Vector3 screen = view.WorldToScreenPoint(world);
+            return new Vector2(screen.x, Screen.height - screen.y);
         }
         #endregion
     }

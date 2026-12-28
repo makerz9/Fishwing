@@ -37,6 +37,7 @@ namespace Fishwing.Weapon
         private PlayerInputReader input; // 좌클릭, 우클릭, Z/X를 읽어 오는 곳
         private readonly float[] request = new float[2]; // 칸마다 클릭을 기억하는 남은 시간(초)
         private readonly float[] cooldownLeft = new float[2]; // 칸마다 다시 쓸 수 있을 때까지 남은 시간(초)
+        private bool waitRelease; // 켜져 있으면 좌클릭을 뗄 때까지 무시한다. IgnoreHeldClick이 켠다
         private MaceSkill current; // 지금 쓰는 스킬. 없으면 null
         private int currentSlot; // 지금 쓰는 스킬의 칸(0 = 좌, 1 = 우)
         private SkillContext context; // 지금 스킬의 진행 상태
@@ -102,7 +103,8 @@ namespace Fishwing.Weapon
             arm.LeftClickTaken = leftSkill != null;
             arm.RightClickTaken = rightSkill != null;
 
-            UpdateRequest(0, input.SwingBurstHeld, dt);
+            if (!input.SwingBurstHeld) waitRelease = false;
+            UpdateRequest(0, input.SwingBurstHeld && !waitRelease, dt);
             UpdateRequest(1, input.PowerSwingHeld, dt);
             if (current == null) TryBegin();
             if (current == null) return;
@@ -135,6 +137,18 @@ namespace Fishwing.Weapon
             cooldownLeft[currentSlot] = current.Cooldown;
             current = null;
             hitter.Power = 1f;
+        }
+        #endregion
+
+        #region IgnoreHeldClick - 누르고 있던 클릭 무시
+        /// <summary>
+        /// 지금 누르고 있는 좌클릭은 뗄 때까지 무시하고, 기억해 둔 클릭도 지운다. 물고기를 낚아 스킬이 켜질 때 FishingCatch.Catch가 호출한다.
+        /// 이유: 낚시 QTE도 좌클릭을 쓰므로, 마지막 노트를 클릭한 채로 끝나면 그대로 스킬로 이어져 SP를 써 버린다.
+        /// </summary>
+        public void IgnoreHeldClick()
+        {
+            waitRelease = true;
+            request[0] = request[1] = 0f;
         }
         #endregion
 
