@@ -12,7 +12,7 @@ namespace Fishwing.Enemy
     /// 모든 적(괴물고기)의 공용 부모. 어떤 물고기든 똑같이 하는 일을 둔다: 표에서 스탯 읽기, 맞기, 몸이 닿은 플레이어에게 데미지 주기, 쓰러져 사라지기, 낚여서 무기 되기.
     /// 상속 순서: CharacterBase(체력) > EnemyBase(적 공용) > LeapingFishEnemy(튀어 올라 덮치는 움직임) > MarlinEnemy(청새치) 등 물고기 7종.
     /// 새 물고기는 LeapingFishEnemy를 상속받아 DataId, DisplayName만 정하면 된다. 움직임이 다르면 이것을 바로 상속받아 Act(움직임)까지 만든다.
-    /// 적과 무기는 같은 데이터(FishWeaponData)를 쓴다. 적일 때 hp는 체력, damage는 몸에 닿았을 때 주는 데미지다.
+    /// 적과 무기는 같은 데이터(FishWeaponData)를 쓴다. 적일 때 hp에 healthScale을 곱한 값이 체력, damage는 몸에 닿았을 때 주는 데미지다.
     /// 그림은 데이터의 image를 자식 Visual의 SpriteRenderer에 넣어 보여 준다. image가 비어 있으면 Visual에 원래 있던 그림을 쓴다. 크기와 충돌체는 시작할 때 그림에 맞춰 정한다.
     /// 충돌체는 둘이다: 몸통(Shape)은 땅을 밟고 플레이어를 들이받는 데, 그보다 큰 맞는 판정(hurtbox)은 플레이어의 찌와 무기에 맞고 낚이는 데 쓴다. 플레이어에게 유리한 쪽만 널널하게 하려고 나눴다.
     /// </summary>
@@ -26,6 +26,8 @@ namespace Fishwing.Enemy
         [SerializeField] private FishWeaponData data; // 무기로 들었을 때와 같은 에셋이라 표만 고치면 둘 다 바뀐다
         [Tooltip("데이터 칸이 비어 있을 때 쓰는 체력")]
         [SerializeField, Min(1f)] private float defaultMaxHP = 30f; // 데이터 없이 시험할 때도 시작하자마자 쓰러지지 않게
+        [Tooltip("적일 때의 체력 배율. 표의 hp에 곱한다. 1 = 표 그대로. 무기로 들었을 때의 내구도는 바뀌지 않는다")]
+        [SerializeField, Min(0.1f)] private float healthScale = 2f; // 때려서 약하게 만든 뒤 낚을 시간을 주려고. 표의 hp를 올리면 무기 내구도까지 늘어나서 따로 곱한다
         [Tooltip("데이터 칸이 비어 있을 때 몸이 닿으면 주는 데미지")]
         [SerializeField, Min(0f)] private float defaultAttackPower = 10f; // 데이터 없이도 맞는 것을 시험할 수 있게
 
@@ -95,7 +97,7 @@ namespace Fishwing.Enemy
         protected virtual string AttackDescription => "몸으로 들이받았습니다"; // 지금 하는 공격을 설명하는 말. 이 공격에 죽으면 게임오버 화면에 나온다. 공격이 여러 가지인 물고기는 자식이 바꾼다
         protected virtual bool CanBeHit => true; // 지금 맞을 수 있는 상태인지. 청새치는 물속에서 맞지 않는다
 
-        public override float MaxHP => data != null ? data.MaxHp : defaultMaxHP;
+        public override float MaxHP => (data != null ? data.MaxHp : defaultMaxHP) * healthScale; // 적일 때만 배율을 곱한다. 무기 내구도는 FishingCatch가 data.MaxHp를 바로 읽는다
         public float AttackPower => data != null ? data.Damage : defaultAttackPower; // 몸이 곧 무기라 무기 데미지를 그대로 쓴다
 
         #region Awake - 준비
