@@ -144,6 +144,9 @@ MonoBehaviour:
   leapKnock: 12
   groundKnock: {x: 8, y: 6}
   flashColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  bonePieces:
+  - {fileID: -3170091756719152832, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
+  - {fileID: -5131851735256425098, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
   swellFrames:
   - {fileID: 4409285062172848061, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}
   - {fileID: 3105844677766271844, guid: 1b141f2bdfd65e44c91ea58bec354210, type: 3}

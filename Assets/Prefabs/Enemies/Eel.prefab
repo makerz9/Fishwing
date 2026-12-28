@@ -144,6 +144,10 @@ MonoBehaviour:
   leapKnock: 12
   groundKnock: {x: 8, y: 6}
   flashColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  bonePieces:
+  - {fileID: -3170091756719152832, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
+  - {fileID: 8605325517839733079, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
+  - {fileID: 7247570217969205016, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
 --- !u!70 &1184672041
 CapsuleCollider2D:
   m_ObjectHideFlags: 0

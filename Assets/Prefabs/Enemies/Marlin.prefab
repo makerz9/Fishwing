@@ -211,6 +211,9 @@ MonoBehaviour:
   hitGap: 0.2
   knockScale: 0.8
   flashColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  bonePieces:
+  - {fileID: -7042718624617309839, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
+  - {fileID: 8605325517839733079, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
   fightStrength: 1
   struggleAngle: 18
   gripPoint: {x: 0.08, y: 0}

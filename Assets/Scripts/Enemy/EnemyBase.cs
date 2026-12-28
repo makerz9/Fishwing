@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fishwing.Character;
 using Fishwing.Combat;
 using Fishwing.Data;
@@ -61,6 +62,10 @@ namespace Fishwing.Enemy
 
         [Tooltip("다 부풀었을 때의 크기 배율. 부푸는 능력(복어)이 있을 때만 쓴다")]
         [SerializeField, Min(1f)] private float swellScale = 1.6f; // 멀리서도 몇 단계인지 짐작되게 그림과 판정이 같이 커진다
+
+        [Header("부서질 때")]
+        [Tooltip("무기로 쓰다 부서질 때 남길 뼈 조각 그림. fishBone을 펼쳐 원하는 조각을 끌어다 넣는다. 머리 쪽 조각부터 순서대로. 비우면 아무것도 남기지 않는다")]
+        [SerializeField] private Sprite[] bonePieces = new Sprite[0]; // 물고기마다 다른 뼈를 남기려고 프리팹에서 직접 고른다
 
         protected const int FrontSorting = 6; // 물 밖에서 그리는 순서. 땅(0)과 허수아비(5) 앞
         private const float FlashTime = 0.12f; // 맞은 색이 남는 시간(초)
@@ -348,6 +353,7 @@ namespace Fishwing.Enemy
         public abstract string DisplayName { get; } // 화면에 보여 줄 한글 이름. 표의 name은 영어라 자식이 정한다
         public FishWeaponData WeaponData => data; // 적일 때 쓰던 에셋을 그대로 넘긴다. 적과 무기의 값이 따로 놀지 않게
         public bool PointsOutward => pointsOutward;
+        public IReadOnlyList<Sprite> BonePieces => bonePieces; // 읽기 전용으로 넘긴다. 튀는 방법은 BoneScatter가 정한다
         public float HeadReach => bodyLength * (1f - gripPoint.x) * heldScale;
         public float BodyRadius => Shape.size.y * 0.5f * heldScale; // 적일 때의 몸통 굵기를 그대로 쓴다. 무기 판정을 키우는 배율은 WeightHitter에 따로 있다. 그림에 맞춰 정해지므로 물고기마다 따로 적지 않아도 된다
 
