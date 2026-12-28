@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace Fishwing.Enemy
 {
     /// <summary>
-    /// 물고기 아래에 붙는 직사각형 체력바. 남은 체력만큼 길이가 줄고, 색이 초록색 > 노란색 > 빨간색으로 변한다.
+    /// 물고기 아래에 붙는 직사각형 체력바. 남은 체력만큼 길이가 줄고, 색이 초록색 > 노란색 > 빨간색으로 변한다. 맞기 전(체력이 가득일 때)에는 숨어 있다가 처음 맞으면 나타난다.
     /// EnemyBase가 하나씩 갖고 있어서 물고기 7종이 모두 같이 쓴다. 값은 물고기 프리팹의 Inspector에서 "체력바"를 펼치면 나온다.
     /// 순서: Awake에서 Create(네모 세 장 만들기) > 매 프레임 LateUpdate에서 Follow(위치, 길이, 색) > 쓰러지거나 낚여 무기가 되면 Hide.
     /// 그림 파일 없이 흰 네모에 색을 입혀 만든다. OnGUI나 Canvas가 아니라 SpriteRenderer인 이유: 물고기와 같은 월드에 있어서 카메라 줌을 저절로 따라가고, 물속에서는 물 뒤로 들어간다.
@@ -53,6 +53,7 @@ namespace Fishwing.Enemy
             AddSquare("Back", body.sharedMaterial, 1, backColor, size);
             fill = AddSquare("Fill", body.sharedMaterial, 2, fullColor, size);
             drop = DropBelow(fish, body);
+            root.gameObject.SetActive(false); // 맞기 전에는 숨긴다. 체력이 깎이면 Follow가 켠다
         }
         #endregion
 
@@ -82,6 +83,7 @@ namespace Fishwing.Enemy
         #region Follow - 따라다니며 체력 보여 주기
         /// <summary>
         /// 바를 물고기 아래로 옮기고, left(남은 체력 비율 0~1)만큼 길이와 색을 바꾼다. EnemyBase.LateUpdate가 매 프레임 호출한다.
+        /// 체력이 가득이면 숨기는 이유: 아직 맞지 않은 물고기의 바까지 나오면 화면이 복잡하고, 때린 물고기를 알아보기 어렵다. 숨은 동안에도 위치는 계속 맞춰 두어 나타날 때 튀지 않는다.
         /// 회전을 매번 0으로 되돌리는 이유: 자식은 부모를 따라 돌아서, 그대로 두면 물고기가 튀어 오를 때 바도 기울고 아래가 아니라 옆으로 간다.
         /// 그리는 순서를 물고기와 똑같이 하는 이유: 물고기가 물속에 있으면 바도 물 뒤로 들어가야 한다.
         /// </summary>
@@ -94,6 +96,8 @@ namespace Fishwing.Enemy
             group.sortingOrder = body.sortingOrder;
 
             left = Mathf.Clamp01(left);
+            bool hurt = left < 1f; // 한 번이라도 맞아 체력이 깎였는지
+            if (root.gameObject.activeSelf != hurt) root.gameObject.SetActive(hurt);
             fill.transform.localScale = new Vector3(size.x * left, size.y, 1f);
             fill.transform.localPosition = new Vector3(size.x * (left - 1f) * 0.5f, 0f, 0f); // 네모는 가운데를 기준으로 줄어서, 준 만큼 왼쪽으로 밀어야 왼쪽 끝이 고정된다
             fill.color = ColorAt(left);
