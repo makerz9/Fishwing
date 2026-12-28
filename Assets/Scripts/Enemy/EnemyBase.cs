@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Fishwing.Enemy
 {
     /// <summary>
-    /// 모든 적(괴물고기)의 공용 부모. 어떤 물고기든 똑같이 하는 일을 둔다: 표에서 스탯 읽기, 맞기, 몸이 닿은 플레이어에게 데미지 주기, 쓰러져 사라지기, 낚여서 무기 되기.
+    /// 모든 적(괴물고기)의 공용 부모. 어떤 물고기든 똑같이 하는 일을 둔다: 표에서 스탯 읽기, 맞기, 몸이 닿은 플레이어에게 데미지 주기, 쓰러져 사라지기, 낚여서 무기 되기, 체력바(FishHealthBar) 보여 주기.
     /// 상속 순서: CharacterBase(체력) > EnemyBase(적 공용) > LeapingFishEnemy(튀어 올라 덮치는 움직임) > MarlinEnemy(청새치) 등 물고기 7종.
     /// 새 물고기는 LeapingFishEnemy를 상속받아 DataId, DisplayName만 정하면 된다. 움직임이 다르면 이것을 바로 상속받아 Act(움직임)까지 만든다.
     /// 적과 무기는 같은 데이터(FishWeaponData)를 쓴다. 적일 때 hp는 체력, damage는 몸에 닿았을 때 주는 데미지다.
@@ -43,6 +43,9 @@ namespace Fishwing.Enemy
         [Tooltip("맞아서 떨어질 때 받은 힘에 곱하는 값")]
         [SerializeField] private float knockScale = 0.8f; // 허수아비보다 무거워 덜 날아가게
         [SerializeField] private Color flashColor = new Color(1f, 0.55f, 0.55f); // 맞은 순간 색
+
+        [Header("체력바")]
+        [SerializeField] private FishHealthBar healthBar = new FishHealthBar(); // 물고기 아래에 남은 체력을 보여 준다. 모양과 색은 펼쳐서 바꾼다
 
         [Header("낚시")]
         [Tooltip("힘겨루기에서 빨간 바가 차오르는 빠르기 배율. 클수록 낚기 어렵다")]
@@ -118,6 +121,7 @@ namespace Fishwing.Enemy
             Body.collisionDetectionMode = CollisionDetectionMode2D.Continuous; // 빠르게 떨어지다 발판을 뚫지 않게
             FitToSprite();
             CreateHurtbox();
+            healthBar.Create(transform, Sprite); // 그림 크기가 정해진 뒤에 만들어야 아래쪽 끝을 안다
 
             if (data != null && data.Id != DataId)
                 Debug.LogWarning($"{GetType().Name}(id {DataId})에 다른 물고기의 데이터가 들어 있습니다: {data.DisplayName}(id {data.Id})", this);
@@ -196,6 +200,17 @@ namespace Fishwing.Enemy
         }
         #endregion
 
+        #region LateUpdate - 체력바 갱신
+        /// <summary>
+        /// 체력바(FishHealthBar)를 물고기 아래로 옮기고 남은 체력을 보여 준다. Unity가 매 프레임 Update 뒤에 호출한다.
+        /// 이유: 이번 프레임에 물고기가 다 움직인 뒤에 옮겨야 바가 한 박자 늦게 따라오지 않는다. 무기가 되면 이 컴포넌트가 꺼져서 저절로 멈춘다.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (!IsDead) healthBar.Follow(transform, Sprite, CurrentHP / Mathf.Max(1f, MaxHP));
+        }
+        #endregion
+
         #region FixedUpdate - 상태 나누기
         /// <summary>
         /// 쓰러졌으면 사라지고, 낚였으면 버둥거리고, 자유로우면 물고기마다 다른 움직임(Act)을 한다. Unity가 물리 틱마다 호출한다.
@@ -271,6 +286,7 @@ namespace Fishwing.Enemy
             Body.linearVelocity *= 0.3f;
             Shape.enabled = false;
             hurtbox.enabled = false;
+            healthBar.Hide();
         }
         #endregion
 
@@ -386,6 +402,7 @@ namespace Fishwing.Enemy
             Body.simulated = false;
             Shape.enabled = false;
             hurtbox.enabled = false;
+            healthBar.Hide(); // 낚은 뒤의 내구도는 FishingCatch가 센다
             transform.SetParent(holder, false);
             holderAngle = forwardAngle;
             FitToHolder();
