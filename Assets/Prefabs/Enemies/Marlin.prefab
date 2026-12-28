@@ -81,15 +81,15 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: -2
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 8016492053831470188, guid: 80bd00549a5160a4593db04b1b261644, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 9.91, y: 4.44}
+  m_Size: {x: 17.33, y: 8.36}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
-  m_WasSpriteAssigned: 0
+  m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
 --- !u!1 &1184672039
@@ -208,16 +208,36 @@ MonoBehaviour:
   defaultAttackPower: 10
   spriteFacesRight: 0
   bodyLength: 2.6
+  hurtboxScale: 1.25
   hitGap: 0.2
   knockScale: 0.8
   flashColor: {r: 1, g: 0.55, b: 0.55, a: 1}
-  bonePieces:
-  - {fileID: -7042718624617309839, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
-  - {fileID: 8605325517839733079, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
+  healthBar:
+    show: 1
+    size: {x: 1.4, y: 0.16}
+    gap: 0.2
+    border: 0.04
+    fullColor: {r: 0.3, g: 0.85, b: 0.35, a: 1}
+    halfColor: {r: 0.98, g: 0.82, b: 0.25, a: 1}
+    emptyColor: {r: 0.9, g: 0.18, b: 0.18, a: 1}
+    borderColor: {r: 0.08, g: 0.08, b: 0.1, a: 1}
+    backColor: {r: 0.28, g: 0.28, b: 0.32, a: 1}
   fightStrength: 1
   struggleAngle: 18
   gripPoint: {x: 0.08, y: 0}
   pointsOutward: 1
+  swellScale: 1.6
+  bonePieces:
+  - {fileID: -7042718624617309839, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
+  - {fileID: 8605325517839733079, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
+  - {fileID: -2958395089390557764, guid: 102d78513f7bc6049b79553b833c206e, type: 3}
+  boneScatter:
+    sizeScale: 1.3
+    sideSpeed: 3
+    jumpSpeed: {x: 9, y: 12}
+    spinSpeed: 360
+    gravity: 25
+    bounce: 0.55
   surfaceY: -4.5
   swimDepth: 0.8
   swimRangeX: {x: -18, y: 18}
