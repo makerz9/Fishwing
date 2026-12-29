@@ -4,7 +4,7 @@ using UnityEngine.Events;
 namespace Fishwing.Player
 {
     /// <summary>
-    /// F(상호작용)와 Z/X/C(스킬) 입력을 받는 자리.
+    /// F(상호작용)와 Z/X(스킬) 입력을 받는 자리.
     /// 지금은 로그만 찍고, 실제 기능은 낚시/스킬 이슈에서 이벤트에 연결한다.
     /// </summary>
     [RequireComponent(typeof(PlayerInputReader))]
@@ -15,7 +15,6 @@ namespace Fishwing.Player
         public UnityEvent onInteract = new UnityEvent(); // F를 눌렀을 때 실행할 기능을 Inspector에서 연결하는 자리
         public UnityEvent onSkillZ = new UnityEvent(); // Z 스킬 연결 자리
         public UnityEvent onSkillX = new UnityEvent(); // X 스킬 연결 자리
-        public UnityEvent onSkillC = new UnityEvent(); // C 스킬 연결 자리
 
         private PlayerInputReader input; // 상호작용/스킬 입력 알림을 받아 오는 곳
 
@@ -65,18 +64,17 @@ namespace Fishwing.Player
 
         #region HandleSkill - 스킬 처리
         /// <summary>
-        /// 스킬 번호(0 = Z, 1 = X, 2 = C)에 맞는 이벤트를 실행한다.
-        /// PlayerInputReader.SkillPressed에서 호출되고, onSkillZ/X/C에 연결된 기능을 실행한다.
+        /// 스킬 번호(0 = Z, 1 = X)에 맞는 이벤트를 실행한다.
+        /// PlayerInputReader.SkillPressed에서 호출되고, onSkillZ/X에 연결된 기능을 실행한다.
         /// 이유: 스킬별 UnityEvent로 나눠 두면 각 스킬을 서로 영향 없이 따로 연결할 수 있다.
         /// </summary>
         private void HandleSkill(int index)
         {
-            if (logToConsole) Debug.Log($"[Player] 스킬 {"ZXC"[index]}");
+            if (logToConsole) Debug.Log($"[Player] 스킬 {"ZX"[index]}");
             switch (index)
             {
                 case 0: onSkillZ.Invoke(); break;
                 case 1: onSkillX.Invoke(); break;
-                case 2: onSkillC.Invoke(); break;
             }
         }
         #endregion

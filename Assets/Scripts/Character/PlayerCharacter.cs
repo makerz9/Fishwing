@@ -85,6 +85,7 @@ namespace Fishwing.Character
             Arm = GetComponent<PlayerArmAim>();
             Wallet = GetComponent<Wallet>();
             if (Wallet == null) Wallet = gameObject.AddComponent<Wallet>(); // 지갑을 붙이지 않은 예전 씬에서도 골드를 벌 수 있게
+            if (GetComponent<FishSeller>() == null) gameObject.AddComponent<FishSeller>(); // 씬에 안 붙였어도 C로 팔 수 있게. 값을 저장하려면 직접 붙인다
             interactFilter = new ContactFilter2D { useTriggers = true }; // 상점처럼 통과할 수 있는 대상은 트리거로 만든다
 
             if (Data != null && Data.Id != DataId)

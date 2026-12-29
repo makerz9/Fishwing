@@ -7,7 +7,8 @@ namespace Fishwing.Economy
 {
     /// <summary>
     /// 플레이어의 지갑. 재화(골드)를 센다. 화면에는 GameHud가 왼쪽 위에 보여 준다.
-    /// - 버는 곳: 적(EnemyBase)이 쓰러질 때 EarnFromKill, 상점(Shop)에서 물고기를 팔 때 Earn.
+    /// 물고기를 팔면 7.5처럼 소수로 들어올 수 있어서 안에서는 소수까지 세고(money), 밖에는 정수(Gold)로만 보여 준다.
+    /// - 버는 곳: 적(EnemyBase)이 쓰러질 때 EarnFromKill, C로 든 물고기를 팔 때(FishSeller) Earn.
     /// - 쓰는 곳: 상점(Shop)이 TrySpend로 쓴다. 상점은 지금 빼 두어서(#55) 골드는 모이기만 한다.
     /// 플레이어에 붙인다. 없으면 PlayerCharacter가 시작할 때 붙인다. 씬을 다시 시작하면 처음 골드로 돌아간다.
     /// </summary>
@@ -21,13 +22,15 @@ namespace Fishwing.Economy
 
         private static readonly Color GoldColor = new Color(1f, 0.82f, 0.2f); // 골드 글자 색
 
-        public int Gold { get; private set; } // 지금 가진 골드. Earn과 TrySpend로만 바뀐다
+        private float money; // 소수까지 센 골드. 7.5를 두 번 받으면 15가 되게. Earn과 TrySpend로만 바뀐다
+
+        public int Gold => Mathf.FloorToInt(money + 0.001f); // 보여 주고 쓸 수 있는 골드(정수). 0.001은 소수 계산 오차로 1이 모자라 보이지 않게
 
         #region Awake - 시작 골드
         /// <summary>
         /// 시작 골드를 넣는다. Unity가 시작할 때 한 번 호출한다.
         /// </summary>
-        private void Awake() => Gold = startGold;
+        private void Awake() => money = startGold;
         #endregion
 
         #region EarnFromKill - 적을 쓰러뜨린 보상
@@ -46,13 +49,14 @@ namespace Fishwing.Economy
 
         #region Earn - 골드 받기
         /// <summary>
-        /// 골드를 더하고, 게임오버 화면의 "번 골드"(RunRecord)에도 적는다. EarnFromKill과 상점의 판매가 호출한다.
+        /// 골드를 더하고, 게임오버 화면의 "번 골드"(RunRecord)에도 적는다. 소수도 받는다. EarnFromKill과 FishSeller가 호출한다.
+        /// 기록에는 정수가 오른 만큼만 적는 이유: 소수를 그대로 적으면 게임오버 화면이 반올림해서 플레이 화면의 숫자와 1 차이가 날 수 있다.
         /// </summary>
-        public void Earn(int amount)
+        public void Earn(float amount)
         {
-            amount = Mathf.Max(0, amount); // 음수로 불러 돈이 줄어들지 않게
-            Gold += amount;
-            RunRecord.AddExtra("번 골드", amount);
+            int before = Gold; // 받기 전에 보이던 골드
+            money += Mathf.Max(0f, amount); // 음수로 불러 돈이 줄어들지 않게
+            RunRecord.AddExtra("번 골드", Gold - before);
         }
         #endregion
 
@@ -64,7 +68,7 @@ namespace Fishwing.Economy
         public bool TrySpend(int amount)
         {
             if (amount < 0 || Gold < amount) return false;
-            Gold -= amount;
+            money -= amount;
             return true;
         }
         #endregion

@@ -23,6 +23,7 @@ namespace Fishwing.Weapon
     /// - 쟁여두기(SwapStored): Tab을 누르면 든 칸과 쟁여둔 칸(한 마리)을 맞바꾼다. 한 칸이나 두 칸이 비어 있어도 바뀐다. 쟁여둔 물고기는 꺼 둔 채로 남은 내구도를 그대로 지킨다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
     /// - 상점(Shop): 산 물고기는 Take로 바로 붙이고, Repair로 고치고, Release로 판다.
+    /// - 판매(FishSeller): C를 꾹 누르면 든 물고기의 값(HeldData, Durability)으로 가격을 정하고 Release로 없앤다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
     /// </summary>
     [RequireComponent(typeof(FishingLine))]
@@ -113,6 +114,8 @@ namespace Fishwing.Weapon
         public FishWeaponData HeldData => HasFish && wearsOut ? fish.WeaponData : null; // 든 물고기의 표. 들지 않았으면 null. 상점이 수리와 판매 가격을 정할 때 읽는다
         public string HeldName => HasFish ? fish.DisplayName : ""; // 든 물고기의 한글 이름
         public string HeldTitle => HeldName + (traits != null ? traits.Status : ""); // 이름과 능력 상태(복어의 부푼 단계). GameHud가 무기 이름으로 쓴다
+        public Component HeldFish => HasFish ? fishBody : null; // 든 물고기 자체. FishSeller가 누르는 도중에 다른 물고기로 바뀌었는지 볼 때 읽는다
+        public Vector2 HeldPosition => line.HeldCenter; // 든 물고기의 몸 가운데. FishSeller가 여기서 동전을 튀긴다
         public float Durability => durability; // 든 물고기에 남은 내구도
 
         public bool HasStored => storedFish != null; // 쟁여둔 물고기가 있는지. GameHud가 읽는다
