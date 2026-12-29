@@ -17,17 +17,32 @@ namespace Fishwing.UI
         private const float NumberGap = 12f; // 숫자와 COMBO 사이
         private const string ComboWord = "<size=92>C</size><size=82>O</size><size=70>M</size><size=62>B</size><size=54>O</size>"; // 그림처럼 뒤로 갈수록 작아지는 글자
 
-        private static readonly Color OutlineColor = new Color(0.45f, 0.14f, 0.55f); // 테두리 보라색. 그림의 글자색
-        private static readonly Color HotOutlineColor = new Color(0.38f, 0.02f, 0.08f); // 콤보가 가장 높을 때 테두리. 붉은 글자와 구분되게 훨씬 어둡게
-        private static readonly Color WarmColor = new Color(1f, 0.68f, 0.3f); // 콤보가 중간일 때 숫자와 COMBO의 색
-        private static readonly Color HotColor = new Color(1f, 0.22f, 0.12f); // 콤보가 가장 높을 때 숫자와 COMBO의 색
+        private const float ColorSpeed = 2.5f; // 색이 바뀌는 빠르기. 1초에 전체 색의 몇 배를 지나가는지
+        private static readonly Color OutlineColor = Color.white; // 글자와 바의 외곽선
+        private static readonly Color RimColor = new Color(0.12f, 0.1f, 0.25f); // 흰 외곽선 바깥의 가는 선. 없으면 흰색이 밝은 하늘에 묻힌다
+        private static readonly Color BuffColor = new Color(0.16f, 0.12f, 0.34f); // 버프 글자색. 작은 글자라 흰 외곽선 안에서 가장 잘 읽히는 어두운 색
+
+        // 콤보가 오를수록 차례로 지나가는 숫자와 COMBO의 색
+        private static readonly Color[] HeatColors =
+        {
+            new Color(0.55f, 0.2f, 0.85f), // 보라
+            new Color(0.17f, 0.18f, 0.6f), // 남색
+            new Color(0.1f, 0.35f, 0.95f), // 파랑
+            new Color(0.2f, 0.7f, 1f), // 하늘
+            new Color(0f, 0.72f, 0.68f), // 청록
+            new Color(0.5f, 0.85f, 0.15f), // 연두
+            new Color(1f, 0.82f, 0f), // 노랑
+            new Color(1f, 0.5f, 0f), // 주황
+            new Color(0.95f, 0.1f, 0.1f), // 빨강
+        };
 
         private Font font; // 글자를 만들 때 쓰는 글꼴
         private Text number; // 콤보 숫자
         private Text word; // COMBO 글자
         private Text title; // 콤보 명
         private Text buff; // 버프 내용
-        private Outline[] outlines; // 글자들의 테두리. SetHeat이 색을 바꾼다
+        private float heat; // 지금 색의 자리(0 = 보라, 1 = 빨강)
+        private float targetHeat; // 바뀌어 갈 색의 자리
 
         public RectTransform FloatNode { get; private set; } // 떠다니는 부분. 판 전체
         public RectTransform PopNode { get; private set; } // 커졌다 작아지는 부분. 판 전체
@@ -85,7 +100,10 @@ namespace Fishwing.UI
             title.rectTransform.anchoredPosition = new Vector2(LeftEdge, -42f);
             buff = NewText("Buff", tilted, 28, 2.5f, false);
             buff.rectTransform.anchoredPosition = new Vector2(LeftEdge, -86f);
-            outlines = tilted.GetComponentsInChildren<Outline>();
+            buff.color = BuffColor;
+            AddOutline(number, RimColor, 1.5f);
+            AddOutline(word, RimColor, 1.5f);
+            number.color = word.color = HeatColor(0f);
         }
         #endregion
 
@@ -106,20 +124,34 @@ namespace Fishwing.UI
         }
         #endregion
 
-        #region SetHeat - 붉게 물들이기
+        #region SetHeat - 다음 색 정하기
         /// <summary>
-        /// 콤보가 높은 정도(heat, 0~1)만큼 숫자와 COMBO를 흰색에서 주황색을 거쳐 붉은색으로, 테두리를 보라색에서 검붉은색으로 바꾼다. 콤보가 오를 때마다 ComboHud.Show가 호출한다.
-        /// 주황색을 거치는 이유: 흰색에서 바로 붉은색으로 가면 중간이 분홍색이 되어, 뜨겁게 달아오르는 느낌이 안 난다.
-        /// 콤보 명과 버프의 글자색은 그대로 둔다. 이유: 콤보 명의 색은 종류를 나타내고, 작은 버프 글자는 붉어지면 읽기 어렵다.
+        /// 숫자와 COMBO가 바뀌어 갈 색을 정한다. value 0은 보라, 1은 빨강이다. 콤보가 오를 때마다 ComboHud.Show가 호출하고, 실제로 바꾸는 것은 Update다.
         /// </summary>
-        public void SetHeat(float heat)
+        public void SetHeat(float value) => targetHeat = value;
+        #endregion
+
+        #region Update - 색 물들이기
+        /// <summary>
+        /// 지금 색에서 정해진 색까지 사이의 색을 모두 지나가며 바꾼다. Unity가 매 프레임 호출한다.
+        /// 바로 바꾸지 않는 이유: 다섯 콤보 만에 아홉 색을 지나야 해서, 바로 바꾸면 남색이나 하늘색을 건너뛴다.
+        /// </summary>
+        private void Update()
         {
-            number.color = word.color = heat < 0.5f
-                ? Color.Lerp(Color.white, WarmColor, heat * 2f) // 앞 절반: 흰색에서 주황색으로
-                : Color.Lerp(WarmColor, HotColor, heat * 2f - 1f); // 뒤 절반: 주황색에서 붉은색으로
-            Color edge = Color.Lerp(OutlineColor, HotOutlineColor, heat); // 이번 테두리 색
-            foreach (Outline outline in outlines) outline.effectColor = edge;
-            Bar.FrameColor = edge; // 바는 매 프레임 다시 그려져서 색만 넣으면 된다
+            heat = Mathf.MoveTowards(heat, targetHeat, ColorSpeed * Time.unscaledDeltaTime);
+            number.color = word.color = HeatColor(heat);
+        }
+        #endregion
+
+        #region HeatColor - 정도에 맞는 색 구하기
+        /// <summary>
+        /// value(0~1)가 색 목록의 어디쯤인지 찾아 앞뒤 두 색을 섞어 돌려준다. Update가 호출한다.
+        /// </summary>
+        private static Color HeatColor(float value)
+        {
+            float place = Mathf.Clamp01(value) * (HeatColors.Length - 1); // 목록에서의 자리. 2.5면 2번과 3번의 가운데
+            int from = Mathf.Min((int)place, HeatColors.Length - 2); // 앞쪽 색의 번호. 끝에서 목록을 넘지 않게
+            return Color.Lerp(HeatColors[from], HeatColors[from + 1], place - from);
         }
         #endregion
 
@@ -149,7 +181,7 @@ namespace Fishwing.UI
 
         #region NewText - 글자 만들기
         /// <summary>
-        /// 흰 글자에 보라색 테두리를 두른 Text를 만든다. fromBottom이면 아래쪽, 아니면 위쪽을 기준으로 놓는다. Build가 호출한다.
+        /// 하얀 외곽선을 두른 Text를 만든다. fromBottom이면 아래쪽, 아니면 위쪽을 기준으로 놓는다. Build가 호출한다.
         /// alignByGeometry를 켜는 이유: 글꼴의 위아래 빈 공간을 빼고 글자의 실제 모양으로 맞춰야 바와의 간격이 정확하다.
         /// Overflow로 두는 이유: 글자가 상자보다 커도 잘리거나 사라지지 않는다.
         /// </summary>
@@ -165,12 +197,22 @@ namespace Fishwing.UI
             text.alignByGeometry = true;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.color = Color.white;
             text.raycastTarget = false; // 보여 주기만 하는 UI라 마우스 클릭을 가로막으면 안 된다
-            Outline border = rect.gameObject.AddComponent<Outline>();
-            border.effectColor = OutlineColor;
-            border.effectDistance = new Vector2(outline, outline);
+            AddOutline(text, OutlineColor, outline);
             return text;
+        }
+        #endregion
+
+        #region AddOutline - 외곽선 두르기
+        /// <summary>
+        /// 글자에 외곽선을 한 겹 두른다. NewText가 흰 선을, Build가 숫자와 COMBO에 가는 어두운 선을 더 두를 때 호출한다.
+        /// 두 번 붙이면 나중 것이 먼저 것의 바깥을 두른다. 이유: Outline은 앞에서 그려진 모양 전체를 복사해 뒤에 깐다.
+        /// </summary>
+        private static void AddOutline(Text text, Color lineColor, float distance)
+        {
+            Outline line = text.gameObject.AddComponent<Outline>();
+            line.effectColor = lineColor;
+            line.effectDistance = new Vector2(distance, distance);
         }
         #endregion
 

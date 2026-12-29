@@ -36,6 +36,10 @@ namespace Fishwing.UI
         [Tooltip("바가 떨리는 거리")]
         [SerializeField, Min(0f)] private float shakeDistance = 5f; // 바 높이(약 30)보다 훨씬 작아야 남은 길이가 읽힌다
 
+        [Header("색")]
+        [Tooltip("이 콤보에서 숫자와 COMBO가 빨강이 된다. 1콤보는 보라이고 그 사이의 색을 차례로 지난다. 클수록 천천히 바뀐다")]
+        [SerializeField, Min(2)] private int redCombo = 5; // 폭죽이 최대가 되는 콤보(10)의 절반. 금방 달아오르게
+
         [Header("폭죽")]
         [Tooltip("콤보가 오를 때마다 터지는 폭죽 수. x = 1콤보, y = 콤보가 가장 높을 때")]
         [SerializeField] private Vector2 burstCount = new Vector2(3f, 6f); // 둘레 세 곳에서 시작해 온 둘레로
@@ -45,6 +49,8 @@ namespace Fishwing.UI
         [SerializeField] private Vector2 burstSize = new Vector2(1f, 2.2f); // 처음에는 작게, 나중에는 불꽃놀이처럼
 
         [Header("도는 물")]
+        [Tooltip("이 콤보에서 물이 가장 빠르고 거세진다. 클수록 천천히 빨라진다")]
+        [SerializeField, Min(2)] private int stormCombo = 5; // 색과 함께 최대가 되게
         [Tooltip("물이 도는 속도(도/초). x = 1콤보, y = 콤보가 가장 높을 때. 음수면 반대로 돈다")]
         [SerializeField] private Vector2 waterSpeed = new Vector2(110f, 400f); // 한 바퀴에 3초쯤에서 1초 안쪽까지
         [Tooltip("콤보가 가장 높을 때 물이 거세지는 정도. 0 = 늘 잔잔함, 1 = 굵게 출렁이고 물방울이 많이 튐")]
@@ -93,7 +99,7 @@ namespace Fishwing.UI
 
         #region Show - 콤보 보여 주기
         /// <summary>
-        /// 콤보 숫자, 콤보 명(title), 버프 내용(buff)을 바꾸고 판 전체를 커졌다 작아지게 하고 폭죽을 터뜨린다. heat(0~1)가 클수록 글자가 붉고, 폭죽이 크고, 물이 거세다. 콤보가 오를 때마다 ComboCounter가 호출한다.
+        /// 콤보 숫자, 콤보 명(title), 버프 내용(buff)을 바꾸고 판 전체를 커졌다 작아지게 하고 폭죽을 터뜨린다. 글자색과 물은 콤보 수(redCombo, stormCombo)로, 폭죽 크기는 heat(0~1)으로 정한다. 콤보가 오를 때마다 ComboCounter가 호출한다.
         /// 판이 없으면 새로 만든다. 이유: 튀는 중인 옛 판을 다시 쓰면 날아가던 글자가 갑자기 돌아온다. 새로 만들면 옛 글자가 떨어지는 위에 새 콤보가 뜬다.
         /// </summary>
         public void Show(int count, string title, Color titleColor, string buff, float heat)
@@ -105,8 +111,9 @@ namespace Fishwing.UI
                 ComboHudMotion.Float(board.FloatNode, floatDistance, floatAngle);
             }
             board.SetTexts(count, title, titleColor, buff);
-            board.SetHeat(heat);
-            board.Water.SetFlow(Mathf.Lerp(waterSpeed.x, waterSpeed.y, heat), waterPower * heat);
+            board.SetHeat(Mathf.InverseLerp(1f, redCombo, count));
+            float storm = Mathf.InverseLerp(1f, stormCombo, count); // 물이 거센 정도(0~1)
+            board.Water.SetFlow(Mathf.Lerp(waterSpeed.x, waterSpeed.y, storm), waterPower * storm);
             board.Sparks.Burst(Mathf.RoundToInt(Mathf.Lerp(burstCount.x, burstCount.y, heat)), Mathf.RoundToInt(Mathf.Lerp(sparkCount.x, sparkCount.y, heat)), Mathf.Lerp(burstSize.x, burstSize.y, heat));
             ComboHudMotion.Pop(board.PopNode, popScale, popTime);
         }

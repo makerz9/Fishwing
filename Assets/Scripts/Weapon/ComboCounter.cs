@@ -66,13 +66,13 @@ namespace Fishwing.Weapon
         [Header("표시")]
         [Tooltip("콤보 UI를 보여 준다. 자리와 움직임은 ComboHud에서 바꾼다")]
         [SerializeField] private bool showLabel = true; // 언제 끊기는지 보여야 이어 갈 마음이 든다
-        [Tooltip("이 콤보에서 연출이 가장 화려해진다. 콤보 UI의 붉은색, 폭죽, 물과 때릴 때의 불꽃, 흔들림이 모두 여기까지 점점 커진다")]
+        [Tooltip("이 콤보에서 연출이 가장 화려해진다. 콤보 UI의 폭죽과 때릴 때의 불꽃, 흔들림이 여기까지 점점 커진다. 글자색과 물은 ComboHud에서 따로 정한다")]
         [SerializeField, Min(2)] private int heatCount = 10; // 물고기 한 마리를 잡는 동안 닿을 만하면서도 바로 끝나지 않게
 
         private const float SameAttackTime = 0.15f; // 이 시간(초) 안에 이어서 맞은 것은 한 번의 공격으로 본다. 한 대상이 다시 맞기까지의 시간(hitGap 0.2)보다 짧아야 진짜 다음 공격을 놓치지 않는다
         private const float SkillMemory = 0.3f; // 스킬이 끝난 뒤에도 이 시간(초) 동안은 그 스킬로 때린 것으로 본다. 남은 힘으로 스친 것까지 휘두르기로 치면 스킬 하나로 저절로 믹스 공격이 된다
         private static readonly string[] KindNames = { "연속 공격", "공중 공격", "믹스 공격" }; // 화면에 띄울 콤보 명. ComboKind 순서와 같다
-        private static readonly Color[] KindColors = { Color.white, new Color(0.55f, 0.92f, 1f), new Color(1f, 0.85f, 0.25f) }; // 콤보 명의 색. 읽지 않아도 종류가 구분되게
+        private static readonly Color[] KindColors = { new Color(0.45f, 0.14f, 0.6f), new Color(0.05f, 0.42f, 0.85f), new Color(0.88f, 0.3f, 0f) }; // 콤보 명의 색(보라, 파랑, 주황). 읽지 않아도 종류가 구분되고, 흰 외곽선 안에서 읽히게 진한 색으로
 
         private PlayerArmAim arm; // 팔 힘을 올려 줄 팔. FishingLine이 찾은 것을 쓴다
         private PlayerCharacter character; // SP를 돌려받을 캐릭터(피아, 원양, 부부). 안 붙어 있으면 null
