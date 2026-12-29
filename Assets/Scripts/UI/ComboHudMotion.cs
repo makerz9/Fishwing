@@ -7,7 +7,7 @@ namespace Fishwing.UI
 {
     /// <summary>
     /// 콤보 UI의 움직임 모음: 둥둥 떠다니기(Float), 커졌다 작아지기(Pop), 바 떨림(StartShake), 물 사라지기(Vanish). ComboHud가 부른다.
-    /// DOTween을 쓰는 코드는 모두 이 파일에 있다. DOTween은 저장소에 없고 PC마다 설치하므로, 설치되지 않은 PC에서도 게임이 켜지게 #if DOTWEEN으로 감쌌다.
+    /// 콤보 UI에서 DOTween을 쓰는 코드는 모두 이 파일에 있다. DOTween은 저장소에 없고 PC마다 설치하므로, 설치되지 않은 PC에서도 게임이 켜지게 #if DOTWEEN으로 감쌌다.
     /// DOTWEEN은 DOTween을 설치하고 Setup을 누르면 저절로 생기는 표시다. 없으면 콤보 UI는 떠다니거나 커지거나 떨리지 않는다.
     /// SetUpdate(true)를 쓰는 이유: 맞는 순간의 멈칫함(HitFeedback)이 게임 시간을 멈춰도 UI는 움직여야 끊겨 보이지 않는다.
     /// SetLink를 쓰는 이유: 씬이 바뀌어 오브젝트가 사라지면 트윈도 같이 끝나야, 없는 오브젝트를 움직이려다 오류가 나지 않는다.

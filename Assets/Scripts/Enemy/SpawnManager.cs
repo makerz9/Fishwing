@@ -65,7 +65,7 @@ namespace Fishwing.Enemy
         /// </summary>
         private void Update()
         {
-            alive.RemoveAll(m => m == null); // 죽어서 Destroy된 몬스터는 null로 보인다
+            alive.RemoveAll(m => m == null || !m.activeSelf); // 죽어서 Destroy된 몬스터는 null로 보인다. 쟁여둔 물고기(꺼진 오브젝트)도 빼야 쟁여둔 만큼 적이 덜 나오지 않는다
             if (maxAlive > 0 && alive.Count >= maxAlive) return;
             timeLeft -= Time.deltaTime;
             if (timeLeft > 0f) return;
