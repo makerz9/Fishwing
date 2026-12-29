@@ -17,7 +17,7 @@ namespace Fishwing.Weapon
 
     /// <summary>
     /// 콤보를 세고, 이어서 때리면 SP를 돌려주고 팔 힘과 데미지를 올려 주는 기능. 쉬지 않고 이어서 때리도록 유도한다.
-    /// - 콤보: 맞힌 뒤 comboTime(2초) 안에 또 맞히면 1씩 오르고, 시간이 지나면 0으로 돌아간다. 팔 힘과 데미지 배율은 두 번째 타격부터 붙는다.
+    /// - 콤보: 맞힌 뒤 comboTime(2초) 안에 또 맞히면 1씩 오르고, 시간이 지나면 0으로 돌아간다. 버프(SP, 팔 힘, 데미지)는 모두 buffCombo(3)번째 타격부터 붙는다.
     /// - 종류(ComboKind): 연속 공격, 공중 공격, 믹스 공격. 공중 공격이 가장 우선이다. 다른 공격으로 바꿔 가며 이으면 SP를 더 많이 받는다.
     /// - SP 회복: 콤보가 오를 때마다 SP를 돌려준다(PlayerCharacter.RestoreSP). 스킬을 또 쓸 수 있어서 스킬과 휘두르기가 끊기지 않고 이어진다.
     /// - 데미지: 콤보가 오를 때마다 데미지 배율에 damagePerCombo를 더한다. 0이면 올리지 않는다.
@@ -34,6 +34,8 @@ namespace Fishwing.Weapon
         [Header("콤보")]
         [Tooltip("맞힌 뒤 이 시간(초) 안에 또 맞혀야 콤보가 이어진다")]
         [SerializeField, Min(0.1f)] private float comboTime = 2f; // 기획 값. 짧을수록 쉬지 않고 때려야 한다
+        [Tooltip("이 콤보부터 버프(SP 회복, 팔 힘, 데미지 배율, 공중 데미지)를 준다. 1 = 첫 타격부터")]
+        [SerializeField, Min(1)] private int buffCombo = 3; // 첫 타격부터 주면 이어 치지 않아도 보상을 받아 너무 쉽다
         [Tooltip("같은 공격으로 콤보가 1 오를 때마다 돌려받는 SP. 0 = 회복 없음")]
         [SerializeField, Min(0f)] private float spPerCombo = 2.5f; // 5였을 때는 SP가 거의 닳지 않아 스킬을 끝없이 쓸 수 있었다
         [Tooltip("바로 앞과 다른 공격으로 이었을 때 대신 돌려받는 SP. 공중 공격이어도 공격을 바꿨으면 이만큼 받는다")]
@@ -153,7 +155,7 @@ namespace Fishwing.Weapon
             lastAttack = Attack;
             sinceRaise = 0f;
             SetCount(next);
-            float sp = mixed ? spPerMix : spPerCombo; // 이번에 돌려받을 SP. 종류가 아니라 공격을 바꿨는지로 정해서, 공중에서 섞어도 손해가 없다
+            float sp = next < buffCombo ? 0f : mixed ? spPerMix : spPerCombo; // 이번에 돌려받을 SP. 아직 buffCombo 전이면 0이다. 종류가 아니라 공격을 바꿨는지로 정해서, 공중에서 섞어도 손해가 없다
             if (character != null) character.RestoreSP(sp);
             if (hud != null) hud.Show(Count, KindNames[(int)kind], KindColors[(int)kind], BuffText(sp, airHits), Heat);
         }
@@ -174,7 +176,7 @@ namespace Fishwing.Weapon
         #region BuffText - 버프 내용 쓰기
         /// <summary>
         /// 이번 타격으로 받은 것을 한 줄로 쓴다. 예: "+5 SP  팔 힘 +30%  데미지 +5". Register가 콤보 UI에 넘길 때 호출한다.
-        /// 0인 것은 빼는 이유: 받지 않은 버프까지 적으면 무엇을 받았는지 한눈에 안 들어온다.
+        /// 0인 것은 빼는 이유: 받지 않은 버프까지 적으면 무엇을 받았는지 한눈에 안 들어온다. buffCombo 전에는 모두 0이라 빈 줄이다.
         /// </summary>
         private string BuffText(float sp, int airHits)
         {
@@ -200,17 +202,17 @@ namespace Fishwing.Weapon
         #region AirDamage - 공중콤보 데미지
         /// <summary>
         /// 땅에 닿기 전까지 이미 launchHits번 맞은 대상을 또 때릴 때 더할 고정 데미지. WeightHitter의 Hit이 호출한다.
-        /// 0번이면(땅에 있거나 스스로 뛰어오른 적) 0, 1번이면 5, 2번이면 10이다. 이유: 첫 타격은 띄우는 것이고, 그 다음부터가 공중콤보다.
+        /// 0번이면(땅에 있거나 스스로 뛰어오른 적) 0, 1번이면 5, 2번이면 10이다. 이유: 첫 타격은 띄우는 것이고, 그 다음부터가 공중콤보다. 콤보가 buffCombo보다 낮으면 언제나 0이다.
         /// </summary>
-        public float AirDamage(int launchHits) => Mathf.Min(launchHits * airDamagePerHit, maxAirDamage);
+        public float AirDamage(int launchHits) => NextCount < buffCombo ? 0f : Mathf.Min(launchHits * airDamagePerHit, maxAirDamage);
         #endregion
 
         #region Bonus - 콤보 보너스 계산
         /// <summary>
         /// count 콤보일 때의 보너스를 max까지만 구한다. 데미지(NextDamageRatio)와 팔 힘(SetCount)이 같이 쓴다.
-        /// 첫 타격을 빼는 이유: 아직 이어서 때린 것이 아니므로 보너스가 없어야 한다.
+        /// buffCombo부터 한 단계씩 세는 이유: 3콤보에서 갑자기 세 단계가 한꺼번에 붙지 않고 +10%부터 시작한다.
         /// </summary>
-        private static float Bonus(int count, float perCombo, float max) => Mathf.Min(Mathf.Max(0, count - 1) * perCombo, max);
+        private float Bonus(int count, float perCombo, float max) => Mathf.Min(Mathf.Max(0, count - buffCombo + 1) * perCombo, max);
         #endregion
 
         #region SetCount - 콤보 바꾸기
