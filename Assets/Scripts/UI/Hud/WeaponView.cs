@@ -1,5 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
+#if DOTWEEN
+using DG.Tweening;
+#endif
 
 namespace Fishwing.UI
 {
@@ -16,6 +19,9 @@ namespace Fishwing.UI
         private static readonly Vector2 StoredPlace = new Vector2(-75f, 207f); // 쟁여둔 생선 동그라미 가운데까지. 무기의 오른쪽 위 뒤
 
         private const float SwapTime = 0.3f; // 두 칸이 자리를 바꾸는 시간(초). 도는 길이 눈에 보일 만큼은 길어야 한다. 무기는 누른 순간 이미 바뀌어서 기다리지 않아도 된다
+#if DOTWEEN
+        private const Ease SwapEase = Ease.InOutSine; // 빨라지고 느려지는 모양. 천천히 출발해 부드럽게 도착한다
+#endif
         private const float SwapBulge = 66f; // 돌 때 위아래로 벌어지는 거리. 두 반지름의 합(약 123)의 절반보다 커야 한가운데에서 서로 떨어진다
         private const float StoredSize = 0.92f; // 쟁여둔 동그라미의 크기. 무기 동그라미의 몇 배인지
         private const float StoredIconSize = 0.8f; // 쟁여둔 그림의 크기. 무기 그림의 몇 배인지
@@ -23,7 +29,6 @@ namespace Fishwing.UI
         private HudPanel weaponCircle, storedCircle; // 자리를 바꾸는 연출에서 움직일 두 동그라미
         private Graphic[] fading; // 연출 동안 비웠다가 서서히 나타날 글자와 게이지
         private bool storedInFront; // 지금 쟁여둔 동그라미를 무기보다 앞에 그리는지. 연출의 앞 절반에만 true
-        private float swapLeft; // 연출이 끝날 때까지 남은 시간(초)
         private Image icon; // 든 물고기 그림
         private Text emptyText; // 그림이 없을 때 보여 줄 글자
         private Text title; // 무기 이름
@@ -89,30 +94,26 @@ namespace Fishwing.UI
         }
         #endregion
 
-        #region PlaySwap / Update / Pose - 자리 바꾸는 연출
+        #region PlaySwap / Pose - 자리 바꾸는 연출
         /// <summary>
         /// 들고 있던 칸은 위로, 쟁여둔 칸은 아래로 돌아 서로의 자리로 가게 한다. GameHud가 교체된 순간 호출한다.
         /// 여기서 첫 자세(Pose)를 바로 잡는 이유: 같은 프레임에 두 칸의 그림이 먼저 바뀐다. 동그라미도 같이 옮겨 놓아야 그림이 제자리에서 휙 바뀌지 않고 원래 있던 곳에서 출발한다.
+        /// 시간은 DOTween이 잰다. DOVirtual.Float가 0에서 1로 가는 숫자를 매 프레임 Pose에 넘긴다. 자리, 크기, 색을 따로 트윈하지 않는 이유: 숫자 하나로 움직여야 모두 같은 순간에 맞아떨어진다.
+        /// SetUpdate(true)는 맞는 순간의 멈칫함에도 끊기지 않게, SetLink는 씬이 바뀌어 이 UI가 사라지면 같이 멈추게 한다.
         /// </summary>
         public void PlaySwap()
         {
-            swapLeft = SwapTime;
             Pose(0f);
+#if DOTWEEN
+            DOTween.Kill(this); // 연달아 누르면 앞의 연출을 멈추고 처음부터 다시 돈다. 둘이 같이 돌면 자리가 떨린다
+            DOVirtual.Float(0f, 1f, SwapTime, Pose).SetEase(SwapEase).SetUpdate(true).SetId(this).SetLink(gameObject);
+#else
+            Pose(1f); // DOTween이 설치되지 않은 PC에서는 움직임 없이 바로 바뀐 모습만 보여 준다
+#endif
         }
 
         /// <summary>
-        /// 연출이 남아 있으면 시간을 줄이고 그만큼 돌린다. Unity가 매 프레임 호출한다. 맞는 순간의 멈칫함에도 끊기지 않게 unscaled 시간을 쓴다.
-        /// SmoothStep을 쓰는 이유: 같은 빠르기로 가다 딱 멈추는 것보다 부드럽게 도착한다.
-        /// </summary>
-        private void Update()
-        {
-            if (swapLeft <= 0f) return;
-            swapLeft = Mathf.Max(0f, swapLeft - Time.unscaledDeltaTime);
-            Pose(Mathf.SmoothStep(0f, 1f, 1f - swapLeft / SwapTime));
-        }
-
-        /// <summary>
-        /// 연출이 done(0 = 막 바뀜, 1 = 끝)만큼 진행된 모습으로 두 동그라미의 자리, 크기, 색을 정한다. PlaySwap과 Update가 호출한다.
+        /// 연출이 done(0 = 막 바뀜, 1 = 끝)만큼 진행된 모습으로 두 동그라미의 자리, 크기, 색을 정한다. PlaySwap이 처음에 한 번, 그 뒤로는 DOTween이 매 프레임 호출한다.
         /// 자리: 두 칸의 한가운데를 중심으로 시계 방향으로 반 바퀴 돈다. 일직선으로 가면 두 동그라미가 겹친 채 지나가서 바뀐 것이 안 보인다.
         /// 색과 크기: 떠난 칸의 모습에서 도착할 칸의 모습으로 서서히 바뀐다. 이제 무기인 쪽은 쟁여둔 칸의 옅은 색에서 시작해 짙어진다.
         /// 앞뒤: 가장 멀리 떨어진 절반에서 바꾼다. 이유: 겹쳐 있을 때 바꾸면 앞뒤가 뒤집히는 것이 눈에 띈다.
