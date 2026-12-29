@@ -115,6 +115,7 @@ namespace Fishwing.Weapon
             slots = GetComponent<MaceSkillSlots>();
             hitter.Struck += OnStruck;
             line.Bumped += OnBumped;
+            airLeapsLeft = airLeaps;
         }
         #endregion
 
@@ -146,7 +147,8 @@ namespace Fishwing.Weapon
 
         #region Unequip - 물고기 놓기
         /// <summary>
-        /// 능력이 바꿔 둔 값을 모두 되돌린다. FishingCatch.Release와 Equip이 호출한다.
+        /// 능력이 바꿔 둔 값을 모두 되돌린다. FishingCatch.PutDown과 Equip이 호출한다.
+        /// 날치의 남은 비행 횟수와 대기 시간은 되돌리지 않는다. 이유: 되돌리면 공중에서 날치를 쟁여뒀다 꺼낼 때마다 다시 날 수 있어 끝없이 날아간다.
         /// </summary>
         public void Unequip()
         {
@@ -157,8 +159,6 @@ namespace Fishwing.Weapon
             bumped = touchingTerrain = false;
             terrainShockLeft = 0f;
             swinging = false;
-            leapCooldownLeft = 0f;
-            airLeapsLeft = airLeaps;
             hitter.BonusDamage = 0f;
             hitter.DamageRatio = 1f;
             line.SetSwingBoost(1f);
@@ -184,12 +184,14 @@ namespace Fishwing.Weapon
         /// </summary>
         private void LateUpdate()
         {
+            leapCooldownLeft -= Time.deltaTime; // 날치를 들지 않은 동안에도 흘러야 다시 꺼냈을 때 멈춰 있지 않다
+            if (player != null && player.IsGrounded) airLeapsLeft = airLeaps;
             if (data == null) return;
             bool exploded = Has(FishAbility.Swell) && UpdateSwell(Time.deltaTime); // 이번 프레임에 복어가 터졌는지
             if (Has(FishAbility.AlwaysShock)) UpdateHammer(Time.deltaTime);
             else if (strikes > 0 && !exploded) TryShock();
             strikes = 0;
-            if (Has(FishAbility.SwingLeap)) UpdateLeap(Time.deltaTime);
+            if (Has(FishAbility.SwingLeap)) UpdateLeap();
         }
         #endregion
 
@@ -294,11 +296,9 @@ namespace Fishwing.Weapon
         /// 넘는 순간에만 보는 이유: 빠른 동안 계속 날리면 원을 그리는 찌를 따라 플레이어도 빙빙 돈다.
         /// 속도만 보지 않고 휘두르는 중(IsSwungFast)이거나 스킬 중인지도 본다. 떨어지거나 맞아서 찌가 끌려온 것은 휘두른 것이 아니다.
         /// </summary>
-        private void UpdateLeap(float dt)
+        private void UpdateLeap()
         {
             if (player == null) return;
-            leapCooldownLeft -= dt;
-            if (player.IsGrounded) airLeapsLeft = airLeaps;
             bool swing = line.IsSwungFast || (slots != null && slots.IsActive); // 플레이어가 일부러 휘두른 것인지
             bool fast = swing && line.Speed >= leapSwingSpeed; // 지금 날아갈 만큼 빠른지
             bool started = fast && !swinging; // 이번 프레임에 막 빨라졌는지

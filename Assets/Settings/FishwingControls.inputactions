@@ -42,6 +42,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "StashFish",
+                    "type": "Button",
+                    "id": "5c1f0e62-7b0d-4a86-9d53-2e8f4b7a91c4",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Skill1",
                     "type": "Button",
                     "id": "a9e559c8-96d4-4d46-bf5b-b9bc62909c74",
@@ -187,6 +196,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Interact",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e3a7d940-16cb-4f28-8b75-c09d6f1e2a58",
+                    "path": "<Keyboard>/q",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "StashFish",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

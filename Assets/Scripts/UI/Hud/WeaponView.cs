@@ -5,7 +5,7 @@ namespace Fishwing.UI
 {
     /// <summary>
     /// 화면 오른쪽 아래의 무기 표시: 든 물고기의 그림과 이름, 둘레의 내구도 게이지, 그 뒤에 겹쳐 놓은 쟁여둔 생선 칸.
-    /// GameHud가 만들고(Create) 든 물고기의 값을 넣는다(Show). 쟁여두기 기능은 아직 없어서 칸은 비어 있고, 기능이 생기면 SetStored로 그림을 넣는다.
+    /// GameHud가 만들고(Create) 든 물고기의 값을 넣는다(Show). 쟁여둔 생선은 SetStored로 넣는다.
     /// </summary>
     public class WeaponView : MonoBehaviour
     {
@@ -42,6 +42,7 @@ namespace Fishwing.UI
             view.arc.raycastTarget = false;
             view.storedIcon = HudParts.NewImage("Icon", stored.transform, Vector2.one * IconSize * 0.8f);
             view.storedEmpty = HudParts.NewText("Empty", stored.transform, HudParts.Middle, new Vector2(12f, 14f), new Vector2(80f, 28f), 20, "빈 칸"); // 무기에 가리지 않게 오른쪽 위로
+            HudParts.NewText("Key", stored.transform, HudParts.Middle, new Vector2(30f, 40f), new Vector2(24f, 22f), 18, "Q").color = HudParts.Exp; // 누를 키. 스킬 칸의 키와 같은 색
             view.icon = HudParts.NewImage("Icon", weapon.transform, Vector2.one * IconSize);
             view.emptyText = HudParts.NewText("Empty", weapon.transform, HudParts.Middle, Vector2.zero, new Vector2(100f, 34f), 26, "");
             view.title = HudParts.NewBareText("WeaponName", parent, HudParts.BottomRight, new Vector2(-198f, 238f), new Vector2(112f, 34f), 28);
@@ -77,9 +78,13 @@ namespace Fishwing.UI
 
         #region SetStored - 쟁여둔 생선 보여 주기
         /// <summary>
-        /// 쟁여둔 생선의 그림을 넣는다. null이면 "빈 칸"으로 돌아간다. 쟁여두기 기능이 생기면 GameHud.SetStoredFish를 거쳐 호출된다.
+        /// 쟁여둔 생선의 그림을 넣는다. 쟁여둔 것이 없으면(has가 false) "빈 칸", 있는데 그림이 없으면 "생선"이라고 적는다. GameHud가 매 프레임 호출한다.
         /// </summary>
-        public void SetStored(Sprite sprite) => storedEmpty.enabled = !HudParts.SetSprite(storedIcon, sprite);
+        public void SetStored(bool has, Sprite sprite)
+        {
+            storedEmpty.enabled = !HudParts.SetSprite(storedIcon, sprite);
+            storedEmpty.text = has ? "생선" : "빈 칸"; // 같은 글자를 다시 넣으면 Text가 무시해서 매 프레임 불러도 느려지지 않는다
+        }
         #endregion
     }
 }

@@ -10,7 +10,7 @@ namespace Fishwing.UI
     /// 콤보는 ComboHud, 메뉴 버튼과 메뉴 창은 PauseMenu가 따로 맡는다. 이유: 콤보 판은 요소를 튀기고, 메뉴는 클릭을 받아야 해서 하는 일이 다르다.
     /// 값은 각 기능(PlayerCharacter, Wallet, MaceSkillSlots, FishingCatch)에서 읽기만 한다. 그 스크립트들은 이 UI를 몰라도 된다.
     /// 플레이어(PlayerCharacter)가 시작할 때 Open으로 연다. 씬에 없으면 스스로 만들어진다. Inspector 값을 저장하려면 빈 오브젝트에 이 컴포넌트를 직접 붙인다.
-    /// 레벨과 EXP, 퀘스트, 쟁여둔 생선, R 스킬은 아직 기능이 없어 빈 모습만 보여 준다. 기능이 생기면 SetExp, SetQuest, SetStoredFish로 넣는다.
+    /// 레벨과 EXP, 퀘스트, R 스킬은 아직 기능이 없어 빈 모습만 보여 준다. 기능이 생기면 SetExp, SetQuest로 넣는다.
     /// </summary>
     [RequireComponent(typeof(Canvas), typeof(CanvasScaler))]
     public class GameHud : MonoBehaviour
@@ -22,7 +22,7 @@ namespace Fishwing.UI
         private const int Sorting = 5; // 그리는 순서. 콤보 UI(10)와 메뉴(20)보다 뒤
 
         private PlayerCharacter player; // HP, SP, 골드, 초상화를 읽는 곳
-        private FishingCatch fishing; // 든 물고기와 내구도를 읽는 곳
+        private FishingCatch fishing; // 든 물고기와 내구도, 쟁여둔 물고기를 읽는 곳
         private MaceSkillSlots skills; // 스킬 칸과 재사용 시간을 읽는 곳
 
         private Text coinText; // 골드 숫자
@@ -189,10 +189,12 @@ namespace Fishwing.UI
 
         #region ShowWeapon - 무기 채우기
         /// <summary>
-        /// 든 물고기의 이름, 그림, 내구도를 보여 준다. 복어는 이름 뒤에 부푼 단계가 붙는다. Update가 호출한다.
+        /// 쟁여둔 물고기의 그림과, 든 물고기의 이름, 그림, 내구도를 보여 준다. 복어는 이름 뒤에 부푼 단계가 붙는다. Update가 호출한다.
         /// </summary>
         private void ShowWeapon()
         {
+            var stored = fishing != null ? fishing.StoredData : null; // 쟁여둔 물고기의 표. 없으면 null
+            weapon.SetStored(fishing != null && fishing.HasStored, stored != null ? stored.Image : null);
             if (fishing == null || !fishing.HasFish)
             {
                 weapon.Show(null, null, 0f, 0f);
@@ -203,7 +205,7 @@ namespace Fishwing.UI
         }
         #endregion
 
-        #region SetExp / SetQuest / SetStoredFish - 아직 없는 기능의 자리
+        #region SetExp / SetQuest - 아직 없는 기능의 자리
         /// <summary>
         /// 레벨과 경험치를 보여 준다. 경험치 기능이 생기면 그쪽에서 호출한다. 지금은 BuildStatus가 레벨 1로 한 번 부른다.
         /// </summary>
@@ -217,11 +219,6 @@ namespace Fishwing.UI
         /// 퀘스트 내용을 적는다. null이면 없다고 적는다. 퀘스트 기능이 생기면 그쪽에서 호출한다.
         /// </summary>
         public void SetQuest(string body) => questText.text = string.IsNullOrEmpty(body) ? "진행 중인 퀘스트가 없어요" : body;
-
-        /// <summary>
-        /// 쟁여둔 생선의 그림을 보여 준다. null이면 빈 칸이 된다. 쟁여두기 기능이 생기면 그쪽에서 호출한다.
-        /// </summary>
-        public void SetStoredFish(Sprite sprite) => weapon.SetStored(sprite);
         #endregion
     }
 }

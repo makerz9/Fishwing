@@ -7,7 +7,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
+    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Q 쟁여두기, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -19,6 +19,7 @@ namespace Fishwing.Player
         private InputAction run; // 달리기(왼쪽 Shift). RunHeld가 읽는다
         private InputAction jump; // 점프(Space). JumpHeld와 JumpPressed에 쓴다
         private InputAction interact; // 상호작용(F)
+        private InputAction stash; // 쟁여두기(Q)
         private InputAction[] skills; // 스킬 3개(Z/X/C). 배열 순서가 스킬 번호가 된다
         private InputAction aim; // 마우스 화면 좌표. PlayerArmAim이 팔을 돌릴 방향을 정할 때 읽는다
         private InputAction powerSwing; // 우클릭. 누르고 있는 동안 빠른 스윙 상태
@@ -68,6 +69,7 @@ namespace Fishwing.Player
 
         public event Action JumpPressed; // 점프를 누른 순간 알림. PlayerController2D가 구독
         public event Action InteractPressed; // 상호작용을 누른 순간 알림. PlayerActionSlots가 구독
+        public event Action StashPressed; // 쟁여두기를 누른 순간 알림. FishingCatch가 구독
         /// <summary>0 = Z, 1 = X, 2 = C</summary>
         public event Action<int> SkillPressed; // 스킬을 누른 순간 번호와 함께 알림. PlayerActionSlots가 구독
 
@@ -91,6 +93,7 @@ namespace Fishwing.Player
             run = map.FindAction("Run", true);
             jump = map.FindAction("Jump", true);
             interact = map.FindAction("Interact", true);
+            stash = map.FindAction("StashFish", true);
             aim = map.FindAction("Aim", true);
             powerSwing = map.FindAction("PowerSwing", true);
             swingBurst = map.FindAction("SwingBurst", true);
@@ -108,7 +111,7 @@ namespace Fishwing.Player
 
         #region OnEnable - 입력 받기 시작
         /// <summary>
-        /// 키 입력을 받기 시작한다. 각 액션을 OnJump/OnInteract/OnSkill에 연결하고 액션 맵을 켠다.
+        /// 키 입력을 받기 시작한다. 각 액션을 OnJump/OnInteract/OnStash/OnSkill에 연결하고 액션 맵을 켠다.
         /// 이유: started에 연결하면 키를 누른 순간 한 번만 호출되어, 누르고 있어도 점프나 스킬이 반복되지 않는다.
         /// </summary>
         private void OnEnable()
@@ -117,6 +120,7 @@ namespace Fishwing.Player
 
             jump.started += OnJump;
             interact.started += OnInteract;
+            stash.started += OnStash;
             for (int i = 0; i < skills.Length; i++)
                 skills[i].started += OnSkill;
             map.Enable();
@@ -134,6 +138,7 @@ namespace Fishwing.Player
 
             jump.started -= OnJump;
             interact.started -= OnInteract;
+            stash.started -= OnStash;
             for (int i = 0; i < skills.Length; i++)
                 skills[i].started -= OnSkill;
             map.Disable();
@@ -157,6 +162,14 @@ namespace Fishwing.Player
         /// 이유: OnJump와 같이 Input System을 다른 스크립트와 분리하기 위해서다.
         /// </summary>
         private void OnInteract(InputAction.CallbackContext _) => InteractPressed?.Invoke();
+        #endregion
+
+        #region OnStash - 쟁여두기 입력 전달
+        /// <summary>
+        /// 쟁여두기 키 입력을 StashPressed 이벤트로 바꿔 보낸다. FishingCatch.SwapStored로 이어진다.
+        /// 낚시 중인지는 여기서 보지 않는다. 이유: 바꿔도 되는 때인지는 물고기를 관리하는 FishingCatch가 안다.
+        /// </summary>
+        private void OnStash(InputAction.CallbackContext _) => StashPressed?.Invoke();
         #endregion
 
         #region OnSkill - 스킬 입력 전달

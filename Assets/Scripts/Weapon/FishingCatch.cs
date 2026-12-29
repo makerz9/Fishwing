@@ -20,6 +20,7 @@ namespace Fishwing.Weapon
     ///   규칙과 화면은 Qte 폴더의 각 스크립트가 맡고, 여기서는 고르고 진행시켜 성공이면 붙이고 실패면 놓아 준다(물고기는 하던 대로 다시 움직인다).
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
     /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 낚는 순간 물고기에 남은 체력에서 시작해 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
+    /// - 쟁여두기(SwapStored): Q를 누르면 든 물고기를 한 마리까지 쟁여 두고, 다시 누르면 꺼낸다. 둘 다 있으면 맞바꾼다. 쟁여둔 물고기는 꺼 둔 채로 남은 내구도를 그대로 지킨다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
     /// - 상점(Shop): 산 물고기는 Take로 바로 붙이고, Repair로 고치고, Release로 판다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
@@ -95,6 +96,9 @@ namespace Fishwing.Weapon
         private FishWeaponData bareWeapon; // Inspector의 Weapon 칸에 원래 있던 값. 물고기를 놓으면 되돌린다
         private float durability; // 든 물고기에 남은 내구도. 에셋은 같은 종류끼리 같이 쓰므로 여기서 따로 센다
         private bool wearsOut; // 든 물고기가 닳는지. 데이터가 없는 물고기는 내구도를 몰라서 닳지 않는다
+        private IFishable storedFish; // 쟁여둔 물고기. 없으면 null
+        private Component storedBody; // 그 물고기 컴포넌트. 오브젝트를 끄고 켤 때 쓴다
+        private float storedDurability; // 쟁여둘 때 남아 있던 내구도. 꺼낼 때 돌려준다
         private Vector2 pinOffset; // 물고기 위치에서 찌가 닿은 곳까지
         private FishingQte[] qtes; // QTE 3종. 순서는 QtePick에서 Random을 뺀 것과 같다
         private FishingQte qte; // 이번에 나온 QTE
@@ -110,6 +114,9 @@ namespace Fishwing.Weapon
         public string HeldName => HasFish ? fish.DisplayName : ""; // 든 물고기의 한글 이름
         public string HeldTitle => HeldName + (traits != null ? traits.Status : ""); // 이름과 능력 상태(복어의 부푼 단계). GameHud가 무기 이름으로 쓴다
         public float Durability => durability; // 든 물고기에 남은 내구도
+
+        public bool HasStored => storedFish != null; // 쟁여둔 물고기가 있는지. GameHud가 읽는다
+        public FishWeaponData StoredData => HasStored ? storedFish.WeaponData : null; // 쟁여둔 물고기의 표. GameHud가 그림을 보여 줄 때 읽는다
 
         public event System.Action<IFishable> Caught; // 물고기를 낚아 무기로 들었다고 알림. FirstCatchReveal이 첫 획득 화면을 띄운다
 
@@ -153,6 +160,7 @@ namespace Fishwing.Weapon
             if (player != null) player.Respawned += OnRespawned;
             if (traits != null) traits.Exploded += OnExploded;
             input.InteractPressed += OnInteract;
+            input.StashPressed += SwapStored;
             if (hitter != null)
             {
                 bareWeapon = hitter.Weapon;
@@ -175,6 +183,7 @@ namespace Fishwing.Weapon
             if (input != null)
             {
                 input.InteractPressed -= OnInteract;
+                input.StashPressed -= SwapStored;
                 input.MoveLocked = false;
             }
             if (state != State.Fighting) return;
@@ -326,13 +335,59 @@ namespace Fishwing.Weapon
         private void Catch()
         {
             fish.BecomeWeapon(transform, line.FaceAngleOffset);
-            Equip(fish);
             EndFight();
+            Hold();
+            Caught?.Invoke(fish); // 무기 준비가 모두 끝난 뒤에 알린다
+        }
+        #endregion
+
+        #region Hold - 무기로 들기
+        /// <summary>
+        /// 찌에 붙은 물고기(fish)의 값을 무기에 넣고 무기를 켠다. 낚았을 때 Catch가, 쟁여둔 것을 꺼낼 때 SwapStored가 호출한다.
+        /// 둘이 같이 쓰는 이유: 낚은 물고기와 꺼낸 물고기가 똑같이 움직여야 한다. 첫 획득 알림(Caught)은 낚았을 때만 필요해서 여기에 넣지 않는다.
+        /// </summary>
+        private void Hold()
+        {
+            Equip(fish);
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
             SetArmed(true);
             if (slots != null) slots.IgnoreHeldClick();
-            Caught?.Invoke(fish); // 무기 준비가 모두 끝난 뒤에 알린다
+        }
+        #endregion
+
+        #region SwapStored - 쟁여두기와 꺼내기 (Q)
+        /// <summary>
+        /// 든 물고기와 쟁여둔 물고기를 맞바꾼다. 한쪽이 비어 있어도 같은 순서라서, 들고만 있으면 쟁여두기가 되고 쟁여둔 것만 있으면 꺼내기가 된다. PlayerInputReader.StashPressed(Q)에서 호출된다.
+        /// 낚시나 스킬 도중(IsBusy)에는 바꾸지 않는다. 다 닳아서 곧 부서질 물고기도 쟁여두지 못한다. 이유: 부서지는 것을 Q로 피할 수 있으면 안 된다.
+        /// 물고기를 없애지 않고 꺼 두는(SetActive) 이유: 그림과 붙은 자리가 그대로 남아 있어서 다시 켜기만 하면 된다.
+        /// 내구도만 따로 적어 두는 이유: Equip은 낚은 순간의 체력으로 내구도를 채우므로, 그대로 두면 쟁여뒀다 꺼낼 때마다 고쳐진다.
+        /// 복어는 쟁여두면 부푼 것이 가라앉는다. 단계는 FishTraits가 지우고, 커진 그림은 여기서 되돌린다.
+        /// </summary>
+        private void SwapStored()
+        {
+            if (IsBusy || (!HasFish && !HasStored)) return;
+            if (HasFish && wearsOut && durability <= 0f) return;
+            IFishable nextFish = storedFish; // 이번에 꺼낼 물고기. 없으면 null
+            Component nextBody = storedBody;
+            float nextDurability = storedDurability;
+
+            storedFish = fish; // 들고 있지 않았으면 null이 들어가 칸이 비워진다
+            storedBody = fishBody;
+            storedDurability = durability;
+            if (HasFish)
+            {
+                fish.SetSwell(0f);
+                fishBody.gameObject.SetActive(false);
+                PutDown();
+            }
+
+            if (nextFish == null) return;
+            fish = nextFish;
+            fishBody = nextBody;
+            fishBody.gameObject.SetActive(true);
+            Hold();
+            durability = nextDurability;
         }
         #endregion
 
@@ -365,7 +420,7 @@ namespace Fishwing.Weapon
 
         #region Equip - 물고기의 값을 무기에 넣기
         /// <summary>
-        /// 든 물고기의 표(FishWeaponData)를 나눠 준다. 데미지와 치명타는 WeightHitter(계산은 DamageCalculator), 무게는 FishingLine(팔 속도는 PlayerArmAim), 내구도는 이 스크립트가 쓴다. Catch가 호출한다.
+        /// 든 물고기의 표(FishWeaponData)를 나눠 준다. 데미지와 치명타는 WeightHitter(계산은 DamageCalculator), 무게는 FishingLine(팔 속도는 PlayerArmAim), 내구도는 이 스크립트가 쓴다. Hold가 호출한다.
         /// 어떤 물고기인지 확인하지 않고 표만 읽으므로, 새 물고기가 생겨도 이 코드는 그대로다.
         /// 무게를 weightFeel만큼 거듭제곱하는 이유: 표의 무게는 0.5부터 10까지 20배 차이가 나서 그대로 쓰면 무거운 물고기를 휘두를 수 없다. 거듭제곱(0.5면 제곱근)은 무거운 순서를 지키면서 차이만 줄이고, 무게 1은 그대로 1이다.
         /// 내구도를 표의 hp가 아니라 물고기의 남은 체력(IFishable.CurrentHP)에서 시작하는 이유: 표의 hp는 최대치라서, 그 값을 넣으면 때려서 약하게 만든 물고기도 낚는 순간 다 나아 버린다. 상점에서 산 물고기는 맞은 적이 없어 저절로 가득 찬 채 시작한다.
@@ -440,15 +495,24 @@ namespace Fishwing.Weapon
 
         #region Release - 물고기 놓기
         /// <summary>
-        /// 들고 있는 물고기를 없애고 무기 값을 되돌려 빈 찌로 돌아간다. F(시험용)나 Inspector 메뉴로, 또는 다 닳았을 때 BreakIfWornOut이, 복어가 터졌을 때 OnExploded가 부른다. 스킬을 쓰는 중에는 놓지 않는다.
+        /// 들고 있는 물고기를 없애고 빈 찌로 돌아간다(PutDown). 쟁여둔 물고기는 그대로 남는다. F(시험용)나 Inspector 메뉴로, 또는 다 닳았을 때 BreakIfWornOut이, 복어가 터졌을 때 OnExploded가 부른다. 스킬을 쓰는 중에는 놓지 않는다.
         /// 이유: 스킬 도중에 스킬을 끄면 다음에 켤 때 끊긴 스킬이 이어진다.
         /// </summary>
         [ContextMenu("물고기 놓기")]
         public void Release()
         {
             if (state != State.Holding || (slots != null && slots.IsActive)) return;
-            if (traits != null) traits.Unequip(); // 물고기가 사라지기 전에 능력부터 되돌린다
-            if (fishBody != null) Destroy(fishBody.gameObject);
+            if (fishBody != null) Destroy(fishBody.gameObject); // Destroy는 이번 프레임이 끝날 때 없애므로 아래에서 능력을 되돌려도 안전하다
+            PutDown();
+        }
+
+        /// <summary>
+        /// 능력과 무기 값을 되돌리고 빈 찌 상태로 만든다. 물고기 오브젝트는 건드리지 않는다. Release(없애기)와 SwapStored(쟁여두기)가 호출한다.
+        /// 나눈 이유: 두 경우 모두 무기 쪽 정리는 같고, 물고기를 없애는지 꺼 두는지만 다르다.
+        /// </summary>
+        private void PutDown()
+        {
+            if (traits != null) traits.Unequip();
             fish = null;
             fishBody = null;
             line.SetHeldFish(false, 0f, 0f, 1f); // 빈 찌는 다시 움직이는 방향을 보고 원래 무게로 돌아간다
@@ -485,7 +549,7 @@ namespace Fishwing.Weapon
 
         #region SetArmed - 무기 켜고 끄기
         /// <summary>
-        /// 물고기를 들었을 때만(또는 emptyCanAttack) 스킬과 때리기를 켠다. Start, Catch, EndFight, Release가 호출한다.
+        /// 물고기를 들었을 때만(또는 emptyCanAttack) 스킬과 때리기를 켠다. Start, Hold, EndFight, PutDown이 호출한다.
         /// 이유: 스킬 칸이 꺼져 있으면 좌클릭과 우클릭을 다시 순간 가속과 빠른 스윙에 돌려준다.
         /// </summary>
         private void SetArmed(bool armed)
