@@ -17,7 +17,7 @@ namespace Fishwing.UI
         private const float NumberGap = 12f; // 숫자와 COMBO 사이
         private const string ComboWord = "<size=92>C</size><size=82>O</size><size=70>M</size><size=62>B</size><size=54>O</size>"; // 그림처럼 뒤로 갈수록 작아지는 글자
 
-        private const float ColorSpeed = 0.6f; // 색이 바뀌는 빠르기. 1초에 전체 색의 몇 배를 지나가는지. 한 콤보에 0.4초쯤 걸려서, 사이의 색(남색, 하늘, 연두, 주황)도 눈에 보인다
+        private const float ColorSpeed = 0.6f; // 색이 바뀌는 빠르기. 1초에 전체 색의 몇 배를 지나가는지. 한 콤보에 0.2초쯤 걸려 부드럽게 물든다
         private static readonly Color OutlineColor = Color.white; // 글자와 바의 외곽선
         private static readonly Color RimColor = new Color(0.12f, 0.1f, 0.25f); // 흰 외곽선 바깥의 가는 선. 없으면 흰색이 밝은 하늘에 묻힌다
         private static readonly Color BuffColor = new Color(0.16f, 0.12f, 0.34f); // 버프 글자색. 작은 글자라 흰 외곽선 안에서 가장 잘 읽히는 어두운 색
@@ -134,7 +134,7 @@ namespace Fishwing.UI
         #region Update - 색 물들이기
         /// <summary>
         /// 지금 색에서 정해진 색까지 사이의 색을 모두 지나가며 바꾼다. Unity가 매 프레임 호출한다.
-        /// 바로 바꾸지 않는 이유: 다섯 콤보 만에 아홉 색을 지나야 해서, 바로 바꾸면 남색이나 하늘색을 건너뛴다.
+        /// 바로 바꾸지 않는 이유: redCombo를 낮추면 한 콤보에 여러 색을 지나야 해서, 바로 바꾸면 사이의 색을 건너뛴다.
         /// </summary>
         private void Update()
         {

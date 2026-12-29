@@ -38,7 +38,7 @@ namespace Fishwing.UI
 
         [Header("색")]
         [Tooltip("이 콤보에서 숫자와 COMBO가 빨강이 된다. 1콤보는 보라이고 그 사이의 색을 차례로 지난다. 클수록 천천히 바뀐다")]
-        [SerializeField, Min(2)] private int redCombo = 5; // 폭죽이 최대가 되는 콤보(10)의 절반. 금방 달아오르게
+        [SerializeField, Min(2)] private int redCombo = 10; // 폭죽이 최대가 되는 콤보와 같게. 한 콤보에 색이 하나쯤 바뀐다
 
         [Header("폭죽")]
         [Tooltip("콤보가 오를 때마다 터지는 폭죽 수. x = 1콤보, y = 콤보가 가장 높을 때")]
@@ -50,7 +50,7 @@ namespace Fishwing.UI
 
         [Header("도는 물")]
         [Tooltip("이 콤보에서 물이 가장 빠르고 거세진다. 클수록 천천히 빨라진다")]
-        [SerializeField, Min(2)] private int stormCombo = 5; // 색과 함께 최대가 되게
+        [SerializeField, Min(2)] private int stormCombo = 10; // 색과 함께 최대가 되게
         [Tooltip("물이 도는 속도(도/초). x = 1콤보, y = 콤보가 가장 높을 때. 음수면 반대로 돈다")]
         [SerializeField] private Vector2 waterSpeed = new Vector2(110f, 400f); // 한 바퀴에 3초쯤에서 1초 안쪽까지
         [Tooltip("콤보가 가장 높을 때 물이 거세지는 정도. 0 = 늘 잔잔함, 1 = 굵게 출렁이고 물방울이 많이 튐")]
