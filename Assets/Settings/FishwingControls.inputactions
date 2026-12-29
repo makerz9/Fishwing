@@ -69,7 +69,7 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Skill3",
+                    "name": "SellFish",
                     "type": "Button",
                     "id": "965d69e3-d504-41f8-8335-b205340d3650",
                     "expectedControlType": "Button",
@@ -239,7 +239,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "Keyboard&Mouse",
-                    "action": "Skill3",
+                    "action": "SellFish",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

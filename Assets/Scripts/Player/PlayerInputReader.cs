@@ -7,7 +7,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Tab 쟁여두기, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
+    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Tab 쟁여두기, C 판매(꾹 누르기), Z/X 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -20,7 +20,8 @@ namespace Fishwing.Player
         private InputAction jump; // 점프(Space). JumpHeld와 JumpPressed에 쓴다
         private InputAction interact; // 상호작용(F)
         private InputAction stash; // 쟁여두기(Tab)
-        private InputAction[] skills; // 스킬 3개(Z/X/C). 배열 순서가 스킬 번호가 된다
+        private InputAction sell; // 든 물고기 팔기(C). SellHeld가 읽는다
+        private InputAction[] skills; // 스킬 2개(Z/X). 배열 순서가 스킬 번호가 된다
         private InputAction aim; // 마우스 화면 좌표. PlayerArmAim이 팔을 돌릴 방향을 정할 때 읽는다
         private InputAction powerSwing; // 우클릭. 누르고 있는 동안 빠른 스윙 상태
         private InputAction swingBurst; // 좌클릭. 누르면 휘두르기가 잠깐 빨라지고, 꾹 누르면 반복된다
@@ -36,6 +37,9 @@ namespace Fishwing.Player
 
         /// <summary>달리기 키(왼쪽 Shift)를 누르고 있는 중인지</summary>
         public bool RunHeld => run != null && !MoveLocked && run.IsPressed(); // PlayerCharacter가 SP를 쓰며 달릴지 정할 때 읽는다
+
+        /// <summary>판매 키(C)를 누르고 있는 중인지</summary>
+        public bool SellHeld => sell != null && sell.IsPressed(); // FishSeller가 테두리를 채울 때 읽는다. 얼마나 눌렀는지는 그쪽에서 센다
 
         /// <summary>점프 키를 누르고 있는 중인지</summary>
         public bool JumpHeld => jump != null && !MoveLocked && jump.IsPressed(); // 점프 높이 조절용. PlayerController2D가 읽는다
@@ -70,7 +74,7 @@ namespace Fishwing.Player
         public event Action JumpPressed; // 점프를 누른 순간 알림. PlayerController2D가 구독
         public event Action InteractPressed; // 상호작용을 누른 순간 알림. PlayerActionSlots가 구독
         public event Action StashPressed; // 쟁여두기를 누른 순간 알림. FishingCatch가 구독
-        /// <summary>0 = Z, 1 = X, 2 = C</summary>
+        /// <summary>0 = Z, 1 = X</summary>
         public event Action<int> SkillPressed; // 스킬을 누른 순간 번호와 함께 알림. PlayerActionSlots가 구독
 
         #region Awake - 입력 액션 찾기
@@ -94,6 +98,7 @@ namespace Fishwing.Player
             jump = map.FindAction("Jump", true);
             interact = map.FindAction("Interact", true);
             stash = map.FindAction("StashFish", true);
+            sell = map.FindAction("SellFish", true);
             aim = map.FindAction("Aim", true);
             powerSwing = map.FindAction("PowerSwing", true);
             swingBurst = map.FindAction("SwingBurst", true);
@@ -104,7 +109,6 @@ namespace Fishwing.Player
             {
                 map.FindAction("Skill1", true),
                 map.FindAction("Skill2", true),
-                map.FindAction("Skill3", true),
             };
         }
         #endregion

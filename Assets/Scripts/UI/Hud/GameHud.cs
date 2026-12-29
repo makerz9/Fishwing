@@ -181,13 +181,13 @@ namespace Fishwing.UI
 
         #region HoldGold / ReleaseGold - 코인이 닿을 때 숫자 올리기
         /// <summary>
-        /// 방금 받은 골드를 숫자에서 잠시 빼 둔다. 생선을 판 순간 SellStand가 호출한다.
+        /// 방금 받은 골드를 숫자에서 잠시 빼 둔다. 생선을 판 순간 FishSeller가 호출한다.
         /// 이유: 골드는 지갑에 바로 들어가지만, 숫자는 날아온 코인이 닿을 때 올라야 코인이 돈으로 바뀐 것처럼 보인다.
         /// </summary>
         public void HoldGold(int amount) => heldGold += amount;
 
         /// <summary>
-        /// 빼 둔 골드에서 amount만큼 숫자에 돌려주고 코인 아이콘을 튕긴다. 코인 하나가 닿을 때마다 SellStand가 호출한다.
+        /// 빼 둔 골드에서 amount만큼 숫자에 돌려주고 코인 아이콘을 튕긴다. 코인 하나가 닿을 때마다 FishSeller가 호출한다.
         /// </summary>
         public void ReleaseGold(int amount)
         {
