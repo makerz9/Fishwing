@@ -8,7 +8,7 @@ using DG.Tweening;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 스킬 할당 화면(SkillBoard)의 움직임 모음: 나타나기, 날아가기, 줄어들기, 튕기기, 빛나기, 물 차오르기.
+    /// 스킬 할당 화면(SkillBoard)의 움직임 모음: 나타나기, 날아가기, 튕기기, 빛나기, 물 차오르기.
     /// DOTween은 저장소에 없고 PC마다 설치하므로 #if DOTWEEN으로 감쌌다. 없으면 움직임 없이 바로 끝난 모습이 된다(ComboHudMotion과 같은 방식).
     /// SetUpdate(true)를 쓰는 이유: 창이 열린 동안 게임 시간이 멈춰(timeScale 0) 있어서, 없으면 아무것도 움직이지 않는다.
     /// DOKill(true)를 쓰는 이유: 앞의 움직임을 끝난 모습으로 만들고 새로 시작해야, 빠르게 눌러도 크기나 자리가 어중간하게 남지 않는다.
@@ -29,28 +29,15 @@ namespace Fishwing.Town
         }
         #endregion
 
-        #region Fly / Shrink / Finish - 끌려가는 스킬
+        #region Fly / Finish - 끌려가는 스킬
         /// <summary>
-        /// node를 target 자리까지 time초 동안 날리고 도착하면 done을 부른다. 스킬을 칸에 놓았을 때 SkillBoard.Drop이 호출한다.
+        /// node를 target 자리까지 time초 동안 날리고 도착하면 done을 부른다. 스킬을 칸에 놓을 때(Drop)와 목록으로 돌려보낼 때(EndDrag) SkillBoard가 호출한다.
         /// </summary>
         public static void Fly(Transform node, Vector3 target, float time, Action done)
         {
 #if DOTWEEN
             node.DOKill(true);
             node.DOMove(target, time).SetEase(Ease.InOutQuad).SetUpdate(true).SetLink(node.gameObject).OnComplete(() => done());
-#else
-            done();
-#endif
-        }
-
-        /// <summary>
-        /// node를 작게 줄여 없애고 done을 부른다. 스킬을 칸 밖에 놓았을 때 SkillBoard가 호출한다.
-        /// </summary>
-        public static void Shrink(Transform node, Action done)
-        {
-#if DOTWEEN
-            node.DOKill(true);
-            node.DOScale(0f, 0.16f).SetEase(Ease.InBack).SetUpdate(true).SetLink(node.gameObject).OnComplete(() => done());
 #else
             done();
 #endif

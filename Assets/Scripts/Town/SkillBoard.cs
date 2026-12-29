@@ -10,7 +10,8 @@ namespace Fishwing.Town
     /// 스킬 할당 화면. 출항 창(StageSelect)의 오른쪽에 있다. 왼쪽 위는 배운 스킬 목록(네모, 스크롤), 그 아래는 설명, 오른쪽은 전투 키 네 칸이다.
     /// - 넣기: 목록의 네모를 칸으로 끌어다 놓는다.
     /// - 바꾸기: 칸의 스킬을 다른 칸으로 끌면 서로 자리를 바꾼다.
-    /// - 빼기: 칸의 스킬을 칸 밖에 놓는다.
+    /// - 빼기: 칸의 스킬을 칸 밖에 놓는다. 목록의 제자리로 날아 돌아간다.
+    /// 스킬은 한 번에 한 곳에만 보인다. 집거나 칸에 넣은 스킬의 목록 자리는 빈자리로 남는다. 이유: 두 곳에 같이 보이면 옮긴 것이 아니라 복사한 것처럼 느껴진다.
     /// 스테이지를 누르면 네 칸이 차례로 빛나고 바닷물이 화면을 덮은 뒤 전투 씬이 열린다(Depart).
     /// 마우스 알림은 SkillTile이, 움직임은 SkillBoardMotion이, 배운 스킬과 칸의 내용은 SkillLoadout이 맡는다.
     /// </summary>
@@ -24,7 +25,7 @@ namespace Fishwing.Town
             public HudPanel Ring; // 꽂힐 때 바깥으로 퍼지는 테두리. 전투 칸에만 있다
             public Image Icon; // 스킬 그림
             public Text Name; // 스킬 이름. 그림이 있으면 비운다
-            public Text Key; // 키 이름. 목록의 네모에서는 어느 칸에 넣었는지 보여 준다
+            public Text Key; // 키 이름. 전투 칸에만 쓰고 목록의 네모에서는 비워 둔다
         }
 
         public const float Width = 1140f; // 화면의 가로 길이. StageSelect가 자리를 잡을 때 읽는다
@@ -39,6 +40,7 @@ namespace Fishwing.Town
         private const float SlotX = 375f; // 전투 칸 네 개의 가운데
         private const float SlotY = 109f; // 전투 칸 네 개의 가운데 높이. 목록의 네모와 줄이 맞는다
         private const float SnapTime = 0.08f; // 놓은 스킬이 칸 가운데에 붙는 시간(초). 이미 칸 위라서 짧다
+        private const float ReturnTime = 0.18f; // 칸 밖에 놓은 스킬이 목록으로 돌아가는 시간(초). 어디로 가는지 눈으로 따라갈 수 있을 만큼
         private const float CheckStep = 0.12f; // 출항할 때 칸이 하나씩 빛나는 간격(초)
 
         private const string GuideTitle = "스킬을 끌어서 칸에 놓으세요"; // 평소의 설명 칸 제목
@@ -47,6 +49,8 @@ namespace Fishwing.Town
         private static readonly Color TileColor = new Color(0.12f, 0.2f, 0.36f, 1f); // 네모 바탕
         private static readonly Color BoxColor = new Color(0.06f, 0.11f, 0.22f, 0.9f); // 설명 칸과 스크롤 막대의 바탕
         private static readonly Color Faint = new Color(1f, 1f, 1f, 0.4f); // 빈 칸의 글자와 테두리, 나누는 선
+        private static readonly Color HoleColor = new Color(0.06f, 0.11f, 0.22f, 0.45f); // 스킬이 빠져나간 목록 자리의 바탕
+        private static readonly Color HoleLine = new Color(1f, 1f, 1f, 0.12f); // 그 자리의 테두리. 돌아올 자리만 옅게 보인다
         private static readonly Color Water = new Color(0.03f, 0.2f, 0.38f, 1f); // 화면을 덮는 바닷물
 
         private Tile[] tiles; // 목록의 네모. 스킬마다 하나씩 있고 안 배운 것은 숨긴다
@@ -59,6 +63,7 @@ namespace Fishwing.Town
         private Text ghostName; // ghost의 이름. 그림이 없을 때 보인다
         private RectTransform water; // 출항할 때 올라와 화면을 덮는 물
         private SkillTile dragged; // 지금 끌고 있는 네모. 없으면 null
+        private MaceSkill held; // ghost가 보여 주고 있는 스킬. 손을 뗀 뒤 날아가는 동안에도 남아 있어, 도착할 때까지 목록 자리를 비워 둔다
 
         public bool Departing { get; private set; } // 출항 연출 중인지. 그동안은 아무것도 바꿀 수 없다. StageSelect가 Esc를 막을 때도 읽는다
 
@@ -226,6 +231,7 @@ namespace Fishwing.Town
             SkillBoardMotion.Finish(ghost);
             ghost.gameObject.SetActive(false);
             dragged = null;
+            held = null;
             Describe(null);
             Refresh();
             scroll.verticalNormalizedPosition = 1f; // 목록의 맨 위부터
@@ -252,17 +258,18 @@ namespace Fishwing.Town
 
         #region StartDrag / Drag - 집어서 끌기
         /// <summary>
-        /// 네모의 스킬을 집는다. 빈 칸은 집을 것이 없어 무시한다. 끌기 시작할 때 SkillTile이 호출한다. mouse는 화면 픽셀이다.
+        /// 네모의 스킬을 집는다. 빈 칸과, 이미 칸에 넣어 비어 있는 목록 자리는 집을 것이 없어 무시한다. 끌기 시작할 때 SkillTile이 호출한다. mouse는 화면 픽셀이다.
         /// 먼저 Finish를 부르는 이유: ghost는 하나뿐이라, 앞의 스킬이 아직 움직이는 중이면 그것부터 끝내야 한다.
         /// </summary>
         public void StartDrag(SkillTile tile, Vector2 mouse)
         {
-            if (Departing || tile.Skill == null) return;
+            if (Departing) return;
             SkillBoardMotion.Finish(ghost);
+            if (tile.Skill == null || tile.Slot < 0 && SkillLoadout.SlotOf(tile.Skill) >= 0) return;
             MaceSkill skill = tile.Skill; // 집은 스킬
             Describe(skill);
             dragged = tile;
-            ghost.localScale = Vector3.one; // 줄어들며 사라진 뒤에는 0이라서 되돌린다
+            held = skill;
             ghost.position = mouse;
             ghostPanel.SetStyle(TileColor, skill.TrailColor, 5f, 12f);
             ghostName.text = HudParts.SetSprite(ghostIcon, skill.Icon) ? "" : skill.DisplayName;
@@ -290,19 +297,20 @@ namespace Fishwing.Town
             if (dragged == null) return;
             MaceSkill skill = dragged.Skill; // 넣을 스킬
             int from = SkillLoadout.SlotOf(skill); // 원래 있던 칸. 자리를 맞바꾸면 그 칸도 같이 튕긴다
+            MaceSkill before = SkillLoadout.SkillAt(slot); // 이 칸에 있던 스킬. 밀려나면 목록으로 돌아간다
             dragged = null; // 뒤따라오는 EndDrag가 "밖에 놓았다"고 여기지 않게 먼저 비운다
             SkillLoadout.Assign(slot, skill);
             SkillBoardMotion.Fly(ghost, slots[slot].Panel.transform.position, SnapTime, () =>
             {
-                ghost.gameObject.SetActive(false);
-                Refresh();
+                Land();
                 Hit(slot, 0f);
                 if (from >= 0 && from != slot && SkillLoadout.SkillAt(from) != null) Hit(from, 0f);
+                if (before != null && SkillLoadout.SlotOf(before) < 0) SkillBoardMotion.Punch(Listed(before)); // 밀려난 스킬이 어디로 갔는지 보이게
             });
         }
 
         /// <summary>
-        /// 칸이 아닌 곳에 놓았을 때의 처리. 칸에서 꺼낸 스킬은 빠지고, 목록에서 꺼낸 것은 그냥 취소된다. 끌기가 끝날 때 SkillTile이 호출한다.
+        /// 칸이 아닌 곳에 놓았을 때의 처리. 칸에서 꺼낸 스킬은 빠지고, 어디서 꺼냈든 목록의 제자리로 날아 돌아간다. 끌기가 끝날 때 SkillTile이 호출한다.
         /// 뺄 수 있게 한 이유: Shift 칸은 비워 두어야 물고기를 든 채로 달릴 수 있다.
         /// </summary>
         public void EndDrag()
@@ -311,8 +319,26 @@ namespace Fishwing.Town
             if (dragged.Slot >= 0) SkillLoadout.Assign(dragged.Slot, null);
             dragged = null;
             Refresh();
-            SkillBoardMotion.Shrink(ghost, () => ghost.gameObject.SetActive(false));
+            Transform home = Listed(held); // 돌아갈 목록 자리
+            SkillBoardMotion.Fly(ghost, home.position, ReturnTime, () =>
+            {
+                Land();
+                SkillBoardMotion.Punch(home);
+            });
         }
+
+        /// <summary>
+        /// 날아가던 스킬이 도착했을 때 ghost를 숨기고, 비워 둔 자리를 다시 그린다. Drop과 EndDrag의 움직임이 끝나면 호출된다.
+        /// </summary>
+        private void Land()
+        {
+            ghost.gameObject.SetActive(false);
+            held = null;
+            Refresh();
+        }
+
+        /// <summary>목록에서 이 스킬의 네모를 찾는다. 돌아갈 자리를 알아야 할 때 Drop과 EndDrag가 호출한다</summary>
+        private Transform Listed(MaceSkill skill) => Array.Find(tiles, t => t.Skill == skill).Panel.transform;
         #endregion
 
         #region Hit - 칸이 튕기며 빛나기
@@ -366,9 +392,8 @@ namespace Fishwing.Town
                 float x = (count % Columns - (Columns - 1) * 0.5f) * TileStep; // 가로 자리. 네 개가 가운데로 모인다
                 tile.Panel.rectTransform.anchoredPosition = new Vector2(x, -TileStep * (count / Columns + 0.5f));
                 count++;
-                int slot = SkillLoadout.SlotOf(tile.Skill); // 들어 있는 칸. 없으면 -1
-                tile.Key.text = slot >= 0 ? SkillLoadout.KeyNames[slot] : "";
-                Paint(tile, tile.Skill, "", tile.Skill.TrailColor);
+                bool away = tile.Skill == held || SkillLoadout.SlotOf(tile.Skill) >= 0; // 들고 있거나 칸에 넣어서 여기 없는지
+                Paint(tile, away ? null : tile.Skill, "", away ? HoleLine : tile.Skill.TrailColor, away ? HoleColor : TileColor);
             }
             int rows = (count + Columns - 1) / Columns; // 줄 수. 나머지가 있으면 한 줄 더
             scroll.content.sizeDelta = new Vector2(ListWidth, rows * TileStep); // 이 길이가 보이는 창보다 길면 스크롤된다
@@ -378,19 +403,19 @@ namespace Fishwing.Town
                 bool taken = dragged != null && dragged.Slot == i; // 지금 꺼내서 끌고 있는 칸. 비어 보여야 한다
                 MaceSkill skill = taken ? null : SkillLoadout.SkillAt(i); // 이 칸에 보일 스킬
                 Color line = dragged != null ? HudParts.Exp : skill != null ? skill.TrailColor : Faint; // 끄는 중에는 놓을 수 있는 네 칸이 모두 노랗게
-                Paint(slots[i], skill, i == SkillLoadout.ShiftSlot ? "달리기" : "빈 칸", line);
+                Paint(slots[i], skill, i == SkillLoadout.ShiftSlot ? "달리기" : "빈 칸", line, TileColor);
             }
         }
 
         /// <summary>
-        /// 네모 하나의 그림, 글자, 테두리를 바꾼다. 스킬이 없으면 empty를 흐리게 쓴다. Refresh가 네모마다 호출한다.
+        /// 네모 하나의 그림, 글자, 테두리, 바탕을 바꾼다. 스킬이 없으면 empty를 흐리게 쓴다. Refresh가 네모마다 호출한다.
         /// </summary>
-        private static void Paint(Tile tile, MaceSkill skill, string empty, Color line)
+        private static void Paint(Tile tile, MaceSkill skill, string empty, Color line, Color fill)
         {
             bool pictured = HudParts.SetSprite(tile.Icon, skill != null ? skill.Icon : null); // 그림이 있는지
             tile.Name.text = skill == null ? empty : pictured ? "" : skill.DisplayName;
             tile.Name.color = skill == null ? Faint : Color.white;
-            tile.Panel.SetStyle(TileColor, line, 4f, 12f);
+            tile.Panel.SetStyle(fill, line, 4f, 12f);
         }
         #endregion
     }
