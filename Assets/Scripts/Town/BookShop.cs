@@ -51,6 +51,8 @@ namespace Fishwing.Town
             new Vector2(350f, 670f), new Vector2(718f, 670f), new Vector2(1086f, 670f),
         };
         private static readonly float[] TagHeights = { 461f, 814f }; // 위, 아래 턱의 가운데 높이. 가격표를 붙인다
+        private static readonly Vector2 IconPlace = new Vector2(12f, -22f); // 책 가운데에서 아이콘 칸까지. 이름표와 같은 줄에 맞추고, 턱에 가려지지 않게 이름표 바로 아래에 둔다
+        private const float IconSize = 104f; // 아이콘 칸 한 변의 길이
         private const int Columns = 3; // 한 줄에 꽂는 책 수
         private const float ShelfScale = 0.92f; // 화면에 보일 때의 배율. 위에 설명 판을 놓을 자리를 남긴다
         private const float ShelfY = -165f; // 다 올라왔을 때 책장 가운데의 높이. 바닥이 화면 아래에 닿는다
@@ -96,7 +98,7 @@ namespace Fishwing.Town
         #region NewBook - 책 한 권 만들기
         /// <summary>
         /// 스킬의 잔상 색으로 표지를 칠한 책을 만든다. 누르면 고른다. Build가 책마다 호출한다.
-        /// 스킬 에셋에 Icon이 있으면 표지에 그림을 넣고, 없으면 이름만 적는다. 이유: 그림이 없어도 바로 쓰고, 나중에 에셋에 넣기만 하면 된다.
+        /// 표지 가운데의 아이콘 칸에는 스킬 에셋의 Icon이 들어간다. 없으면 빈 칸만 보인다. 이유: 나중에 에셋에 그림을 넣기만 하면 되고, 같은 그림이 출항 창과 전투 화면에도 나온다.
         /// </summary>
         private Book NewBook(MaceSkill skill, Vector2 pixel)
         {
@@ -115,7 +117,8 @@ namespace Fishwing.Town
             Text title = HudParts.NewText("Title", cover.transform, HudParts.Middle, new Vector2(12f, 72f), new Vector2(132f, 54f), 28, skill.DisplayName);
             title.color = HudParts.DarkText;
             title.GetComponent<Shadow>().enabled = false;
-            HudParts.SetSprite(HudParts.NewImage("Icon", cover.transform, new Vector2(110f, 110f)), skill.Icon);
+            HudPanel frame = HudParts.NewPanel("IconFrame", cover.transform, HudParts.Middle, IconPlace, Vector2.one * IconSize, Color.Lerp(color, ink, 0.35f), 10f); // 아이콘 칸. 그림이 없어도 자리가 보인다
+            HudParts.SetSprite(HudParts.NewImage("Icon", frame.transform, Vector2.one * (IconSize - 12f)), skill.Icon);
             return book;
         }
         #endregion
