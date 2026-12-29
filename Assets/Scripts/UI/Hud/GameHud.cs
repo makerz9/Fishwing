@@ -13,7 +13,7 @@ namespace Fishwing.UI
     /// 콤보는 ComboHud, 메뉴 버튼과 메뉴 창은 PauseMenu가 따로 맡는다. 이유: 콤보 판은 요소를 튀기고, 메뉴는 클릭을 받아야 해서 하는 일이 다르다.
     /// 값은 각 기능(PlayerCharacter, Wallet, MaceSkillSlots, FishingCatch)에서 읽기만 한다. 그 스크립트들은 이 UI를 몰라도 된다.
     /// 플레이어(PlayerCharacter)가 시작할 때 Open으로 연다. 씬에 없으면 스스로 만들어진다. Inspector 값을 저장하려면 빈 오브젝트에 이 컴포넌트를 직접 붙인다.
-    /// 레벨과 EXP, 퀘스트, R 스킬은 아직 기능이 없어 빈 모습만 보여 준다. 기능이 생기면 SetExp, SetQuest로 넣는다.
+    /// 레벨과 EXP, 퀘스트는 아직 기능이 없어 빈 모습만 보여 준다. 기능이 생기면 SetExp, SetQuest로 넣는다.
     /// </summary>
     [RequireComponent(typeof(Canvas), typeof(CanvasScaler))]
     public class GameHud : MonoBehaviour
@@ -134,11 +134,10 @@ namespace Fishwing.UI
         {
             const float right = -306f, bottom = 112f; // 오른쪽 아래 칸(R)의 가운데
             float step = SkillSlotView.Size + 8f; // 칸 사이의 거리
-            leftSlot = SkillSlotView.Create("SkillLeft", transform, new Vector2(right - step, bottom + step), "좌클릭");
-            rightSlot = SkillSlotView.Create("SkillRight", transform, new Vector2(right, bottom + step), "우클릭");
-            shiftSlot = SkillSlotView.Create("SkillShift", transform, new Vector2(right - step, bottom), "Shift");
-            rSlot = SkillSlotView.Create("SkillR", transform, new Vector2(right, bottom), "R");
-            rSlot.Show(null, "빈 칸", 0f, 0f, false);
+            leftSlot = SkillSlotView.Create("SkillLeft", transform, new Vector2(right - step, bottom + step), SkillLoadout.KeyNames[0]);
+            rightSlot = SkillSlotView.Create("SkillRight", transform, new Vector2(right, bottom + step), SkillLoadout.KeyNames[1]);
+            shiftSlot = SkillSlotView.Create("SkillShift", transform, new Vector2(right - step, bottom), SkillLoadout.KeyNames[2]);
+            rSlot = SkillSlotView.Create("SkillR", transform, new Vector2(right, bottom), SkillLoadout.KeyNames[3]);
         }
         #endregion
 
@@ -174,7 +173,9 @@ namespace Fishwing.UI
             spBar.SetValue(player.CurrentSP, player.MaxSP, player.SpDenied ? HudParts.Danger : HudParts.Sp);
             ShowSkill(leftSlot, 0, "가속");
             ShowSkill(rightSlot, 1, "빠른 스윙");
-            shiftSlot.Show(null, "달리기", 0f, 0f, player.CurrentSP > 0f);
+            if (player.RunKeyTaken) ShowSkill(shiftSlot, SkillLoadout.ShiftSlot, "");
+            else shiftSlot.Show(null, "달리기", 0f, 0f, player.CurrentSP > 0f); // 스킬을 넣었어도 빈 찌일 때는 달린다
+            ShowSkill(rSlot, 3, "빈 칸", false);
             ShowWeapon();
         }
         #endregion
@@ -201,16 +202,16 @@ namespace Fishwing.UI
 
         #region ShowSkill - 스킬 칸 채우기
         /// <summary>
-        /// index번 칸(0 = 좌클릭, 1 = 우클릭)의 스킬을 보여 준다. 스킬이 비어 있으면 그 버튼의 원래 기능(basic)을 적는다. Update가 호출한다.
+        /// index번 칸(SkillLoadout.KeyNames 순서)의 스킬을 보여 준다. 스킬이 비어 있으면 그 버튼의 원래 기능(basic)을 적고, 원래 기능이 없는 R은 흐리게 한다(basicUsable). Update가 호출한다.
         /// 스킬이 꺼져 있으면 재사용 시간을 0으로 보여 준다. 이유: 꺼진 동안에는 남은 시간이 줄지 않아서, 무기가 부서진 순간의 가림막이 그대로 멈춰 있게 된다.
         /// 빈 찌라서 스킬이 꺼져 있거나 SP가 모자라면 흐리게 한다. 이유: 눌러도 안 나가는 까닭을 화면에서 알 수 있다.
         /// </summary>
-        private void ShowSkill(SkillSlotView slot, int index, string basic)
+        private void ShowSkill(SkillSlotView slot, int index, string basic, bool basicUsable = true)
         {
             MaceSkill skill = skills != null ? skills.SkillAt(index) : null; // 이 칸의 스킬
             if (skill == null)
             {
-                slot.Show(null, basic, 0f, 0f, true);
+                slot.Show(null, basic, 0f, 0f, basicUsable);
                 return;
             }
             slot.Show(skill.Icon, skill.DisplayName, skill.SpCost, skills.enabled ? skills.CooldownRatio(index) : 0f, skills.enabled && player.CurrentSP >= skill.SpCost);

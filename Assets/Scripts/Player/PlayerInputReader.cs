@@ -7,7 +7,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Tab 쟁여두기, C 판매(꾹 누르기), Z/X 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
+    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Tab 쟁여두기, C 판매(꾹 누르기), Z/X 스킬 시험, R 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -22,6 +22,7 @@ namespace Fishwing.Player
         private InputAction stash; // 쟁여두기(Tab)
         private InputAction sell; // 든 물고기 팔기(C). SellHeld가 읽는다
         private InputAction[] skills; // 스킬 2개(Z/X). 배열 순서가 스킬 번호가 된다
+        private InputAction skillR; // R 스킬. SkillHeld가 읽는다
         private InputAction aim; // 마우스 화면 좌표. PlayerArmAim이 팔을 돌릴 방향을 정할 때 읽는다
         private InputAction powerSwing; // 우클릭. 누르고 있는 동안 빠른 스윙 상태
         private InputAction swingBurst; // 좌클릭. 누르면 휘두르기가 잠깐 빨라지고, 꾹 누르면 반복된다
@@ -55,6 +56,15 @@ namespace Fishwing.Player
 
         /// <summary>순간 가속 버튼(좌클릭)을 누르고 있는지</summary>
         public bool SwingBurstHeld => swingBurst != null && !OnButton && swingBurst.IsPressed(); // 꾹 누르면 반복해서 터지게 PlayerArmAim이 읽는다
+
+        /// <summary>slot번 스킬 칸의 키를 누르고 있는지. 0 = 좌클릭, 1 = 우클릭, 2 = Shift, 3 = R (SkillLoadout.KeyNames와 같은 순서)</summary>
+        public bool SkillHeld(int slot) => slot switch // MaceSkillSlots가 칸마다 읽는다. 키가 바뀌어도 그쪽은 고치지 않아도 되게 여기서 고른다
+        {
+            0 => SwingBurstHeld,
+            1 => PowerSwingHeld,
+            2 => RunHeld,
+            _ => skillR != null && skillR.IsPressed(),
+        };
 
         /// <summary>마우스의 화면 좌표(픽셀)</summary>
         public Vector2 AimScreenPosition => aim != null ? aim.ReadValue<Vector2>() : Vector2.zero; // 팔 조준용. PlayerArmAim이 월드 좌표로 바꿔 쓴다
@@ -99,6 +109,7 @@ namespace Fishwing.Player
             interact = map.FindAction("Interact", true);
             stash = map.FindAction("StashFish", true);
             sell = map.FindAction("SellFish", true);
+            skillR = map.FindAction("SkillR", true);
             aim = map.FindAction("Aim", true);
             powerSwing = map.FindAction("PowerSwing", true);
             swingBurst = map.FindAction("SwingBurst", true);

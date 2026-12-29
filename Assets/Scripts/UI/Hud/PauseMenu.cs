@@ -11,13 +11,14 @@ using UnityEngine.UI;
 namespace Fishwing.UI
 {
     /// <summary>
-    /// 오른쪽 위의 메뉴 버튼과, 누르면 게임을 멈추고 뜨는 메뉴 창(계속하기, 다시 시작, 게임 종료). Esc로도 열고 닫는다.
+    /// 오른쪽 위의 메뉴 버튼과, 누르면 게임을 멈추고 뜨는 메뉴 창(계속하기, 다시 시작, 마을로, 게임 종료). Esc로도 열고 닫는다.
     /// GameHud.Open이 같이 연다. 시간은 GamePause에 부탁해 멈추고, 그동안 플레이어 입력(PlayerInputReader)은 끈다.
     /// GameHud와 캔버스를 나눈 이유: 메뉴 창은 콤보 UI(10)보다 앞에 떠야 하고, GameHud는 콤보보다 뒤에 있어야 한다.
     /// </summary>
     [RequireComponent(typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster))]
     public class PauseMenu : MonoBehaviour
     {
+        public const string TownScene = "Town"; // 마을 씬의 이름. 게임오버 화면(GameOverScreen)도 읽는다
         private const int Sorting = 20; // 그리는 순서. 콤보 UI(10)보다 앞
 
         private PlayerInputReader input; // 메뉴가 열린 동안 끌 플레이어 입력
@@ -55,12 +56,16 @@ namespace Fishwing.UI
             dim.raycastTarget = true;
             window = dim.gameObject;
 
-            HudPanel box = HudParts.NewPanel("Box", dim.transform, HudParts.Middle, Vector2.zero, new Vector2(460f, 500f), HudParts.Back, 12f);
+            bool canGoTown = SceneManager.GetActiveScene().name != TownScene && Application.CanStreamedLevelBeLoaded(TownScene); // 마을에서는 필요 없고, 빌드 목록에 없으면 열 수 없다
+            float extra = canGoTown ? 110f : 0f; // 마을 버튼이 들어가며 늘어나는 높이
+            HudPanel box = HudParts.NewPanel("Box", dim.transform, HudParts.Middle, new Vector2(0f, -extra * 0.5f), new Vector2(460f, 500f + extra), HudParts.Back, 12f);
+            float top = extra * 0.5f; // 상자가 커진 만큼 위의 것들을 올린다
             Vector2 size = new Vector2(340f, 84f); // 버튼 크기
-            HudParts.NewText("Title", box.transform, HudParts.Middle, new Vector2(0f, 180f), new Vector2(380f, 70f), 54, "일시정지");
-            HudParts.NewButton("Resume", box.transform, HudParts.Middle, new Vector2(0f, 70f), size, "계속하기", Hide);
-            HudParts.NewButton("Restart", box.transform, HudParts.Middle, new Vector2(0f, -40f), size, "다시 시작", Restart);
-            HudParts.NewButton("Quit", box.transform, HudParts.Middle, new Vector2(0f, -150f), size, "게임 종료", Application.Quit); // 에디터에서는 아무 일도 하지 않는다
+            HudParts.NewText("Title", box.transform, HudParts.Middle, new Vector2(0f, top + 180f), new Vector2(380f, 70f), 54, "일시정지");
+            HudParts.NewButton("Resume", box.transform, HudParts.Middle, new Vector2(0f, top + 70f), size, "계속하기", Hide);
+            HudParts.NewButton("Restart", box.transform, HudParts.Middle, new Vector2(0f, top - 40f), size, "다시 시작", Restart);
+            if (canGoTown) HudParts.NewButton("Town", box.transform, HudParts.Middle, new Vector2(0f, top - 150f), size, "마을로", () => SceneManager.LoadScene(TownScene));
+            HudParts.NewButton("Quit", box.transform, HudParts.Middle, new Vector2(0f, top - 150f - extra), size, "게임 종료", Application.Quit); // 에디터에서는 아무 일도 하지 않는다
             window.SetActive(false);
         }
         #endregion

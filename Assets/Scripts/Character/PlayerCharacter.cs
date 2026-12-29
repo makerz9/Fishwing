@@ -56,6 +56,7 @@ namespace Fishwing.Character
 
         protected PlayerController2D Movement { get; private set; } // 이동과 점프. 자식이 캐릭터 능력을 만들 때도 쓴다
         protected PlayerArmAim Arm { get; private set; } // 휘두르는 팔. 자식이 캐릭터 능력을 만들 때 쓴다
+        public bool RunKeyTaken { get; set; } // Shift를 스킬이 쓰는지. 켜지면 달리지 않는다. MaceSkillSlots가 물고기를 들고 있는 동안 정한다
         public Wallet Wallet { get; private set; } // 골드 지갑. 적이 보상을 넣고 상점이 꺼내 쓴다
         protected PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
 
@@ -115,13 +116,14 @@ namespace Fishwing.Character
         #region UpdateRun - 달리기
         /// <summary>
         /// Shift를 누른 채 움직이면 SP를 쓰며 달린다. 속도는 PlayerController2D가 Running을 보고 바꾼다. Update가 호출한다.
+        /// Shift 칸에 스킬을 넣었으면 물고기를 든 동안에는 달리지 않는다(RunKeyTaken). 이유: 같은 키로 달리기와 스킬이 함께 나가면 SP가 두 배로 빠진다.
         /// 멈춰 서서 Shift만 누르면 SP를 쓰지 않는다.
         /// exhausted가 필요한 이유: 없으면 Shift를 누르고 있는 동안 SP가 조금 찰 때마다 한순간씩 달려서 덜컥거린다.
         /// </summary>
         private void UpdateRun(float dt)
         {
             if (!input.RunHeld) exhausted = false;
-            bool running = input.RunHeld && !exhausted && CurrentSP > 0f && Mathf.Abs(input.MoveX) > 0.01f;
+            bool running = input.RunHeld && !RunKeyTaken && !exhausted && CurrentSP > 0f && Mathf.Abs(input.MoveX) > 0.01f;
             Movement.Running = running;
             if (!running) return;
             SpendSP(runCostPerSecond * dt);
