@@ -18,6 +18,8 @@ namespace Fishwing.UI
         private static readonly Color FullColor = new Color(1f, 0.85f, 0.25f); // 가득 찼을 때
         private static readonly Color LowColor = new Color(1f, 0.25f, 0.2f); // 거의 끝났을 때
 
+        public static readonly Vector2 Center = new Vector2(Length * 0.5f, -(LeftHeight + RightHeight) * 0.25f); // 바의 눈에 보이는 가운데. 튈 때 도는 축으로 ComboBoard.Throw가 쓴다
+
         private float ratio = 1f; // 남은 시간 비율(0~1)
 
         public Color FrameColor { get; set; } = Color.white; // 테두리 색. ComboBoard가 글자 테두리와 같은 색을 넣는다

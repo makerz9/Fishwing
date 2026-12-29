@@ -4,9 +4,9 @@ using UnityEngine.UI;
 namespace Fishwing.UI
 {
     /// <summary>
-    /// 콤보 UI를 화면 왼쪽 위에 띄우는 기능. 콤보가 오르면 커졌다 작아지고, 남은 시간이 절반 아래면 바가 떨리고, 끊기면 산산조각난다.
+    /// 콤보 UI를 화면 왼쪽 위에 띄우는 기능. 콤보가 오르면 커졌다 작아지고, 남은 시간이 절반 아래면 바가 떨리고, 끊기면 요소가 물고기 뼈처럼 따로따로 튄다. 오를 때마다 폭죽이 터지고, 둘레에는 물이 돈다.
     /// ComboCounter가 Show(콤보가 오름), SetTime(남은 시간), Break(끊김)로 부른다. 콤보 규칙은 모르고 받은 글자만 보여 준다.
-    /// 글자와 모양은 ComboBoard가 만들고, 움직임은 ComboHudMotion(DOTween)이 맡는다. 여기서는 언제 무엇을 할지만 정한다.
+    /// 글자와 모양은 ComboBoard가 만들고, 떠다니기, 커지기, 떨림은 ComboHudMotion(DOTween)이 맡는다. 여기서는 언제 무엇을 할지만 정한다.
     /// 씬에 없으면 스스로 만들어진다. Inspector 값을 저장하려면 빈 오브젝트에 이 컴포넌트를 직접 붙인다.
     /// </summary>
     [RequireComponent(typeof(Canvas), typeof(CanvasScaler))]
@@ -36,10 +36,22 @@ namespace Fishwing.UI
         [Tooltip("바가 떨리는 거리")]
         [SerializeField, Min(0f)] private float shakeDistance = 5f; // 바 높이(약 30)보다 훨씬 작아야 남은 길이가 읽힌다
 
-        [Header("산산조각")]
-        [Tooltip("조각이 흩어져 사라지는 시간(초)")]
-        [SerializeField, Min(0.1f)] private float breakTime = 0.9f; // 짧으면 부서진 것이 아니라 그냥 꺼진 것처럼 보인다
+        [Header("폭죽")]
+        [Tooltip("콤보가 오를 때마다 터지는 폭죽 수. 0 = 없음")]
+        [SerializeField, Range(0, 8)] private int burstCount = 3; // 둘레 세 곳에서 팡팡팡
+        [Tooltip("폭죽 하나의 불꽃 수")]
+        [SerializeField, Range(3, 40)] private int sparkCount = 12; // 작은 폭죽으로 보일 만큼만
 
+        [Header("도는 물")]
+        [Tooltip("물이 도는 속도(도/초). 음수면 반대로 돈다")]
+        [SerializeField] private float waterSpeed = 110f; // 한 바퀴에 3초쯤. 빠르면 숫자보다 물이 먼저 눈에 띈다
+
+        [Header("콤보가 끊길 때")]
+        [Tooltip("숫자, COMBO, 게이지, 콤보 명, 버프가 튀는 방식")]
+        [SerializeField] private PieceThrow pieceThrow = new PieceThrow(); // 물고기 뼈처럼 튀는 속도와 튕김
+
+        private const float ThrowTime = 3f; // 끊긴 뒤 판을 없앨 때까지 시간(초). 요소가 화면 아래로 다 빠지고도 남는다
+        private const float VanishTime = 0.4f; // 물이 사라지는 시간(초)
         private const int Sorting = 10; // 다른 캔버스보다 앞에 그리는 순서
         private Font font; // 콤보 글꼴(검은고딕). Assets/Fonts/Resources에 있다
         private ComboBoard board; // 지금 보이는 콤보 판. 콤보가 없으면 null
@@ -77,8 +89,8 @@ namespace Fishwing.UI
 
         #region Show - 콤보 보여 주기
         /// <summary>
-        /// 콤보 숫자, 콤보 명(title), 버프 내용(buff)을 바꾸고 판 전체를 커졌다 작아지게 한다. 콤보가 오를 때마다 ComboCounter가 호출한다.
-        /// 판이 없으면 새로 만든다. 이유: 부서지는 중인 옛 판을 다시 쓰면 조각이 갑자기 도로 붙는다. 새로 만들면 옛 조각이 날리는 위에 새 콤보가 뜬다.
+        /// 콤보 숫자, 콤보 명(title), 버프 내용(buff)을 바꾸고 판 전체를 커졌다 작아지게 하고 폭죽을 터뜨린다. 콤보가 오를 때마다 ComboCounter가 호출한다.
+        /// 판이 없으면 새로 만든다. 이유: 튀는 중인 옛 판을 다시 쓰면 날아가던 글자가 갑자기 돌아온다. 새로 만들면 옛 글자가 떨어지는 위에 새 콤보가 뜬다.
         /// </summary>
         public void Show(int count, string title, Color titleColor, string buff)
         {
@@ -89,6 +101,8 @@ namespace Fishwing.UI
                 ComboHudMotion.Float(board.FloatNode, floatDistance, floatAngle);
             }
             board.SetTexts(count, title, titleColor, buff);
+            board.Water.Speed = waterSpeed;
+            board.Sparks.Burst(burstCount, sparkCount);
             ComboHudMotion.Pop(board.PopNode, popScale, popTime);
         }
         #endregion
@@ -110,16 +124,18 @@ namespace Fishwing.UI
         }
         #endregion
 
-        #region Break - 산산조각내기
+        #region Break - 요소 튀기기
         /// <summary>
-        /// 숫자, COMBO 글자, 바, 콤보 명, 버프 내용, 장식을 모두 조각내고 판을 놓아 준다. 콤보가 끊기면 ComboCounter가 호출한다.
-        /// board를 바로 비우는 이유: 조각이 날리는 동안 새 콤보가 시작되면 Show가 새 판을 만들어야 한다. 옛 판은 다 흩어진 뒤 ComboHudMotion이 없앤다.
+        /// 숫자, COMBO, 게이지, 콤보 명, 버프를 따로따로 튀기고 물을 없앤 뒤 판을 놓아 준다. 콤보가 끊기면 ComboCounter가 호출한다.
+        /// board를 바로 비우는 이유: 요소가 튀는 동안 새 콤보가 시작되면 Show가 새 판을 만들어야 한다. 옛 판은 ThrowTime 뒤에 없어진다.
         /// </summary>
         public void Break()
         {
             if (board == null) return;
             ComboHudMotion.StopShake(board.BarNode);
-            ComboHudMotion.Shatter(board, breakTime);
+            ComboHudMotion.Vanish(board.WaterNode, VanishTime);
+            board.Throw(pieceThrow);
+            Destroy(board.gameObject, ThrowTime);
             board = null;
         }
         #endregion

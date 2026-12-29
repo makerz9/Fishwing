@@ -1,12 +1,11 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Fishwing.UI
 {
     /// <summary>
-    /// 콤보 판 하나: 숫자, COMBO 글자, 제한시간 바, 콤보 명, 버프 내용, 삐쭉한 물결 장식을 코드로 만들고 배치한다.
-    /// ComboHud가 콤보가 시작될 때 만들고(Create), 콤보가 끊기면 조각내서 없앤다. 콤보가 이어지는 동안에는 글자만 바꾼다(SetTexts).
+    /// 콤보 판 하나: 숫자, COMBO 글자, 제한시간 바, 콤보 명, 버프 내용, 둘레를 도는 물, 폭죽 불꽃을 코드로 만들고 배치한다.
+    /// ComboHud가 콤보가 시작될 때 만들고(Create), 콤보가 끊기면 요소를 따로따로 튀긴다(Throw). 콤보가 이어지는 동안에는 글자만 바꾼다(SetTexts).
     /// 움직임마다 오브젝트를 따로 둔다: FloatNode(떠다니기) 안에 PopNode(커지기), 그 안에 BarNode(바 떨림).
     /// 이유: 한 오브젝트의 위치를 두 움직임이 같이 바꾸면 서로 덮어쓴다. 겹쳐 두면 부모와 자식의 움직임이 저절로 더해진다.
     /// </summary>
@@ -16,24 +15,10 @@ namespace Fishwing.UI
         private const float LeftEdge = -160f; // 글자와 바가 시작하는 왼쪽 끝(판 가운데 기준)
         private const float BarTop = 0f; // 숫자의 아래쪽이자 바의 위쪽 높이(판 가운데 기준)
         private const float NumberGap = 12f; // 숫자와 COMBO 사이
-        private const int OutlineLayers = 5; // Outline은 글자를 네 방향으로 복사해 뒤에 깔아서, 글자 하나가 다섯 겹이 된다
         private const string ComboWord = "<size=92>C</size><size=82>O</size><size=70>M</size><size=62>B</size><size=54>O</size>"; // 그림처럼 뒤로 갈수록 작아지는 글자
 
         private static readonly Color OutlineColor = new Color(0.45f, 0.14f, 0.55f); // 테두리 보라색. 그림의 글자색
-        private static readonly Color WaveColor = new Color(0.45f, 0.85f, 1f); // 물결 장식 하늘색. 그림의 장식 색
-        private static readonly Color WaveOutline = new Color(0.08f, 0.35f, 0.65f); // 물결 테두리. 배경 하늘도 하늘색이라 진한 테두리가 있어야 보인다
 
-        // 삐쭉한 물결 장식의 꺾이는 점들(판 가운데 기준). 그림의 하늘색 선을 따라 옮겼다
-        private static readonly Vector2[][] Waves =
-        {
-            new[] { new Vector2(-70f, 142f), new Vector2(-28f, 170f), new Vector2(-32f, 150f), new Vector2(68f, 146f), new Vector2(54f, 130f), new Vector2(138f, 110f), new Vector2(122f, 98f), new Vector2(172f, 84f) }, // 위쪽
-            new[] { new Vector2(140f, -22f), new Vector2(196f, -24f), new Vector2(150f, -36f) }, // 오른쪽 가시
-            new[] { new Vector2(100f, -46f), new Vector2(166f, -50f), new Vector2(194f, -66f), new Vector2(200f, -94f) }, // 오른쪽 물결
-            new[] { new Vector2(-176f, -104f), new Vector2(-192f, -118f), new Vector2(-150f, -140f), new Vector2(-72f, -144f), new Vector2(-80f, -156f), new Vector2(-10f, -154f), new Vector2(28f, -134f) }, // 아래쪽
-            new[] { new Vector2(46f, -132f), new Vector2(76f, -146f), new Vector2(104f, -140f), new Vector2(112f, -120f) }, // 아래쪽 끝
-        };
-
-        private readonly List<ShatterEffect> pieces = new List<ShatterEffect>(); // 조각낼 요소들. 만들 때 모두 모아 둔다
         private Font font; // 글자를 만들 때 쓰는 글꼴
         private Text number; // 콤보 숫자
         private Text word; // COMBO 글자
@@ -42,7 +27,10 @@ namespace Fishwing.UI
 
         public RectTransform FloatNode { get; private set; } // 떠다니는 부분. 판 전체
         public RectTransform PopNode { get; private set; } // 커졌다 작아지는 부분. 판 전체
+        public RectTransform WaterNode { get; private set; } // 도는 물. 콤보가 끊기면 작아지며 사라진다
         public RectTransform BarNode { get; private set; } // 떨리는 부분. 바만
+        public WaterSwirl Water { get; private set; } // 도는 물. ComboHud가 속도를 넣는다
+        public ComboSparks Sparks { get; private set; } // 폭죽 불꽃. ComboHud가 콤보가 오를 때 터뜨린다
         public ComboTimeBar Bar { get; private set; } // 제한시간 바. ComboHud가 남은 비율을 넣는다
 
         #region Create - 판 만들기
@@ -65,8 +53,8 @@ namespace Fishwing.UI
 
         #region Build - 요소 채우기
         /// <summary>
-        /// 움직임용 빈 오브젝트를 겹쳐 두고 그 안에 장식, 바, 글자를 만든다. Create가 한 번 호출한다.
-        /// 장식을 먼저 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 글자가 장식에 가려지지 않는다.
+        /// 움직임용 빈 오브젝트를 겹쳐 두고 그 안에 물, 불꽃, 바, 글자를 만든다. Create가 한 번 호출한다.
+        /// 물과 불꽃을 먼저 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 글자가 물과 불꽃에 가려지지 않는다.
         /// </summary>
         private void Build()
         {
@@ -75,25 +63,23 @@ namespace Fishwing.UI
             RectTransform tilted = NewRect("Tilted", PopNode, Vector2.zero); // 기울인 판. 크기와 위치를 바꾸는 움직임이 기울기를 건드리지 않게 따로 둔다
             tilted.localRotation = Quaternion.Euler(0f, 0f, Tilt);
 
-            foreach (Vector2[] points in Waves)
-            {
-                SpikeStroke wave = NewRect("Wave", tilted, Vector2.zero).gameObject.AddComponent<SpikeStroke>();
-                wave.Points = points;
-                wave.color = WaveColor;
-                Finish(wave, WaveOutline, 2.5f, 30f);
-            }
+            WaterNode = NewRect("Water", tilted, Vector2.zero);
+            Water = WaterNode.gameObject.AddComponent<WaterSwirl>();
+            Water.raycastTarget = false;
+            Sparks = NewRect("Sparks", tilted, Vector2.zero).gameObject.AddComponent<ComboSparks>();
+            Sparks.raycastTarget = false;
 
             BarNode = NewRect("BarShake", tilted, Vector2.zero);
             Bar = NewRect("Bar", BarNode, new Vector2(LeftEdge, BarTop)).gameObject.AddComponent<ComboTimeBar>();
             Bar.FrameColor = OutlineColor;
-            Finish(Bar, Color.clear, 0f, 34f);
+            Bar.raycastTarget = false;
 
-            number = NewText("Number", tilted, 150, 4.5f, 46f, true);
-            word = NewText("Combo", tilted, 92, 4f, 36f, true);
+            number = NewText("Number", tilted, 150, 4.5f, true);
+            word = NewText("Combo", tilted, 92, 4f, true);
             word.text = ComboWord;
-            title = NewText("Title", tilted, 42, 3f, 24f, false);
+            title = NewText("Title", tilted, 42, 3f, false);
             title.rectTransform.anchoredPosition = new Vector2(LeftEdge, -42f);
-            buff = NewText("Buff", tilted, 28, 2.5f, 20f, false);
+            buff = NewText("Buff", tilted, 28, 2.5f, false);
             buff.rectTransform.anchoredPosition = new Vector2(LeftEdge, -86f);
         }
         #endregion
@@ -115,15 +101,28 @@ namespace Fishwing.UI
         }
         #endregion
 
-        #region SetShatter - 조각 날리기
+        #region Throw - 요소를 따로따로 튀기기
         /// <summary>
-        /// 모든 요소의 조각을 부서진 뒤 seconds초의 모습으로 만든다. progress(0~1)가 1에 가까울수록 투명하다. ComboHudMotion.Shatter가 매 프레임 호출한다.
-        /// 판의 가운데(transform.position)를 함께 넘기는 이유: 요소마다 자기 가운데에서 터지면 따로 부서지고, 한 점에서 밀어내야 판이 통째로 깨진 것처럼 보인다.
+        /// 숫자, COMBO, 게이지, 콤보 명, 버프를 저마다 통째로 튀긴다. 콤보가 끊기면 ComboHud.Break가 한 번 호출한다.
+        /// 바닥 높이를 화면 기준에서 판 기준으로 바꿔 넘긴다. 이유: 요소는 판 안에서 움직이는데, 판은 크기 배율(size)이 곱해져 있어 같은 숫자라도 거리가 다르다.
         /// </summary>
-        public void SetShatter(float seconds, float progress)
+        public void Throw(PieceThrow settings)
         {
-            foreach (ShatterEffect piece in pieces) piece.Set(seconds, progress, transform.position);
+            float screenFloor = settings.floor * transform.parent.lossyScale.y; // 바닥 높이(픽셀). 캔버스의 크기 배율을 곱한다
+            float floorY = transform.InverseTransformPoint(new Vector3(0f, screenFloor)).y; // 판 기준 바닥 높이
+            ComboPiece.Launch(number.rectTransform, CenterOf(number, true), transform, settings, floorY);
+            ComboPiece.Launch(word.rectTransform, CenterOf(word, true), transform, settings, floorY);
+            ComboPiece.Launch(Bar.rectTransform, ComboTimeBar.Center, transform, settings, floorY);
+            ComboPiece.Launch(title.rectTransform, CenterOf(title, false), transform, settings, floorY);
+            ComboPiece.Launch(buff.rectTransform, CenterOf(buff, false), transform, settings, floorY);
         }
+
+        /// <summary>
+        /// 글자의 눈에 보이는 가운데를 구한다. Throw가 도는 축을 정할 때 쓴다. fromBottom은 글자를 만들 때(NewText) 준 값과 같아야 한다.
+        /// 이유: 글자 상자(340)는 글자보다 넓어서 상자의 가운데를 쓰면 축이 글자 밖에 놓인다.
+        /// </summary>
+        private static Vector2 CenterOf(Text text, bool fromBottom) =>
+            new Vector2(text.preferredWidth * 0.5f, text.fontSize * (fromBottom ? 0.37f : -0.37f)); // 글자의 실제 높이는 글자 크기의 74%쯤이다
         #endregion
 
         #region NewText - 글자 만들기
@@ -132,7 +131,7 @@ namespace Fishwing.UI
         /// alignByGeometry를 켜는 이유: 글꼴의 위아래 빈 공간을 빼고 글자의 실제 모양으로 맞춰야 바와의 간격이 정확하다.
         /// Overflow로 두는 이유: 글자가 상자보다 커도 잘리거나 사라지지 않는다.
         /// </summary>
-        private Text NewText(string objectName, Transform parent, int fontSize, float outline, float shardSize, bool fromBottom)
+        private Text NewText(string objectName, Transform parent, int fontSize, float outline, bool fromBottom)
         {
             RectTransform rect = NewRect(objectName, parent, Vector2.zero);
             rect.pivot = new Vector2(0f, fromBottom ? 0f : 1f);
@@ -145,29 +144,11 @@ namespace Fishwing.UI
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.color = Color.white;
-            Finish(text, OutlineColor, outline, shardSize);
+            text.raycastTarget = false; // 보여 주기만 하는 UI라 마우스 클릭을 가로막으면 안 된다
+            Outline border = rect.gameObject.AddComponent<Outline>();
+            border.effectColor = OutlineColor;
+            border.effectDistance = new Vector2(outline, outline);
             return text;
-        }
-        #endregion
-
-        #region Finish - 테두리와 조각내기 붙이기
-        /// <summary>
-        /// 요소에 테두리(Outline)와 조각내기(ShatterEffect)를 붙이고 조각낼 목록에 넣는다. Build와 NewText가 요소마다 호출한다. outline이 0이면 테두리 없이 붙인다.
-        /// 순서가 중요하다. 이유: 붙인 순서대로 적용되므로, 테두리를 먼저 붙여야 테두리까지 같이 조각난다.
-        /// raycastTarget을 끄는 이유: 보여 주기만 하는 UI라 마우스 클릭을 가로막으면 안 된다.
-        /// </summary>
-        private void Finish(Graphic graphic, Color outlineColor, float outline, float shardSize)
-        {
-            graphic.raycastTarget = false;
-            if (outline > 0f)
-            {
-                Outline border = graphic.gameObject.AddComponent<Outline>();
-                border.effectColor = outlineColor;
-                border.effectDistance = new Vector2(outline, outline);
-            }
-            ShatterEffect piece = graphic.gameObject.AddComponent<ShatterEffect>();
-            piece.Setup(shardSize, outline > 0f ? OutlineLayers : 1);
-            pieces.Add(piece);
         }
         #endregion
 

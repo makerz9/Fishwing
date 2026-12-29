@@ -210,7 +210,7 @@ namespace Fishwing.Weapon
 
         #region SetCount - 콤보 바꾸기
         /// <summary>
-        /// 콤보를 바꾸고 팔 힘을 거기에 맞춘다. 0이 되면 콤보 UI를 산산조각낸다. Register, Update, OnDisable이 호출한다.
+        /// 콤보를 바꾸고 팔 힘을 거기에 맞춘다. 0이 되면 콤보 UI의 요소를 튀겨 없앤다. Register, Update, OnDisable이 호출한다.
         /// 이유: 콤보가 바뀌는 곳을 하나로 모아야 콤보는 끊겼는데 팔 힘이나 UI만 남는 일이 없다.
         /// </summary>
         private void SetCount(int value)

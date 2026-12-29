@@ -6,9 +6,9 @@ using DG.Tweening;
 namespace Fishwing.UI
 {
     /// <summary>
-    /// 콤보 UI의 움직임 모음: 둥둥 떠다니기(Float), 커졌다 작아지기(Pop), 바 떨림(StartShake), 산산조각(Shatter). ComboHud가 부른다.
+    /// 콤보 UI의 움직임 모음: 둥둥 떠다니기(Float), 커졌다 작아지기(Pop), 바 떨림(StartShake), 물 사라지기(Vanish). ComboHud가 부른다.
     /// DOTween을 쓰는 코드는 모두 이 파일에 있다. DOTween은 저장소에 없고 PC마다 설치하므로, 설치되지 않은 PC에서도 게임이 켜지게 #if DOTWEEN으로 감쌌다.
-    /// DOTWEEN은 DOTween을 설치하고 Setup을 누르면 저절로 생기는 표시다. 없으면 콤보 UI는 보이지만 움직이지 않는다.
+    /// DOTWEEN은 DOTween을 설치하고 Setup을 누르면 저절로 생기는 표시다. 없으면 콤보 UI는 떠다니거나 커지거나 떨리지 않는다.
     /// SetUpdate(true)를 쓰는 이유: 맞는 순간의 멈칫함(HitFeedback)이 게임 시간을 멈춰도 UI는 움직여야 끊겨 보이지 않는다.
     /// SetLink를 쓰는 이유: 씬이 바뀌어 오브젝트가 사라지면 트윈도 같이 끝나야, 없는 오브젝트를 움직이려다 오류가 나지 않는다.
     /// </summary>
@@ -72,29 +72,27 @@ namespace Fishwing.UI
         }
         #endregion
 
-        #region Shatter - 산산조각
+        #region Vanish - 물이 빨려 들어가듯 사라지기
         /// <summary>
-        /// 0초에서 time초까지 숫자를 올리며 판에 넘겨 조각을 날리고, 끝나면 판을 없앤다. ComboHud.Break가 호출한다.
-        /// Linear를 쓰는 이유: 조각의 속도와 떨어짐은 ShatterEffect가 시간으로 계산하므로, 시간은 고르게 흘러야 한다.
+        /// node를 time초 동안 0까지 줄인다. 콤보가 끊길 때 ComboHud.Break가 도는 물에 쓴다.
+        /// InBack을 쓰는 이유: 살짝 커졌다가 확 줄어들어서, 물이 소용돌이로 빨려 들어가는 것처럼 보인다.
         /// </summary>
-        public static void Shatter(ComboBoard board, float time) =>
-            DOVirtual.Float(0f, time, time, seconds => board.SetShatter(seconds, seconds / time))
-                .SetEase(Ease.Linear).SetUpdate(true).SetLink(board.gameObject)
-                .OnComplete(() => Object.Destroy(board.gameObject));
+        public static void Vanish(Transform node, float time) =>
+            node.DOScale(0f, time).SetEase(Ease.InBack).SetUpdate(true).SetLink(node.gameObject);
         #endregion
 #else
         #region DOTween이 없을 때 - 움직임 없이 보여 주기
         /// <summary>
-        /// DOTween이 설치되지 않은 PC에서 대신 쓰인다. 움직이지 않고, 끊기면 바로 사라진다.
-        /// 이유: 안내를 남겨야 UI가 왜 안 움직이는지 알 수 있다.
+        /// DOTween이 설치되지 않은 PC에서 대신 쓰인다. 떠다니기, 커지기, 떨림이 없다. 튀기, 불꽃, 도는 물은 DOTween을 쓰지 않아 그대로 움직인다.
+        /// 이유: 안내를 남겨야 UI가 왜 가만히 있는지 알 수 있다.
         /// </summary>
         public static void Float(Transform node, float distance, float angle) =>
-            Debug.LogWarning("DOTween이 없어서 콤보 UI가 움직이지 않습니다. DOTween을 설치하고 Tools > Demigiant > DOTween Utility Panel에서 Setup을 눌러 주세요.");
+            Debug.LogWarning("DOTween이 없어서 콤보 UI가 떠다니거나 커지지 않습니다. DOTween을 설치하고 Tools > Demigiant > DOTween Utility Panel에서 Setup을 눌러 주세요.");
 
         public static void Pop(Transform node, float scale, float time) { } // 커지지 않는다
         public static void StartShake(Transform node, float distance) { } // 떨리지 않는다
         public static void StopShake(Transform node) { } // 떨린 적이 없어 되돌릴 것도 없다
-        public static void Shatter(ComboBoard board, float time) => Object.Destroy(board.gameObject); // 조각 없이 바로 없앤다
+        public static void Vanish(Transform node, float time) => node.localScale = Vector3.zero; // 바로 사라진다
         #endregion
 #endif
     }
