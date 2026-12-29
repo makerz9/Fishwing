@@ -20,7 +20,7 @@ namespace Fishwing.Weapon
     ///   규칙과 화면은 Qte 폴더의 각 스크립트가 맡고, 여기서는 고르고 진행시켜 성공이면 붙이고 실패면 놓아 준다(물고기는 하던 대로 다시 움직인다).
     /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
     /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 낚는 순간 물고기에 남은 체력에서 시작해 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
-    /// - 쟁여두기(SwapStored): Q를 누르면 든 물고기를 한 마리까지 쟁여 두고, 다시 누르면 꺼낸다. 둘 다 있으면 맞바꾼다. 쟁여둔 물고기는 꺼 둔 채로 남은 내구도를 그대로 지킨다.
+    /// - 쟁여두기(SwapStored): Tab을 누르면 든 칸과 쟁여둔 칸(한 마리)을 맞바꾼다. 한 칸이나 두 칸이 비어 있어도 바뀐다. 쟁여둔 물고기는 꺼 둔 채로 남은 내구도를 그대로 지킨다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
     /// - 상점(Shop): 산 물고기는 Take로 바로 붙이고, Repair로 고치고, Release로 판다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
@@ -117,6 +117,8 @@ namespace Fishwing.Weapon
 
         public bool HasStored => storedFish != null; // 쟁여둔 물고기가 있는지. GameHud가 읽는다
         public FishWeaponData StoredData => HasStored ? storedFish.WeaponData : null; // 쟁여둔 물고기의 표. GameHud가 그림을 보여 줄 때 읽는다
+
+        public int SwapCount { get; private set; } // 지금까지 칸을 맞바꾼 횟수. GameHud가 늘어난 것을 보고 바뀌는 연출을 낸다
 
         public event System.Action<IFishable> Caught; // 물고기를 낚아 무기로 들었다고 알림. FirstCatchReveal이 첫 획득 화면을 띄운다
 
@@ -356,18 +358,18 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region SwapStored - 쟁여두기와 꺼내기 (Q)
+        #region SwapStored - 쟁여두기와 꺼내기 (Tab)
         /// <summary>
-        /// 든 물고기와 쟁여둔 물고기를 맞바꾼다. 한쪽이 비어 있어도 같은 순서라서, 들고만 있으면 쟁여두기가 되고 쟁여둔 것만 있으면 꺼내기가 된다. PlayerInputReader.StashPressed(Q)에서 호출된다.
-        /// 낚시나 스킬 도중(IsBusy)에는 바꾸지 않는다. 다 닳아서 곧 부서질 물고기도 쟁여두지 못한다. 이유: 부서지는 것을 Q로 피할 수 있으면 안 된다.
+        /// 든 물고기와 쟁여둔 물고기를 맞바꾼다. 한쪽이 비어 있어도 같은 순서라서, 들고만 있으면 쟁여두기가 되고 쟁여둔 것만 있으면 꺼내기가 된다. 둘 다 비어 있으면 바뀔 물고기는 없지만 교체로 세어(SwapCount) 화면의 두 칸은 자리를 바꾼다. PlayerInputReader.StashPressed(Tab)에서 호출된다.
+        /// 낚시나 스킬 도중(IsBusy)에는 바꾸지 않는다. 다 닳아서 곧 부서질 물고기도 쟁여두지 못한다. 이유: 부서지는 것을 Tab으로 피할 수 있으면 안 된다.
         /// 물고기를 없애지 않고 꺼 두는(SetActive) 이유: 그림과 붙은 자리가 그대로 남아 있어서 다시 켜기만 하면 된다.
         /// 내구도만 따로 적어 두는 이유: Equip은 낚은 순간의 체력으로 내구도를 채우므로, 그대로 두면 쟁여뒀다 꺼낼 때마다 고쳐진다.
         /// 복어는 쟁여두면 부푼 것이 가라앉는다. 단계는 FishTraits가 지우고, 커진 그림은 여기서 되돌린다.
         /// </summary>
         private void SwapStored()
         {
-            if (IsBusy || (!HasFish && !HasStored)) return;
-            if (HasFish && wearsOut && durability <= 0f) return;
+            if (IsBusy || (HasFish && wearsOut && durability <= 0f)) return;
+            SwapCount++;
             IFishable nextFish = storedFish; // 이번에 꺼낼 물고기. 없으면 null
             Component nextBody = storedBody;
             float nextDurability = storedDurability;

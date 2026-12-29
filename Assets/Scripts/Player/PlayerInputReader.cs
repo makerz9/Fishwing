@@ -7,7 +7,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Q 쟁여두기, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
+    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Tab 쟁여두기, Z/X/C 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -19,7 +19,7 @@ namespace Fishwing.Player
         private InputAction run; // 달리기(왼쪽 Shift). RunHeld가 읽는다
         private InputAction jump; // 점프(Space). JumpHeld와 JumpPressed에 쓴다
         private InputAction interact; // 상호작용(F)
-        private InputAction stash; // 쟁여두기(Q)
+        private InputAction stash; // 쟁여두기(Tab)
         private InputAction[] skills; // 스킬 3개(Z/X/C). 배열 순서가 스킬 번호가 된다
         private InputAction aim; // 마우스 화면 좌표. PlayerArmAim이 팔을 돌릴 방향을 정할 때 읽는다
         private InputAction powerSwing; // 우클릭. 누르고 있는 동안 빠른 스윙 상태
@@ -168,8 +168,13 @@ namespace Fishwing.Player
         /// <summary>
         /// 쟁여두기 키 입력을 StashPressed 이벤트로 바꿔 보낸다. FishingCatch.SwapStored로 이어진다.
         /// 낚시 중인지는 여기서 보지 않는다. 이유: 바꿔도 되는 때인지는 물고기를 관리하는 FishingCatch가 안다.
+        /// Alt를 누르고 있으면 무시한다. 이유: Alt+Tab으로 다른 창에 갈 때 생선이 바뀌면 안 된다.
         /// </summary>
-        private void OnStash(InputAction.CallbackContext _) => StashPressed?.Invoke();
+        private void OnStash(InputAction.CallbackContext _)
+        {
+            if (Keyboard.current != null && Keyboard.current.altKey.isPressed) return;
+            StashPressed?.Invoke();
+        }
         #endregion
 
         #region OnSkill - 스킬 입력 전달

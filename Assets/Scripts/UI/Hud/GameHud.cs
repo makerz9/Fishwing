@@ -33,6 +33,7 @@ namespace Fishwing.UI
         private Text levelText; // 레벨 숫자
         private SkillSlotView leftSlot, rightSlot, shiftSlot, rSlot; // 스킬 네 칸
         private WeaponView weapon; // 무기, 내구도, 쟁여둔 생선
+        private int shownSwaps; // 지금까지 화면에 보여 준 교체 횟수. 늘어났을 때만 연출을 낸다
         private int shownGold = -1; // 지금 보이는 골드. 바뀔 때만 글자를 만든다
 
         #region Open - 화면 UI 열기
@@ -194,6 +195,11 @@ namespace Fishwing.UI
         private void ShowWeapon()
         {
             var stored = fishing != null ? fishing.StoredData : null; // 쟁여둔 물고기의 표. 없으면 null
+            if (fishing != null && fishing.SwapCount != shownSwaps)
+            {
+                shownSwaps = fishing.SwapCount;
+                weapon.PlaySwap();
+            }
             weapon.SetStored(fishing != null && fishing.HasStored, stored != null ? stored.Image : null);
             if (fishing == null || !fishing.HasFish)
             {
