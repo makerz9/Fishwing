@@ -37,14 +37,18 @@ namespace Fishwing.UI
         [SerializeField, Min(0f)] private float shakeDistance = 5f; // 바 높이(약 30)보다 훨씬 작아야 남은 길이가 읽힌다
 
         [Header("폭죽")]
-        [Tooltip("콤보가 오를 때마다 터지는 폭죽 수. 0 = 없음")]
-        [SerializeField, Range(0, 8)] private int burstCount = 3; // 둘레 세 곳에서 팡팡팡
-        [Tooltip("폭죽 하나의 불꽃 수")]
-        [SerializeField, Range(3, 40)] private int sparkCount = 12; // 작은 폭죽으로 보일 만큼만
+        [Tooltip("콤보가 오를 때마다 터지는 폭죽 수. x = 1콤보, y = 콤보가 가장 높을 때")]
+        [SerializeField] private Vector2 burstCount = new Vector2(3f, 6f); // 둘레 세 곳에서 시작해 온 둘레로
+        [Tooltip("폭죽 하나의 불꽃 수. x = 1콤보, y = 콤보가 가장 높을 때")]
+        [SerializeField] private Vector2 sparkCount = new Vector2(12f, 20f); // 커진 폭죽이 성기어 보이지 않게 수도 늘린다
+        [Tooltip("폭죽의 크기 배율. x = 1콤보, y = 콤보가 가장 높을 때")]
+        [SerializeField] private Vector2 burstSize = new Vector2(1f, 2.2f); // 처음에는 작게, 나중에는 불꽃놀이처럼
 
         [Header("도는 물")]
-        [Tooltip("물이 도는 속도(도/초). 음수면 반대로 돈다")]
-        [SerializeField] private float waterSpeed = 110f; // 한 바퀴에 3초쯤. 빠르면 숫자보다 물이 먼저 눈에 띈다
+        [Tooltip("물이 도는 속도(도/초). x = 1콤보, y = 콤보가 가장 높을 때. 음수면 반대로 돈다")]
+        [SerializeField] private Vector2 waterSpeed = new Vector2(110f, 400f); // 한 바퀴에 3초쯤에서 1초 안쪽까지
+        [Tooltip("콤보가 가장 높을 때 물이 거세지는 정도. 0 = 늘 잔잔함, 1 = 굵게 출렁이고 물방울이 많이 튐")]
+        [SerializeField, Range(0f, 2f)] private float waterPower = 1f; // 속도와 따로 두어 빠르지만 잔잔하게도 만들 수 있게
 
         [Header("콤보가 끊길 때")]
         [Tooltip("숫자, COMBO, 게이지, 콤보 명, 버프가 튀는 방식")]
@@ -89,10 +93,10 @@ namespace Fishwing.UI
 
         #region Show - 콤보 보여 주기
         /// <summary>
-        /// 콤보 숫자, 콤보 명(title), 버프 내용(buff)을 바꾸고 판 전체를 커졌다 작아지게 하고 폭죽을 터뜨린다. 콤보가 오를 때마다 ComboCounter가 호출한다.
+        /// 콤보 숫자, 콤보 명(title), 버프 내용(buff)을 바꾸고 판 전체를 커졌다 작아지게 하고 폭죽을 터뜨린다. heat(0~1)가 클수록 글자가 붉고, 폭죽이 크고, 물이 거세다. 콤보가 오를 때마다 ComboCounter가 호출한다.
         /// 판이 없으면 새로 만든다. 이유: 튀는 중인 옛 판을 다시 쓰면 날아가던 글자가 갑자기 돌아온다. 새로 만들면 옛 글자가 떨어지는 위에 새 콤보가 뜬다.
         /// </summary>
-        public void Show(int count, string title, Color titleColor, string buff)
+        public void Show(int count, string title, Color titleColor, string buff, float heat)
         {
             if (board == null)
             {
@@ -101,22 +105,23 @@ namespace Fishwing.UI
                 ComboHudMotion.Float(board.FloatNode, floatDistance, floatAngle);
             }
             board.SetTexts(count, title, titleColor, buff);
-            board.Water.Speed = waterSpeed;
-            board.Sparks.Burst(burstCount, sparkCount);
+            board.SetHeat(heat);
+            board.Water.SetFlow(Mathf.Lerp(waterSpeed.x, waterSpeed.y, heat), waterPower * heat);
+            board.Sparks.Burst(Mathf.RoundToInt(Mathf.Lerp(burstCount.x, burstCount.y, heat)), Mathf.RoundToInt(Mathf.Lerp(sparkCount.x, sparkCount.y, heat)), Mathf.Lerp(burstSize.x, burstSize.y, heat));
             ComboHudMotion.Pop(board.PopNode, popScale, popTime);
         }
         #endregion
 
         #region SetTime - 제한시간 바 갱신
         /// <summary>
-        /// 남은 시간 비율(0~1)만큼 바를 채우고, shakeBelow 아래면 떨리게 한다. ComboCounter가 매 프레임 호출한다.
+        /// 남은 시간 비율(0~1)만큼 바를 채우고, shakeBelow 아래면 떨리게 한다. paused(낚시 중)면 떨지 않는다. ComboCounter가 매 프레임 호출한다.
         /// 떨림은 켜지고 꺼지는 순간에만 부탁한다. 이유: 매 프레임 새로 시작하면 첫 움직임만 되풀이되어 떨리지 않는다.
         /// </summary>
-        public void SetTime(float ratio)
+        public void SetTime(float ratio, bool paused)
         {
             if (board == null) return;
             board.Bar.Ratio = ratio;
-            bool shake = ratio < shakeBelow; // 지금 떨려야 하는지
+            bool shake = !paused && ratio < shakeBelow; // 지금 떨려야 하는지. 멈춘 동안 떨리면 아직 시간이 가는 것처럼 보인다
             if (shake == shaking) return;
             shaking = shake;
             if (shake) ComboHudMotion.StartShake(board.BarNode, shakeDistance);

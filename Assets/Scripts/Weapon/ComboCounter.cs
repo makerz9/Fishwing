@@ -66,9 +66,10 @@ namespace Fishwing.Weapon
         [Header("표시")]
         [Tooltip("콤보 UI를 보여 준다. 자리와 움직임은 ComboHud에서 바꾼다")]
         [SerializeField] private bool showLabel = true; // 언제 끊기는지 보여야 이어 갈 마음이 든다
+        [Tooltip("이 콤보에서 연출이 가장 화려해진다. 콤보 UI의 붉은색, 폭죽, 물과 때릴 때의 불꽃, 흔들림이 모두 여기까지 점점 커진다")]
+        [SerializeField, Min(2)] private int heatCount = 10; // 물고기 한 마리를 잡는 동안 닿을 만하면서도 바로 끝나지 않게
 
         private const float SameAttackTime = 0.15f; // 이 시간(초) 안에 이어서 맞은 것은 한 번의 공격으로 본다. 한 대상이 다시 맞기까지의 시간(hitGap 0.2)보다 짧아야 진짜 다음 공격을 놓치지 않는다
-        private const int HeatCount = 10; // 연출이 가장 화려해지는 콤보
         private const float SkillMemory = 0.3f; // 스킬이 끝난 뒤에도 이 시간(초) 동안은 그 스킬로 때린 것으로 본다. 남은 힘으로 스친 것까지 휘두르기로 치면 스킬 하나로 저절로 믹스 공격이 된다
         private static readonly string[] KindNames = { "연속 공격", "공중 공격", "믹스 공격" }; // 화면에 띄울 콤보 명. ComboKind 순서와 같다
         private static readonly Color[] KindColors = { Color.white, new Color(0.55f, 0.92f, 1f), new Color(1f, 0.85f, 0.25f) }; // 콤보 명의 색. 읽지 않아도 종류가 구분되게
@@ -81,17 +82,18 @@ namespace Fishwing.Weapon
         private MaceSkillSlots slots; // 지금 쓰는 스킬을 읽는 곳. 안 붙어 있으면 null이고 모든 공격을 휘두르기로 본다
         private MaceSkill lastSkill; // 마지막으로 쓴 스킬
         private MaceSkill lastAttack; // 바로 앞 타격의 공격. null이면 휘두르기. 이번 공격과 다르면 믹스 공격이다
+        private FishingCatch fishing; // 낚시 중인지 읽는 곳. 안 붙어 있으면 null이고 시간이 멈추지 않는다
         private ComboHud hud; // 콤보 UI. showLabel이 꺼져 있으면 null
 
         public int Count { get; private set; } // 지금 콤보. 0이면 끊긴 상태
-        public float Heat => Mathf.InverseLerp(1f, HeatCount, Count); // 콤보가 높은 정도(0~1). 불꽃, 흔들림, 멈칫함이 이만큼 커진다. WeightHitter가 읽는다
+        public float Heat => Mathf.InverseLerp(1f, heatCount, Count); // 콤보가 높은 정도(0~1). 불꽃, 흔들림, 멈칫함이 이만큼 커진다. WeightHitter가 읽고, 콤보 UI에도 넘긴다
         private MaceSkill Attack => sinceSkill < SkillMemory ? lastSkill : null; // 지금 하고 있는 공격. null이면 휘두르기
         private int NextCount => Count > 0 && sinceRaise < SameAttackTime ? Count : Count + 1; // 지금 맞히면 몇 콤보가 되는지. 같은 공격이면 오르지 않는다
         public float NextDamageRatio => 1f + Bonus(NextCount, damagePerCombo, maxDamageBonus); // 지금 맞히면 데미지에 곱할 값. WeightHitter가 때리기 직전에 읽는다
 
-        #region Start - 팔, 캐릭터, 스킬 칸, 콤보 UI 찾기
+        #region Start - 팔, 캐릭터, 스킬 칸, 낚시, 콤보 UI 찾기
         /// <summary>
-        /// FishingLine이 찾아 둔 팔을 가져오고, 팔이 붙은 플레이어에서 캐릭터를 찾는다. 스킬 칸과 콤보 UI도 준비한다. Unity가 첫 프레임 전에 호출한다.
+        /// FishingLine이 찾아 둔 팔을 가져오고, 팔이 붙은 플레이어에서 캐릭터를 찾는다. 스킬 칸, 낚시, 콤보 UI도 준비한다. Unity가 첫 프레임 전에 호출한다.
         /// 이유: 팔은 FishingLine의 Awake가 끝나야 알 수 있어서 Awake가 아니라 Start에서 찾는다.
         /// </summary>
         private void Start()
@@ -99,6 +101,7 @@ namespace Fishwing.Weapon
             arm = GetComponent<FishingLine>().Arm;
             if (arm != null) character = arm.GetComponent<PlayerCharacter>();
             slots = GetComponent<MaceSkillSlots>();
+            fishing = GetComponent<FishingCatch>();
             if (showLabel) hud = ComboHud.Find();
         }
         #endregion
@@ -115,6 +118,7 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 지금 쓰는 스킬을 기억하고, 남은 시간을 줄여 콤보 UI에 알리고, 다 되면 콤보를 끊는다. Unity가 매 프레임 호출한다.
         /// Time.deltaTime으로 세는 이유: 맞는 순간의 멈칫함(HitFeedback)이나 첫 획득 화면으로 게임이 멈춘 동안에는 때릴 수 없으므로 콤보 시간도 같이 멈춰야 공평하다.
+        /// 낚시 힘겨루기(QTE) 중에도 멈춘다. 이유: 힘겨루기가 콤보 시간만큼 길어서, 멈추지 않으면 낚을 때마다 콤보가 끊긴다.
         /// </summary>
         private void Update()
         {
@@ -126,8 +130,9 @@ namespace Fishwing.Weapon
                 sinceSkill = 0f;
             }
             if (Count == 0) return;
-            timeLeft -= Time.deltaTime;
-            if (hud != null) hud.SetTime(timeLeft / comboTime);
+            bool paused = fishing != null && fishing.IsFighting; // 낚시 중이라 시간이 멈췄는지
+            if (!paused) timeLeft -= Time.deltaTime;
+            if (hud != null) hud.SetTime(timeLeft / comboTime, paused);
             if (timeLeft <= 0f) SetCount(0);
         }
         #endregion
@@ -149,7 +154,7 @@ namespace Fishwing.Weapon
             SetCount(next);
             float sp = kind == ComboKind.Mix ? spPerMix : spPerCombo; // 이번에 돌려받을 SP
             if (character != null) character.RestoreSP(sp);
-            if (hud != null) hud.Show(Count, KindNames[(int)kind], KindColors[(int)kind], BuffText(sp, airHits));
+            if (hud != null) hud.Show(Count, KindNames[(int)kind], KindColors[(int)kind], BuffText(sp, airHits), Heat);
         }
         #endregion
 

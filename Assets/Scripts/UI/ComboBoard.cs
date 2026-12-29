@@ -18,18 +18,22 @@ namespace Fishwing.UI
         private const string ComboWord = "<size=92>C</size><size=82>O</size><size=70>M</size><size=62>B</size><size=54>O</size>"; // 그림처럼 뒤로 갈수록 작아지는 글자
 
         private static readonly Color OutlineColor = new Color(0.45f, 0.14f, 0.55f); // 테두리 보라색. 그림의 글자색
+        private static readonly Color HotOutlineColor = new Color(0.38f, 0.02f, 0.08f); // 콤보가 가장 높을 때 테두리. 붉은 글자와 구분되게 훨씬 어둡게
+        private static readonly Color WarmColor = new Color(1f, 0.68f, 0.3f); // 콤보가 중간일 때 숫자와 COMBO의 색
+        private static readonly Color HotColor = new Color(1f, 0.22f, 0.12f); // 콤보가 가장 높을 때 숫자와 COMBO의 색
 
         private Font font; // 글자를 만들 때 쓰는 글꼴
         private Text number; // 콤보 숫자
         private Text word; // COMBO 글자
         private Text title; // 콤보 명
         private Text buff; // 버프 내용
+        private Outline[] outlines; // 글자들의 테두리. SetHeat이 색을 바꾼다
 
         public RectTransform FloatNode { get; private set; } // 떠다니는 부분. 판 전체
         public RectTransform PopNode { get; private set; } // 커졌다 작아지는 부분. 판 전체
         public RectTransform WaterNode { get; private set; } // 도는 물. 콤보가 끊기면 작아지며 사라진다
         public RectTransform BarNode { get; private set; } // 떨리는 부분. 바만
-        public WaterSwirl Water { get; private set; } // 도는 물. ComboHud가 속도를 넣는다
+        public WaterSwirl Water { get; private set; } // 도는 물. ComboHud가 속도와 거센 정도를 넣는다
         public ComboSparks Sparks { get; private set; } // 폭죽 불꽃. ComboHud가 콤보가 오를 때 터뜨린다
         public ComboTimeBar Bar { get; private set; } // 제한시간 바. ComboHud가 남은 비율을 넣는다
 
@@ -81,6 +85,7 @@ namespace Fishwing.UI
             title.rectTransform.anchoredPosition = new Vector2(LeftEdge, -42f);
             buff = NewText("Buff", tilted, 28, 2.5f, false);
             buff.rectTransform.anchoredPosition = new Vector2(LeftEdge, -86f);
+            outlines = tilted.GetComponentsInChildren<Outline>();
         }
         #endregion
 
@@ -98,6 +103,23 @@ namespace Fishwing.UI
             title.text = titleText;
             title.color = titleColor;
             buff.text = buffText;
+        }
+        #endregion
+
+        #region SetHeat - 붉게 물들이기
+        /// <summary>
+        /// 콤보가 높은 정도(heat, 0~1)만큼 숫자와 COMBO를 흰색에서 주황색을 거쳐 붉은색으로, 테두리를 보라색에서 검붉은색으로 바꾼다. 콤보가 오를 때마다 ComboHud.Show가 호출한다.
+        /// 주황색을 거치는 이유: 흰색에서 바로 붉은색으로 가면 중간이 분홍색이 되어, 뜨겁게 달아오르는 느낌이 안 난다.
+        /// 콤보 명과 버프의 글자색은 그대로 둔다. 이유: 콤보 명의 색은 종류를 나타내고, 작은 버프 글자는 붉어지면 읽기 어렵다.
+        /// </summary>
+        public void SetHeat(float heat)
+        {
+            number.color = word.color = heat < 0.5f
+                ? Color.Lerp(Color.white, WarmColor, heat * 2f) // 앞 절반: 흰색에서 주황색으로
+                : Color.Lerp(WarmColor, HotColor, heat * 2f - 1f); // 뒤 절반: 주황색에서 붉은색으로
+            Color edge = Color.Lerp(OutlineColor, HotOutlineColor, heat); // 이번 테두리 색
+            foreach (Outline outline in outlines) outline.effectColor = edge;
+            Bar.FrameColor = edge; // 바는 매 프레임 다시 그려져서 색만 넣으면 된다
         }
         #endregion
 

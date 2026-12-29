@@ -19,10 +19,12 @@ namespace Fishwing.UI
             public Vector2 Position; // 지금 자리
             public Vector2 Velocity; // 지금 속도(초당 거리)
             public float Age; // 터진 뒤 지난 시간(초). 음수면 아직 터지기 전이다
+            public float Life; // 꺼지기까지 시간(초)
+            public float Size; // 굵기 배율
             public Color Tint; // 색
         }
 
-        private const float LifeTime = 0.55f; // 불꽃이 꺼지기까지 시간(초)
+        private const float LifeTime = 0.55f; // 크기가 1배인 불꽃이 꺼지기까지 시간(초)
         private const float BurstDelay = 0.09f; // 다음 폭죽이 터지기까지 시간(초). 한꺼번에보다 팡팡팡 이어져야 폭죽 같다
         private const float Slowdown = 3.5f; // 빠르게 퍼졌다가 느려지는 정도
         private const float Gravity = 420f; // 아래로 처지는 가속도
@@ -34,10 +36,10 @@ namespace Fishwing.UI
 
         #region Burst - 폭죽 터뜨리기
         /// <summary>
-        /// 콤보 UI 둘레의 랜덤한 자리에서 폭죽 bursts개를 차례로 터뜨린다. 하나마다 count개의 불꽃이 둥글게 퍼진다. ComboHud.Show가 콤보가 오를 때마다 호출한다.
+        /// 콤보 UI 둘레의 랜덤한 자리에서 폭죽 bursts개를 차례로 터뜨린다. 하나마다 count개의 불꽃이 둥글게 퍼지고, size가 클수록 멀리, 굵게, 오래 퍼진다. ComboHud.Show가 콤보가 오를 때마다 호출한다.
         /// 가운데가 아니라 둘레에서 터뜨리는 이유: 가운데에서 터지면 숫자를 가려 읽기 어렵다.
         /// </summary>
-        public void Burst(int bursts, int count)
+        public void Burst(int bursts, int count, float size)
         {
             float start = Random.Range(0f, 360f); // 첫 폭죽의 방향(도)
             for (int b = 0; b < bursts; b++)
@@ -51,8 +53,10 @@ namespace Fishwing.UI
                     sparks.Add(new Spark
                     {
                         Position = center,
-                        Velocity = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * Random.Range(260f, 460f),
+                        Velocity = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * Random.Range(260f, 460f) * size,
                         Age = -b * BurstDelay,
+                        Life = LifeTime * Mathf.Sqrt(size), // 크기만큼 그대로 늘리면 다음 폭죽과 겹쳐 지저분해져서 덜 늘린다
+                        Size = Mathf.Sqrt(size),
                         Tint = i % 3 == 0 ? Tints[0] : tint, // 노란 불꽃을 섞어 반짝여 보이게
                     });
                 }
@@ -73,7 +77,7 @@ namespace Fishwing.UI
             {
                 Spark spark = sparks[i]; // 구조체라 꺼내 고친 뒤 다시 넣어야 한다
                 spark.Age += dt;
-                if (spark.Age >= LifeTime)
+                if (spark.Age >= spark.Life)
                 {
                     sparks.RemoveAt(i);
                     continue;
@@ -101,15 +105,16 @@ namespace Fishwing.UI
             foreach (Spark spark in sparks)
             {
                 if (spark.Age <= 0f) continue;
-                float left = 1f - spark.Age / LifeTime; // 남은 정도(0~1)
+                float left = 1f - spark.Age / spark.Life; // 남은 정도(0~1)
                 Color tint = spark.Tint;
                 tint.a = Mathf.Min(1f, left * 2f);
+                float thick = Thickness * spark.Size; // 이 불꽃의 굵기
                 Vector2 along = spark.Velocity.normalized; // 날아가는 방향
-                Vector2 side = new Vector2(-along.y, along.x) * (Thickness * (0.4f + 0.6f * left)); // 옆으로 굵기만큼
+                Vector2 side = new Vector2(-along.y, along.x) * (thick * (0.4f + 0.6f * left)); // 옆으로 굵기만큼
                 int n = vh.currentVertCount; // 이 불꽃의 첫 꼭짓점 번호
-                vh.AddVert(spark.Position + along * Thickness * 1.5f, tint, Vector2.zero);
+                vh.AddVert(spark.Position + along * thick * 1.5f, tint, Vector2.zero);
                 vh.AddVert(spark.Position + side, tint, Vector2.zero);
-                vh.AddVert(spark.Position - along * Thickness - spark.Velocity * Tail, tint, Vector2.zero);
+                vh.AddVert(spark.Position - along * thick - spark.Velocity * Tail, tint, Vector2.zero);
                 vh.AddVert(spark.Position - side, tint, Vector2.zero);
                 vh.AddTriangle(n, n + 1, n + 2);
                 vh.AddTriangle(n, n + 2, n + 3);

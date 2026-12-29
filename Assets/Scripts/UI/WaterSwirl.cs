@@ -12,28 +12,49 @@ namespace Fishwing.UI
     {
         private const int StreamCount = 4; // 물줄기 수
         private const int Steps = 28; // 물줄기 하나를 몇 조각으로 이어 그릴지. 적으면 각져서 물 같지 않다
-        private const int DropCount = 9; // 같이 도는 물방울 수
-        private const float Width = 13f; // 물줄기 굵기의 절반
+        private const int DropCount = 9; // 잔잔할 때 같이 도는 물방울 수
+        private const int StormDropCount = 22; // 가장 거셀 때 물방울 수
+        private const float ChangeTime = 0.4f; // 콤보가 올라 물이 거세질 때 바뀌는 시간(초). 갑자기 굵어지면 끊겨 보인다
+        private const float Width = 13f; // 잔잔할 때 물줄기 굵기의 절반
         private const float Outline = 3f; // 진한 테두리 두께
-        private const float Ripple = 7f; // 물줄기가 안팎으로 출렁이는 폭
+        private const float Ripple = 7f; // 잔잔할 때 물줄기가 안팎으로 출렁이는 폭
         private static readonly Vector2 Radius = new Vector2(208f, 150f); // 도는 타원의 가로, 세로 반지름. 글자를 둘러싸는 크기
         private static readonly Color32 DeepColor = new Color32(20, 95, 170, 255); // 테두리. 배경 하늘도 하늘색이라 진해야 보인다
         private static readonly Color32 BodyColor = new Color32(75, 180, 245, 255); // 물 색
         private static readonly Color32 FoamColor = new Color32(235, 250, 255, 255); // 물 위의 흰 물결
 
-        private float turned; // 지금까지 돈 각도(도)
-        private float time; // 켜진 뒤 지난 시간(초). 출렁임에 쓴다
+        private float turned; // 물줄기가 지금까지 돈 각도(도)
+        private float dropTurned; // 물방울이 지금까지 돈 각도(도). 물줄기보다 빨라서 따로 센다
+        private float time; // 출렁임에 쓰는 시간(초). 거셀수록 빨리 흐른다
+        private float speed = 110f; // 지금 도는 속도(도/초)
+        private float power; // 지금 거센 정도. 0 = 잔잔함, 1 = 거셈
+        private float targetSpeed = 110f; // 바뀌어 갈 속도
+        private float targetPower; // 바뀌어 갈 거센 정도
 
-        public float Speed { get; set; } = 110f; // 도는 속도(도/초). ComboHud의 Inspector 값이 들어온다
+        #region SetFlow - 물살 정하기
+        /// <summary>
+        /// 도는 속도(도/초)와 거센 정도를 받는다. 콤보가 오를 때마다 ComboHud.Show가 호출한다. 바로 바꾸지 않고 Update가 서서히 따라간다.
+        /// </summary>
+        public void SetFlow(float newSpeed, float newPower)
+        {
+            targetSpeed = newSpeed;
+            targetPower = newPower;
+        }
+        #endregion
 
         #region Update - 물 돌리기
         /// <summary>
-        /// 도는 각도와 시간을 늘리고 다시 그리게 한다. Unity가 매 프레임 호출한다.
+        /// 물살을 정해진 값으로 다가가게 하고, 도는 각도와 시간을 늘린 뒤 다시 그리게 한다. Unity가 매 프레임 호출한다.
+        /// 각도를 '시간 x 속도'로 구하지 않고 조금씩 더하는 이유: 곱하면 속도가 바뀌는 순간 지나온 각도까지 바뀌어 물이 순간이동한다.
         /// </summary>
         private void Update()
         {
-            time += Time.unscaledDeltaTime;
-            turned = Mathf.Repeat(turned + Speed * Time.unscaledDeltaTime, 360f);
+            float dt = Time.unscaledDeltaTime;
+            speed = Mathf.Lerp(speed, targetSpeed, dt / ChangeTime);
+            power = Mathf.Lerp(power, targetPower, dt / ChangeTime);
+            time += dt * (1f + power);
+            turned = Mathf.Repeat(turned + speed * dt, 360f);
+            dropTurned = Mathf.Repeat(dropTurned + speed * 1.35f * dt, 360f);
             SetVerticesDirty();
         }
         #endregion
@@ -46,20 +67,22 @@ namespace Fishwing.UI
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
+            float width = Width * (1f + 0.6f * power); // 거셀수록 굵은 물줄기
             for (int i = 0; i < StreamCount; i++)
             {
                 float head = -turned + i * 360f / StreamCount; // 물줄기 앞쪽 끝의 각도. 빼면 시계 방향으로 돈다
                 float length = i % 2 == 0 ? 82f : 58f; // 물줄기 길이(도). 번갈아 달라야 덜 기계 같다
-                AddStream(vh, head, length, Width + Outline, 0f, DeepColor);
-                AddStream(vh, head - 1f, length - 3f, Width, 0f, BodyColor);
-                AddStream(vh, head - 7f, length * 0.6f, Width * 0.28f, Width * 0.35f, FoamColor);
+                AddStream(vh, head, length, width + Outline, 0f, DeepColor);
+                AddStream(vh, head - 1f, length - 3f, width, 0f, BodyColor);
+                AddStream(vh, head - 7f, length * 0.6f, width * 0.28f, width * 0.35f, FoamColor);
             }
-            for (int i = 0; i < DropCount; i++)
+            float drops = Mathf.Lerp(DropCount, StormDropCount, power); // 지금 물방울 수. 소수면 마지막 하나가 그만큼 작다
+            for (int i = 0; i < drops; i++)
             {
-                float angle = -turned * 1.35f + i * 360f / DropCount + i % 3 * 11f; // 물방울의 각도
-                float outward = 8f + i % 4 * 6f + 6f * Mathf.Sin(time * 3f + i * 2f); // 타원 밖으로 튄 거리
-                float size = 3.5f + i % 3 * 1.8f; // 물방울 반지름
-                AddDrop(vh, PointAt(angle, outward), size + 2f, DeepColor);
+                float angle = -dropTurned + i * 137.5f; // 물방울의 각도. 137.5도씩 벌리면 수가 늘어도 고르게 흩어지고 먼저 있던 것은 자리를 지킨다
+                float outward = (8f + i % 4 * 6f + 6f * Mathf.Sin(time * 3f + i * 2f)) * (1f + power); // 타원 밖으로 튄 거리
+                float size = (3.5f + i % 3 * 1.8f) * Mathf.Min(1f, drops - i); // 물방울 반지름. 새로 생기는 것은 0에서 커진다
+                AddDrop(vh, PointAt(angle, outward), size * 1.4f, DeepColor);
                 AddDrop(vh, PointAt(angle, outward), size, i % 3 == 0 ? FoamColor : BodyColor);
             }
         }
@@ -114,7 +137,7 @@ namespace Fishwing.UI
         private Vector2 PointAt(float angle, float outward)
         {
             float rad = angle * Mathf.Deg2Rad;
-            float wave = Ripple * Mathf.Sin(rad * 5f + time * 4f); // 이 자리의 출렁임
+            float wave = Ripple * (1f + 1.4f * power) * Mathf.Sin(rad * 5f + time * 4f); // 이 자리의 출렁임. 거셀수록 크게
             return new Vector2(Mathf.Cos(rad) * (Radius.x + outward + wave), Mathf.Sin(rad) * (Radius.y + outward + wave));
         }
         #endregion
