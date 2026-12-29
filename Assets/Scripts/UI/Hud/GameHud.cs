@@ -70,17 +70,17 @@ namespace Fishwing.UI
         /// </summary>
         private void BuildCoin()
         {
-            HudPanel box = HudParts.NewPanel("Coin", transform, HudParts.TopLeft, new Vector2(334f, -46f), new Vector2(456f, 64f), HudParts.Back, 16f);
-            coinText = HudParts.NewText("Amount", box.transform, HudParts.Middle, Vector2.zero, new Vector2(410f, 52f), 40, "", TextAnchor.MiddleLeft);
-            Vector2 size = Vector2.one * 72f; // 아이콘 크기
+            HudPanel box = HudParts.NewPanel("Coin", transform, HudParts.TopLeft, new Vector2(334f, -46f), new Vector2(456f, 56f), HudParts.Back, 6f);
+            coinText = HudParts.NewText("Amount", box.transform, HudParts.Middle, Vector2.zero, new Vector2(420f, 48f), 36, "", TextAnchor.MiddleLeft);
+            Vector2 size = Vector2.one * 56f; // 아이콘 크기
             if (coinIcon != null)
             {
                 RectTransform place = HudParts.NewRect("CoinIcon", transform, HudParts.TopLeft, new Vector2(54f, -46f), size);
                 HudParts.SetSprite(HudParts.NewImage("Icon", place, size), coinIcon);
                 return;
             }
-            HudPanel coin = HudParts.NewPanel("CoinIcon", transform, HudParts.TopLeft, new Vector2(54f, -46f), size, HudParts.Exp, 36f);
-            HudParts.NewText("Letter", coin.transform, HudParts.Middle, Vector2.zero, size, 40, "G");
+            HudPanel coin = HudParts.NewPanel("CoinIcon", transform, HudParts.TopLeft, new Vector2(54f, -46f), size, HudParts.Exp, 28f);
+            HudParts.NewText("Letter", coin.transform, HudParts.Middle, Vector2.zero, size, 32, "G");
         }
         #endregion
 
@@ -90,7 +90,7 @@ namespace Fishwing.UI
         /// </summary>
         private void BuildQuest()
         {
-            HudPanel box = HudParts.NewPanel("Quest", transform, HudParts.TopRight, new Vector2(-134f, -256f), new Vector2(236f, 264f), HudParts.Back, 18f);
+            HudPanel box = HudParts.NewPanel("Quest", transform, HudParts.TopRight, new Vector2(-134f, -256f), new Vector2(236f, 264f), HudParts.Back, 6f);
             HudParts.NewText("Title", box.transform, HudParts.Middle, new Vector2(0f, 102f), new Vector2(204f, 36f), 28, "퀘스트").color = HudParts.Exp;
             questText = HudParts.NewText("Body", box.transform, HudParts.Middle, new Vector2(0f, -18f), new Vector2(204f, 190f), 22, "", TextAnchor.UpperLeft);
             SetQuest(null);
@@ -104,16 +104,15 @@ namespace Fishwing.UI
         /// </summary>
         private void BuildStatus()
         {
-            HudPanel frame = HudParts.NewPanel("Portrait", transform, HudParts.BottomLeft, new Vector2(119f, 189f), Vector2.one * 138f, HudParts.Back, 26f);
+            HudPanel frame = HudParts.NewPanel("Portrait", transform, HudParts.BottomLeft, new Vector2(119f, 189f), Vector2.one * 138f, HudParts.Back, 8f);
             portrait = HudParts.NewImage("Image", frame.transform, Vector2.one * 124f);
             portraitName = HudParts.NewText("Name", frame.transform, HudParts.Middle, Vector2.zero, new Vector2(120f, 48f), 40, "");
 
-            hpBar = HudBar.Create("HP", transform, HudParts.BottomLeft, new Vector2(372f, 214f), new Vector2(344f, 50f), HudParts.Hp);
-            spBar = HudBar.Create("SP", transform, HudParts.BottomLeft, new Vector2(343f, 163f), new Vector2(286f, 42f), HudParts.Sp);
+            hpBar = HudBar.Create("HP", transform, HudParts.BottomLeft, new Vector2(372f, 214f), new Vector2(344f, 38f), HudParts.Hp);
+            spBar = HudBar.Create("SP", transform, HudParts.BottomLeft, new Vector2(343f, 173f), new Vector2(286f, 26f), HudParts.Sp);
 
-            expBar = HudBar.Create("EXP", transform, HudParts.BottomLeft, new Vector2(325f, 88f), new Vector2(438f, 32f), HudParts.Exp);
-            HudPanel level = HudParts.NewPanel("Level", transform, HudParts.BottomLeft, new Vector2(84f, 88f), new Vector2(68f, 44f), HudParts.Back, 12f);
-            levelText = HudParts.NewText("Number", level.transform, HudParts.Middle, Vector2.zero, new Vector2(56f, 34f), 24, "");
+            expBar = HudBar.Create("EXP", transform, HudParts.BottomLeft, new Vector2(334f, 96f), new Vector2(420f, 10f), HudParts.Exp);
+            levelText = HudParts.NewBareText("Level", transform, HudParts.BottomLeft, new Vector2(84f, 96f), new Vector2(68f, 34f), 26, TextAnchor.MiddleLeft);
             SetExp(1, 0f, 100f);
         }
         #endregion
@@ -161,8 +160,8 @@ namespace Fishwing.UI
                 shownGold = player.Wallet.Gold;
                 coinText.text = shownGold.ToString("N0"); // 1,234처럼 쉼표를 넣는다
             }
-            hpBar.SetValue("HP", player.CurrentHP, player.MaxHP, HudParts.Hp);
-            spBar.SetValue("SP", player.CurrentSP, player.MaxSP, player.SpDenied ? HudParts.Danger : HudParts.Sp);
+            hpBar.SetValue(player.CurrentHP, player.MaxHP, HudParts.Hp);
+            spBar.SetValue(player.CurrentSP, player.MaxSP, player.SpDenied ? HudParts.Danger : HudParts.Sp);
             ShowSkill(leftSlot, 0, "가속");
             ShowSkill(rightSlot, 1, "빠른 스윙");
             shiftSlot.Show(null, "달리기", 0f, 0f, player.CurrentSP > 0f);
@@ -173,6 +172,7 @@ namespace Fishwing.UI
         #region ShowSkill - 스킬 칸 채우기
         /// <summary>
         /// index번 칸(0 = 좌클릭, 1 = 우클릭)의 스킬을 보여 준다. 스킬이 비어 있으면 그 버튼의 원래 기능(basic)을 적는다. Update가 호출한다.
+        /// 스킬이 꺼져 있으면 재사용 시간을 0으로 보여 준다. 이유: 꺼진 동안에는 남은 시간이 줄지 않아서, 무기가 부서진 순간의 가림막이 그대로 멈춰 있게 된다.
         /// 빈 찌라서 스킬이 꺼져 있거나 SP가 모자라면 흐리게 한다. 이유: 눌러도 안 나가는 까닭을 화면에서 알 수 있다.
         /// </summary>
         private void ShowSkill(SkillSlotView slot, int index, string basic)
@@ -183,7 +183,7 @@ namespace Fishwing.UI
                 slot.Show(null, basic, 0f, 0f, true);
                 return;
             }
-            slot.Show(skill.Icon, skill.DisplayName, skill.SpCost, skills.CooldownRatio(index), skills.enabled && player.CurrentSP >= skill.SpCost);
+            slot.Show(skill.Icon, skill.DisplayName, skill.SpCost, skills.enabled ? skills.CooldownRatio(index) : 0f, skills.enabled && player.CurrentSP >= skill.SpCost);
         }
         #endregion
 
@@ -210,7 +210,7 @@ namespace Fishwing.UI
         public void SetExp(int level, float exp, float needed)
         {
             levelText.text = $"Lv {level}";
-            expBar.SetValue("EXP", exp, needed, HudParts.Exp);
+            expBar.SetValue(exp, needed, HudParts.Exp, false);
         }
 
         /// <summary>

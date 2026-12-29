@@ -12,9 +12,8 @@ namespace Fishwing.UI
     {
         private const float StartAngle = -128f; // 게이지가 시작하는 각도(도). 오른쪽 0, 아래 -90. 왼쪽 아래에서 시작한다
         private const float EndAngle = -6f; // 가득 찼을 때 끝나는 각도(도). 오른쪽 옆
-        private const float Radius = 80f; // 가운데에서 게이지 한가운데까지 거리. 무기 동그라미(반지름 64)를 살짝 띄워 감싼다
-        private const float Thickness = 18f; // 게이지 두께(테두리 포함)
-        private const float Border = 3f; // 테두리 두께
+        private const float Radius = 76f; // 가운데에서 게이지 한가운데까지 거리. 무기 동그라미(반지름 64)를 살짝 띄워 감싼다
+        private const float Thickness = 9f; // 게이지 두께
         private const int Steps = 32; // 휘어진 모양을 나누는 수
 
         private float ratio = 1f; // 남은 비율(0~1)
@@ -32,16 +31,13 @@ namespace Fishwing.UI
 
         #region OnPopulateMesh - 게이지 그리기
         /// <summary>
-        /// 테두리, 빈 자리, 남은 내구도를 차례로 겹쳐 그린다. 다시 그려야 할 때 Unity UI가 호출한다.
-        /// 테두리의 각도를 조금 넓히는 이유: 양쪽 끝에도 같은 두께의 테두리가 보이게 하려고.
+        /// 빈 자리 위에 남은 내구도를 겹쳐 그린다. 다시 그려야 할 때 Unity UI가 호출한다.
         /// </summary>
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
-            float pad = Border / Radius * Mathf.Rad2Deg; // 테두리 두께를 각도로 바꾼 값
-            AddArc(vh, StartAngle - pad, EndAngle + pad, Thickness, HudParts.Line);
-            AddArc(vh, StartAngle, EndAngle, Thickness - Border * 2f, HudParts.Empty);
-            if (ratio > 0f) AddArc(vh, StartAngle, Mathf.Lerp(StartAngle, EndAngle, ratio), Thickness - Border * 2f, WearColor(ratio));
+            AddArc(vh, StartAngle, EndAngle, Thickness, HudParts.Empty);
+            if (ratio > 0f) AddArc(vh, StartAngle, Mathf.Lerp(StartAngle, EndAngle, ratio), Thickness, WearColor(ratio));
         }
         #endregion
 
@@ -56,7 +52,7 @@ namespace Fishwing.UI
 
         #region AddArc - 휘어진 띠 그리기
         /// <summary>
-        /// from에서 to까지(도) 두께 width의 띠를 칠한다. OnPopulateMesh가 세 번 호출한다.
+        /// from에서 to까지(도) 두께 width의 띠를 칠한다. OnPopulateMesh가 두 번 호출한다.
         /// </summary>
         private static void AddArc(VertexHelper vh, float from, float to, float width, Color32 color)
         {

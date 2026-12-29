@@ -11,6 +11,7 @@ namespace Fishwing.UI
     {
         private const float Circle = 128f; // 동그라미 지름. 바꾸면 HudArc의 Radius도 맞춰야 한다
         private const float IconSize = 100f; // 물고기 그림이 들어갈 크기
+        private static readonly Color WeaponBack = new Color(0.2f, 0.27f, 0.4f); // 무기 동그라미 색. 비치지 않아야 뒤에 겹친 쟁여둔 생선이 비쳐 보이지 않는다
         private static readonly Vector2 WeaponPlace = new Vector2(-161f, 154f); // 화면 오른쪽 아래에서 무기 동그라미 가운데까지
         private static readonly Vector2 StoredPlace = new Vector2(-75f, 207f); // 쟁여둔 생선 동그라미 가운데까지. 무기의 오른쪽 위 뒤
 
@@ -34,7 +35,7 @@ namespace Fishwing.UI
             Vector2 size = Vector2.one * Circle;
             HudPanel stored = HudParts.NewPanel("StoredFish", parent, HudParts.BottomRight, StoredPlace, size * 0.92f, HudParts.Back, Circle);
             RectTransform arcPlace = HudParts.NewRect("Durability", parent, HudParts.BottomRight, WeaponPlace, size);
-            HudPanel weapon = HudParts.NewPanel("Weapon", parent, HudParts.BottomRight, WeaponPlace, size, new Color(0.2f, 0.3f, 0.55f), Circle);
+            HudPanel weapon = HudParts.NewPanel("Weapon", parent, HudParts.BottomRight, WeaponPlace, size, WeaponBack, Circle);
 
             WeaponView view = weapon.gameObject.AddComponent<WeaponView>();
             view.arc = arcPlace.gameObject.AddComponent<HudArc>();
@@ -43,8 +44,8 @@ namespace Fishwing.UI
             view.storedEmpty = HudParts.NewText("Empty", stored.transform, HudParts.Middle, new Vector2(12f, 14f), new Vector2(80f, 28f), 20, "빈 칸"); // 무기에 가리지 않게 오른쪽 위로
             view.icon = HudParts.NewImage("Icon", weapon.transform, Vector2.one * IconSize);
             view.emptyText = HudParts.NewText("Empty", weapon.transform, HudParts.Middle, Vector2.zero, new Vector2(100f, 34f), 26, "");
-            view.title = HudParts.NewText("WeaponName", parent, HudParts.BottomRight, new Vector2(-198f, 238f), new Vector2(112f, 34f), 28, "");
-            view.wear = HudParts.NewText("DurabilityText", parent, HudParts.BottomRight, new Vector2(-161f, 38f), new Vector2(230f, 30f), 24, "");
+            view.title = HudParts.NewBareText("WeaponName", parent, HudParts.BottomRight, new Vector2(-198f, 238f), new Vector2(112f, 34f), 28);
+            view.wear = HudParts.NewBareText("DurabilityText", parent, HudParts.BottomRight, new Vector2(-161f, 38f), new Vector2(230f, 30f), 24);
             return view;
         }
         #endregion
@@ -70,7 +71,7 @@ namespace Fishwing.UI
             int now = Mathf.CeilToInt(durability) * 100000 + Mathf.CeilToInt(max); // 두 숫자를 하나로 묶어 바뀌었는지 한 번에 비교한다
             if (now == shownWear) return;
             shownWear = now;
-            wear.text = $"내구도 {Mathf.CeilToInt(durability)}/{Mathf.CeilToInt(max)}";
+            wear.text = $"{Mathf.CeilToInt(durability)} / {Mathf.CeilToInt(max)}";
         }
         #endregion
 

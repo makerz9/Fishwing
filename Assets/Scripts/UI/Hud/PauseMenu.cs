@@ -55,7 +55,7 @@ namespace Fishwing.UI
             dim.raycastTarget = true;
             window = dim.gameObject;
 
-            HudPanel box = HudParts.NewPanel("Box", dim.transform, HudParts.Middle, Vector2.zero, new Vector2(460f, 500f), HudParts.Back, 30f);
+            HudPanel box = HudParts.NewPanel("Box", dim.transform, HudParts.Middle, Vector2.zero, new Vector2(460f, 500f), HudParts.Back, 12f);
             Vector2 size = new Vector2(340f, 84f); // 버튼 크기
             HudParts.NewText("Title", box.transform, HudParts.Middle, new Vector2(0f, 180f), new Vector2(380f, 70f), 54, "일시정지");
             NewButton("Resume", box.transform, HudParts.Middle, new Vector2(0f, 70f), size, "계속하기", Hide);
@@ -85,7 +85,7 @@ namespace Fishwing.UI
         /// </summary>
         private static void NewButton(string objectName, Transform parent, Vector2 corner, Vector2 place, Vector2 size, string label, UnityEngine.Events.UnityAction action)
         {
-            HudPanel panel = HudParts.NewPanel(objectName, parent, corner, place, size, new Color(0.2f, 0.3f, 0.55f), 18f);
+            HudPanel panel = HudParts.NewPanel(objectName, parent, corner, place, size, corner == HudParts.Middle ? HudParts.Button : HudParts.Back, 8f);
             panel.raycastTarget = true; // 클릭을 받아야 하는 판
             Button button = panel.gameObject.AddComponent<Button>();
             button.targetGraphic = panel;

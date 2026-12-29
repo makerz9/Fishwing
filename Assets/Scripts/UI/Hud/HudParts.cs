@@ -16,18 +16,21 @@ namespace Fishwing.UI
         public static readonly Vector2 BottomRight = new Vector2(1f, 0f);
         public static readonly Vector2 Middle = new Vector2(0.5f, 0.5f); // 부모의 가운데. 칸 안의 글자와 그림에 쓴다
 
-        // 콤보 UI와 어울리게 흰 테두리에 짙은 남색 바탕
-        public static readonly Color Line = Color.white; // 테두리
-        public static readonly Color Ink = new Color(0.12f, 0.1f, 0.25f); // 글자 외곽선. 콤보 글자의 바깥 선과 같은 색
-        public static readonly Color Back = new Color(0.12f, 0.14f, 0.32f, 0.78f); // 판 바탕. 뒤가 살짝 비친다
-        public static readonly Color Empty = new Color(0.1f, 0.08f, 0.2f); // 막대의 빈 자리
+        // 게임 화면이 잘 보이게 테두리 없이 옅은 검정 바탕
+        public static readonly Color Line = Color.white; // 테두리. 스킬 네 칸에만 쓴다
+        public static readonly Color Ink = new Color(0f, 0f, 0f, 0.65f); // 글자 그림자
+        public static readonly Color Back = new Color(0.04f, 0.09f, 0.2f, 0.55f); // 판 바탕. 뒤의 게임 화면이 비친다
+        public static readonly Color Empty = new Color(0.04f, 0.09f, 0.2f, 0.55f); // 막대의 빈 자리
+        public static readonly Color Button = new Color(0.26f, 0.36f, 0.52f); // 메뉴 창의 버튼
         public static readonly Color Hp = new Color(1f, 0.55f, 0.15f); // 체력(주황)
         public static readonly Color Sp = new Color(0.25f, 0.55f, 1f); // SP(파랑)
         public static readonly Color Exp = new Color(1f, 0.85f, 0.1f); // 경험치와 코인(노랑)
         public static readonly Color Good = new Color(0.35f, 0.85f, 0.45f); // 내구도가 넉넉할 때
         public static readonly Color Danger = new Color(1f, 0.2f, 0.2f); // 내구도가 바닥일 때, SP가 모자랄 때
 
-        public const float Border = 4f; // 판 테두리 두께
+        public static readonly Color DarkText = new Color(0.06f, 0.1f, 0.2f); // 바탕 판 없이 하늘과 물 위에 바로 쓰는 글자
+
+        public const float Border = 3f; // 테두리 두께. 스킬 칸이 쓴다
         private static Font font; // 모든 글자의 글꼴(검은고딕). 처음 쓸 때 한 번만 읽는다
 
         #region SetUpCanvas - 캔버스 준비
@@ -64,10 +67,10 @@ namespace Fishwing.UI
 
         #region NewPanel - 둥근 판 만들기
         /// <summary>
-        /// 흰 테두리를 두른 둥근 판을 만든다. radius를 크게 주면 원이 된다.
+        /// 테두리 없는 둥근 판을 만든다. radius를 크게 주면 원이 되고, border를 주면 흰 테두리가 생긴다.
         /// raycastTarget을 끄는 이유: 보여 주기만 하는 판이 마우스 클릭을 가로막으면 그 위에서 스킬을 쓸 수 없다. 버튼만 따로 켠다.
         /// </summary>
-        public static HudPanel NewPanel(string objectName, Transform parent, Vector2 corner, Vector2 place, Vector2 size, Color fill, float radius, float border = Border)
+        public static HudPanel NewPanel(string objectName, Transform parent, Vector2 corner, Vector2 place, Vector2 size, Color fill, float radius, float border = 0f)
         {
             HudPanel panel = NewRect(objectName, parent, corner, place, size).gameObject.AddComponent<HudPanel>();
             panel.SetStyle(fill, Line, border, radius);
@@ -78,7 +81,7 @@ namespace Fishwing.UI
 
         #region NewText - 글자 만들기
         /// <summary>
-        /// 어두운 외곽선을 두른 흰 글자를 만든다. 자리보다 글자가 길면 들어갈 때까지 줄인다(resizeTextForBestFit).
+        /// 옅은 그림자가 있는 흰 글자를 만든다. 자리보다 글자가 길면 들어갈 때까지 줄인다(resizeTextForBestFit).
         /// 기본 Text를 쓰는 이유: TextMeshPro는 한글 폰트 에셋을 따로 만들어야 하는데, 콤보 글꼴은 이미 기본 Text로 쓰고 있다.
         /// </summary>
         public static Text NewText(string objectName, Transform parent, Vector2 corner, Vector2 place, Vector2 size, int fontSize, string content, TextAnchor align = TextAnchor.MiddleCenter)
@@ -93,9 +96,23 @@ namespace Fishwing.UI
             text.resizeTextMaxSize = fontSize;
             text.raycastTarget = false;
             text.text = content;
-            Outline line = text.gameObject.AddComponent<Outline>(); // 밝은 하늘과 밝은 막대 위에서도 읽히게
-            line.effectColor = Ink;
-            line.effectDistance = new Vector2(2f, 2f);
+            Shadow shadow = text.gameObject.AddComponent<Shadow>(); // 외곽선(Outline) 없이도 밝은 하늘 위에서 읽히게 한쪽에만 그림자를 깐다
+            shadow.effectColor = Ink;
+            shadow.effectDistance = new Vector2(2f, -2f);
+            return text;
+        }
+        #endregion
+
+        #region NewBareText - 바탕 없는 글자 만들기
+        /// <summary>
+        /// 판 없이 게임 화면 위에 바로 쓰는 짙은 글자를 만든다. 레벨, 무기 이름, 내구도 숫자에 쓴다.
+        /// 흰색이 아닌 이유: 외곽선이 없으면 밝은 하늘 위의 흰 글자는 읽히지 않는다. 짙은 글자에는 그림자가 지저분해 보여서 끈다.
+        /// </summary>
+        public static Text NewBareText(string objectName, Transform parent, Vector2 corner, Vector2 place, Vector2 size, int fontSize, TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            Text text = NewText(objectName, parent, corner, place, size, fontSize, "", align);
+            text.color = DarkText;
+            text.GetComponent<Shadow>().enabled = false;
             return text;
         }
         #endregion

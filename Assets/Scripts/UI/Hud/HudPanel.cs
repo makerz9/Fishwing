@@ -33,6 +33,18 @@ namespace Fishwing.UI
         }
         #endregion
 
+        #region SetBorder - 테두리 두께만 바꾸기
+        /// <summary>
+        /// 테두리 두께만 바꾼다. 0이면 테두리가 사라진다. 재사용 시간 동안 테두리를 숨길 때 SkillSlotView가 호출한다. 같은 두께면 다시 그리지 않는다.
+        /// </summary>
+        public void SetBorder(float width)
+        {
+            if (Mathf.Approximately(borderWidth, width)) return;
+            borderWidth = width;
+            SetVerticesDirty();
+        }
+        #endregion
+
         #region SetFill - 안쪽 색만 바꾸기
         /// <summary>
         /// 안쪽 색만 바꾼다. SP가 모자라 막대가 빨개질 때 HudBar가 호출한다. 같은 색이면 다시 그리지 않는다.
