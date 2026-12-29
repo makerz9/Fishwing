@@ -42,6 +42,7 @@ namespace Fishwing.Weapon
         private int currentSlot; // 지금 쓰는 스킬의 칸(0 = 좌, 1 = 우)
         private SkillContext context; // 지금 스킬의 진행 상태
 
+        public MaceSkill Current => current; // 지금 쓰는 스킬. 없으면 null. ComboCounter가 어떤 공격으로 맞혔는지 볼 때 읽는다
         public bool IsActive => current != null; // 스킬을 쓰는 중인지. 나중에 낚시가 끼어들지 않게 할 때 읽을 예정
 
         #region Awake - 컴포넌트 찾기

@@ -1,0 +1,127 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Fishwing.UI
+{
+    /// <summary>
+    /// 콤보 UI를 화면 왼쪽 위에 띄우는 기능. 콤보가 오르면 커졌다 작아지고, 남은 시간이 절반 아래면 바가 떨리고, 끊기면 산산조각난다.
+    /// ComboCounter가 Show(콤보가 오름), SetTime(남은 시간), Break(끊김)로 부른다. 콤보 규칙은 모르고 받은 글자만 보여 준다.
+    /// 글자와 모양은 ComboBoard가 만들고, 움직임은 ComboHudMotion(DOTween)이 맡는다. 여기서는 언제 무엇을 할지만 정한다.
+    /// 씬에 없으면 스스로 만들어진다. Inspector 값을 저장하려면 빈 오브젝트에 이 컴포넌트를 직접 붙인다.
+    /// </summary>
+    [RequireComponent(typeof(Canvas), typeof(CanvasScaler))]
+    public class ComboHud : MonoBehaviour
+    {
+        [Header("자리")]
+        [Tooltip("화면 왼쪽 위에서 콤보 UI 가운데까지의 거리. 1920x1080 화면 기준")]
+        [SerializeField] private Vector2 position = new Vector2(190f, 305f); // x = 오른쪽으로, y = 아래로. 맨 위의 스킬과 무기 안내 글자를 피한 자리
+        [Tooltip("콤보 UI의 크기 배율")]
+        [SerializeField, Min(0.1f)] private float size = 0.85f; // 그림에서 표시한 네모와 비슷한 크기. 글자를 하나씩 고치지 않고 통째로 키우거나 줄이려고
+
+        [Header("둥둥 떠다니기")]
+        [Tooltip("위아래로 움직이는 거리. 0 = 가만히 있음")]
+        [SerializeField, Min(0f)] private float floatDistance = 7f; // 크면 글자를 읽기 어렵다
+        [Tooltip("좌우로 기우는 각도(도)")]
+        [SerializeField, Min(0f)] private float floatAngle = 2f; // 물 위에 뜬 것처럼 살짝 흔들리게
+
+        [Header("버프 갱신")]
+        [Tooltip("콤보가 오를 때 커지는 배율. 1.3 = 130%")]
+        [SerializeField, Min(1f)] private float popScale = 1.3f; // 싸우는 중에도 눈에 들어올 만큼
+        [Tooltip("커졌다가 돌아오는 시간(초)")]
+        [SerializeField, Min(0.05f)] private float popTime = 0.3f; // 다음 타격(빠르면 0.3초 뒤) 전에 끝나게
+
+        [Header("제한시간 바")]
+        [Tooltip("남은 시간이 이 비율보다 적으면 바가 떨린다. 0.5 = 절반")]
+        [SerializeField, Range(0f, 1f)] private float shakeBelow = 0.5f; // 기획 값
+        [Tooltip("바가 떨리는 거리")]
+        [SerializeField, Min(0f)] private float shakeDistance = 5f; // 바 높이(약 30)보다 훨씬 작아야 남은 길이가 읽힌다
+
+        [Header("산산조각")]
+        [Tooltip("조각이 흩어져 사라지는 시간(초)")]
+        [SerializeField, Min(0.1f)] private float breakTime = 0.9f; // 짧으면 부서진 것이 아니라 그냥 꺼진 것처럼 보인다
+
+        private const int Sorting = 10; // 다른 캔버스보다 앞에 그리는 순서
+        private Font font; // 콤보 글꼴(검은고딕). Assets/Fonts/Resources에 있다
+        private ComboBoard board; // 지금 보이는 콤보 판. 콤보가 없으면 null
+        private bool shaking; // 바가 떨리는 중인지. 매 프레임 다시 시작하지 않게
+
+        #region Find - 콤보 UI 찾기
+        /// <summary>
+        /// 씬에 있는 ComboHud를 찾고, 없으면 새로 만든다. ComboCounter가 시작할 때 한 번 호출한다.
+        /// 먼저 찾는 이유: 씬에 직접 붙여 값을 저장해 두었으면 그것을 써야 한다.
+        /// </summary>
+        public static ComboHud Find()
+        {
+            ComboHud hud = FindAnyObjectByType<ComboHud>();
+            return hud != null ? hud : new GameObject("ComboHud").AddComponent<ComboHud>();
+        }
+        #endregion
+
+        #region Awake - 캔버스 준비
+        /// <summary>
+        /// 화면 전체를 덮는 캔버스로 설정하고 글꼴을 읽는다. Unity가 시작할 때 한 번 호출한다.
+        /// 화면 높이에 맞춰 커지게(matchWidthOrHeight 1) 하는 이유: 다른 표시(OnGUI)도 높이를 기준으로 크기를 정해서, 해상도가 바뀌어도 서로 겹치지 않는다.
+        /// </summary>
+        private void Awake()
+        {
+            Canvas canvas = GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = Sorting;
+            CanvasScaler scaler = GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 1f;
+            font = Resources.Load<Font>("ComboFont");
+        }
+        #endregion
+
+        #region Show - 콤보 보여 주기
+        /// <summary>
+        /// 콤보 숫자, 콤보 명(title), 버프 내용(buff)을 바꾸고 판 전체를 커졌다 작아지게 한다. 콤보가 오를 때마다 ComboCounter가 호출한다.
+        /// 판이 없으면 새로 만든다. 이유: 부서지는 중인 옛 판을 다시 쓰면 조각이 갑자기 도로 붙는다. 새로 만들면 옛 조각이 날리는 위에 새 콤보가 뜬다.
+        /// </summary>
+        public void Show(int count, string title, Color titleColor, string buff)
+        {
+            if (board == null)
+            {
+                board = ComboBoard.Create(transform, font, position, size);
+                shaking = false;
+                ComboHudMotion.Float(board.FloatNode, floatDistance, floatAngle);
+            }
+            board.SetTexts(count, title, titleColor, buff);
+            ComboHudMotion.Pop(board.PopNode, popScale, popTime);
+        }
+        #endregion
+
+        #region SetTime - 제한시간 바 갱신
+        /// <summary>
+        /// 남은 시간 비율(0~1)만큼 바를 채우고, shakeBelow 아래면 떨리게 한다. ComboCounter가 매 프레임 호출한다.
+        /// 떨림은 켜지고 꺼지는 순간에만 부탁한다. 이유: 매 프레임 새로 시작하면 첫 움직임만 되풀이되어 떨리지 않는다.
+        /// </summary>
+        public void SetTime(float ratio)
+        {
+            if (board == null) return;
+            board.Bar.Ratio = ratio;
+            bool shake = ratio < shakeBelow; // 지금 떨려야 하는지
+            if (shake == shaking) return;
+            shaking = shake;
+            if (shake) ComboHudMotion.StartShake(board.BarNode, shakeDistance);
+            else ComboHudMotion.StopShake(board.BarNode);
+        }
+        #endregion
+
+        #region Break - 산산조각내기
+        /// <summary>
+        /// 숫자, COMBO 글자, 바, 콤보 명, 버프 내용, 장식을 모두 조각내고 판을 놓아 준다. 콤보가 끊기면 ComboCounter가 호출한다.
+        /// board를 바로 비우는 이유: 조각이 날리는 동안 새 콤보가 시작되면 Show가 새 판을 만들어야 한다. 옛 판은 다 흩어진 뒤 ComboHudMotion이 없앤다.
+        /// </summary>
+        public void Break()
+        {
+            if (board == null) return;
+            ComboHudMotion.StopShake(board.BarNode);
+            ComboHudMotion.Shatter(board, breakTime);
+            board = null;
+        }
+        #endregion
+    }
+}
