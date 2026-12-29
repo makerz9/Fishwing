@@ -14,7 +14,7 @@ namespace Fishwing.UI
     {
         [Header("자리")]
         [Tooltip("화면 왼쪽 위에서 콤보 UI 가운데까지의 거리. 1920x1080 화면 기준")]
-        [SerializeField] private Vector2 position = new Vector2(190f, 305f); // x = 오른쪽으로, y = 아래로. 맨 위의 스킬과 무기 안내 글자를 피한 자리
+        [SerializeField] private Vector2 position = new Vector2(205f, 255f); // x = 오른쪽으로, y = 아래로. 맨 위의 코인 바로 아래
         [Tooltip("콤보 UI의 크기 배율")]
         [SerializeField, Min(0.1f)] private float size = 0.85f; // 그림에서 표시한 네모와 비슷한 크기. 글자를 하나씩 고치지 않고 통째로 키우거나 줄이려고
 

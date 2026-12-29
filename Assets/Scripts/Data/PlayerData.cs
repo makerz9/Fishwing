@@ -15,6 +15,10 @@ namespace Fishwing.Data
         [SerializeField] private string displayName; // 화면에 보일 이름. Object.name(에셋 이름)과 헷갈리지 않게 이름을 다르게 지었다
         [SerializeField, TextArea(2, 6)] private string flavorText; // 화면에 보여 줄 소개 글. 캐릭터 선택 화면에서 쓸 예정
 
+        [Header("그림")]
+        [Tooltip("화면 왼쪽 아래에 나오는 초상화. CSV에는 없으므로 여기에 직접 끌어다 넣는다. 비우면 이름이 나온다")]
+        [SerializeField] private Sprite portrait; // 표에는 글자만 적을 수 있어서 Apply가 건드리지 않는다
+
         [Header("체력과 스테미나")]
         [SerializeField] private float maxHP = 100f; // 최대 체력
         [Tooltip("스테미나 최대치. 달리기와 스킬에 쓴다")]
@@ -41,6 +45,7 @@ namespace Fishwing.Data
         // 아래는 다른 스크립트가 읽는 값. 밖에서 고칠 수 없게 읽기만 열어 둔다
         public int Id => id;
         public string DisplayName => displayName;
+        public Sprite Portrait => portrait;
         public string FlavorText => flavorText;
         public float MaxHP => maxHP;
         public float MaxSP => maxSP;

@@ -37,7 +37,9 @@ namespace Fishwing.Weapon
     public abstract class MaceSkill : ScriptableObject
     {
         [Header("공통")]
-        [SerializeField] private string displayName = "스킬"; // 화면 왼쪽 위 안내에 보이는 이름
+        [SerializeField] private string displayName = "스킬"; // 스킬 칸에 아이콘이 없을 때 대신 보이는 이름
+        [Tooltip("스킬 칸에 보일 그림. 비우면 이름이 나온다")]
+        [SerializeField] private Sprite icon; // 그림이 준비되면 스킬 에셋마다 넣는다
         [Tooltip("스킬이 끝난 뒤 다시 쓸 수 있을 때까지 시간(초)")]
         [SerializeField] private float cooldown = 0.3f; // 강한 스킬만 계속 쓰는 것을 막는다
         [Tooltip("쓸 때마다 드는 SP. 0이면 공짜")]
@@ -50,7 +52,8 @@ namespace Fishwing.Weapon
         [SerializeField] private float weightForce = 3000f; // 빠르게 원을 도는 찌를 붙잡으려면 이만큼 커야 한다(80^2 / 4.7 = 약 1400)
         [SerializeField] private Color trailColor = Color.white; // 스킬 동안의 잔상 색. 무슨 스킬인지 눈으로 구분되게
 
-        public string DisplayName => displayName; // MaceSkillSlots의 화면 안내가 읽는다
+        public string DisplayName => displayName; // GameHud의 스킬 칸이 읽는다
+        public Sprite Icon => icon; // GameHud의 스킬 칸이 읽는다
         public float Cooldown => cooldown; // MaceSkillSlots가 재사용 시간을 셀 때 읽는다
         public float SpCost => spCost; // MaceSkillSlots가 스킬을 시작할 때 이만큼 SP를 쓴다
         public float HitPower => hitPower; // WeightHitter에 전달된다

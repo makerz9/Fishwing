@@ -4,6 +4,7 @@ using Fishwing.Data;
 using Fishwing.Economy;
 using Fishwing.GameFlow;
 using Fishwing.Player;
+using Fishwing.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -31,8 +32,6 @@ namespace Fishwing.Character
         [SerializeField, Min(0f)] private float runCostPerSecond = 15f; // SP 100이면 약 7초 달린다
         [Tooltip("SP를 마지막으로 쓴 뒤 다시 차기 시작할 때까지 시간(초)")]
         [SerializeField, Min(0f)] private float spRegenDelay = 1f; // 바로 차면 쉬지 않고 계속 쓸 수 있어서 SP가 의미 없어진다
-        [Tooltip("화면 왼쪽 아래에 체력과 SP 막대를 보여줄지")]
-        [SerializeField] private bool showBars = true; // 정식 UI를 만들기 전까지 값을 눈으로 확인하려고
         [Tooltip("F 키로 상호작용할 수 있는 거리(유닛)")]
         [SerializeField, Min(0f)] private float interactRadius = 1.5f; // 바로 옆에 붙지 않아도 말을 걸 수 있게
 
@@ -66,6 +65,8 @@ namespace Fishwing.Character
         public override float MaxHP => Data != null ? Data.MaxHP : defaultMaxHP;
         protected override float HpRegen => Data != null ? Data.HpRegen : 0f;
         public float CurrentSP { get; private set; } // 지금 SP. TrySpendSP와 달리기로만 줄어든다
+        public bool SpDenied => deniedLeft > 0f; // 방금 SP가 모자라 스킬이 나가지 않았는지. GameHud가 SP 막대를 빨갛게 할 때 읽는다
+        public Sprite Portrait => Data != null ? Data.Portrait : null; // 초상화. 없으면 null이고 GameHud가 이름을 대신 보여 준다
         public float MaxSP => Data != null ? Data.MaxSP : defaultMaxSP;
         private float SpRegen => Data != null ? Data.SpRegen : defaultSpRegen;
         public float AttackPower => Data != null ? Data.AttackPower : 0f; // 0이면 무기 데미지만 들어간다
@@ -92,6 +93,7 @@ namespace Fishwing.Character
             RunRecord.Begin(gameObject.scene.name, DisplayName);
             Damaged += RunRecord.AddDamageTaken; // 자기 자신의 이벤트라 같이 사라지므로 연결을 풀지 않아도 된다
             base.Awake();
+            GameHud.Open(this); // 씬에 UI를 넣지 않아도 화면 UI와 메뉴가 나오게
         }
         #endregion
 
@@ -280,54 +282,20 @@ namespace Fishwing.Character
         }
         #endregion
 
-        #region OnGUI - 체력과 SP 막대, 쓰러졌을 때 어두운 막
+        #region OnGUI - 쓰러졌을 때 어두운 막
         /// <summary>
-        /// 화면 왼쪽 아래에 체력과 SP를 막대로 보여준다(showBars). 쓰러지면 그 위에 검은 막을 점점 진하게 덮는다. Unity가 화면을 그릴 때 호출한다.
-        /// GUI.depth는 작을수록 앞에 그린다. 이유: 다른 스크립트가 그린 안내 글자까지 막으로 덮어야 화면 전체가 어두워진다.
-        /// 이유: 정식 UI를 만들기 전이라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 그린다. 왼쪽 위에는 스킬 안내가 있다.
+        /// 쓰러지면 화면 전체를 검은 막으로 점점 진하게 덮는다. Unity가 화면을 그릴 때 호출한다. 체력과 SP는 GameHud가 보여 준다.
+        /// GUI.depth는 작을수록 앞에 그린다. 이유: 데미지 숫자처럼 OnGUI로 그린 글자까지 막으로 덮어야 화면 전체가 어두워진다.
+        /// OnGUI로 그리는 이유: OnGUI는 Canvas로 만든 UI(GameHud, ComboHud)보다 늘 앞에 그려져서, 막 하나로 모두 덮을 수 있다.
         /// </summary>
         private void OnGUI()
         {
-            if (showBars) DrawBars();
             if (fade <= 0f) return;
             GUI.depth = -100;
             Color before = GUI.color; // 되돌릴 원래 색
             GUI.color = new Color(0f, 0f, 0f, fade);
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = before;
-        }
-        #endregion
-
-        #region DrawBars - 막대 두 개 그리기
-        /// <summary>
-        /// 체력과 SP 막대를 화면 왼쪽 아래에 나란히 그린다. OnGUI가 호출한다.
-        /// </summary>
-        private void DrawBars()
-        {
-            float height = Mathf.Max(14f, Screen.height / 40f); // 막대 높이. 해상도에 맞춘다
-            float top = Screen.height - height * 2.5f - 16f; // 체력 막대의 위쪽 위치
-            DrawBar(top, height, "HP", CurrentHP, MaxHP, new Color(0.85f, 0.25f, 0.25f));
-            DrawBar(top + height * 1.25f, height, "SP", CurrentSP, MaxSP, deniedLeft > 0f ? Color.red : new Color(0.2f, 0.6f, 0.9f));
-        }
-        #endregion
-
-        #region DrawBar - 막대 하나 그리기
-        /// <summary>
-        /// 어두운 바탕 위에 남은 비율만큼 색을 채우고 숫자를 적는다. DrawBars가 호출한다.
-        /// 이유: 체력과 SP의 모양이 같아서 한 번만 쓴다. GUI.color는 다음에 그리는 것에도 남으므로 끝에 되돌린다.
-        /// </summary>
-        private static void DrawBar(float top, float height, string label, float value, float max, Color color)
-        {
-            var rect = new Rect(16f, top, height * 12f, height); // 막대 전체 자리
-            Color before = GUI.color; // 되돌릴 원래 색
-            GUI.color = new Color(0f, 0f, 0f, 0.6f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = color;
-            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(value / max), rect.height), Texture2D.whiteTexture);
-            GUI.color = before;
-            var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(height * 0.7f), alignment = TextAnchor.MiddleCenter, padding = new RectOffset() };
-            style.normal.textColor = Color.white;
-            GUI.Label(rect, $"{label} {value:0}/{max:0}", style);
         }
         #endregion
 
