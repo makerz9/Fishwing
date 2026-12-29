@@ -12,13 +12,13 @@ namespace Fishwing.Weapon
     {
         Chain, // 연속 공격: 같은 공격으로 이어서 맞혔다
         Air, // 공중 공격: 띄운 적이 땅에 닿기 전에 또 맞혔다
-        Mix, // 믹스 공격: 바로 앞과 다른 공격(휘두르기, 스킬)으로 맞혔다
+        Mix, // 믹스 공격: 땅에 있는 적을 바로 앞과 다른 공격(휘두르기, 스킬)으로 맞혔다
     }
 
     /// <summary>
     /// 콤보를 세고, 이어서 때리면 SP를 돌려주고 팔 힘과 데미지를 올려 주는 기능. 쉬지 않고 이어서 때리도록 유도한다.
     /// - 콤보: 맞힌 뒤 comboTime(2초) 안에 또 맞히면 1씩 오르고, 시간이 지나면 0으로 돌아간다. 팔 힘과 데미지 배율은 두 번째 타격부터 붙는다.
-    /// - 종류(ComboKind): 연속 공격, 공중 공격, 믹스 공격. 다른 공격으로 바꿔 가며 이으면 믹스 공격이 되어 SP를 더 많이 받는다.
+    /// - 종류(ComboKind): 연속 공격, 공중 공격, 믹스 공격. 공중 공격이 가장 우선이다. 다른 공격으로 바꿔 가며 이으면 SP를 더 많이 받는다.
     /// - SP 회복: 콤보가 오를 때마다 SP를 돌려준다(PlayerCharacter.RestoreSP). 스킬을 또 쓸 수 있어서 스킬과 휘두르기가 끊기지 않고 이어진다.
     /// - 데미지: 콤보가 오를 때마다 데미지 배율에 damagePerCombo를 더한다. 0이면 올리지 않는다.
     /// - 팔 힘: 콤보가 오르면 PlayerArmAim.StrengthBoost를 키워 팔이 더 빨리 돈다.
@@ -34,10 +34,10 @@ namespace Fishwing.Weapon
         [Header("콤보")]
         [Tooltip("맞힌 뒤 이 시간(초) 안에 또 맞혀야 콤보가 이어진다")]
         [SerializeField, Min(0.1f)] private float comboTime = 2f; // 기획 값. 짧을수록 쉬지 않고 때려야 한다
-        [Tooltip("연속 공격과 공중 공격으로 콤보가 1 오를 때마다 돌려받는 SP. 0 = 회복 없음")]
-        [SerializeField, Min(0f)] private float spPerCombo = 5f; // 스킬 하나가 10~20이라 서너 번 이어 치면 스킬을 한 번 더 쓸 수 있다
-        [Tooltip("믹스 공격(바로 앞과 다른 공격)으로 콤보가 오를 때 대신 돌려받는 SP")]
-        [SerializeField, Min(0f)] private float spPerMix = 10f; // 같은 공격만 되풀이하는 것보다 휘두르기와 스킬을 섞는 쪽이 이득이 되게 두 배
+        [Tooltip("같은 공격으로 콤보가 1 오를 때마다 돌려받는 SP. 0 = 회복 없음")]
+        [SerializeField, Min(0f)] private float spPerCombo = 2.5f; // 5였을 때는 SP가 거의 닳지 않아 스킬을 끝없이 쓸 수 있었다
+        [Tooltip("바로 앞과 다른 공격으로 이었을 때 대신 돌려받는 SP. 공중 공격이어도 공격을 바꿨으면 이만큼 받는다")]
+        [SerializeField, Min(0f)] private float spPerMix = 5f; // 같은 공격만 되풀이하는 것보다 휘두르기와 스킬을 섞는 쪽이 이득이 되게 두 배
         [Tooltip("콤보가 1 오를 때마다 데미지 배율에 더하는 값. 0.2 = 20%")]
         [SerializeField, Min(0f)] private float damagePerCombo = 0f; // 데미지가 세지면 낚기 전에 물고기가 죽어서, SP 회복으로 콤보를 유도한다. 처음 기획 값은 0.2
         [Tooltip("콤보로 더할 수 있는 데미지 배율의 최대치. 1 = +100%(두 배)")]
@@ -148,11 +148,12 @@ namespace Fishwing.Weapon
             timeLeft = comboTime;
             int next = NextCount; // 이번 타격까지 센 콤보
             if (next == Count) return;
-            ComboKind kind = FindKind(airHits); // 이번 콤보의 종류
+            bool mixed = Count > 0 && Attack != lastAttack; // 바로 앞과 다른 공격으로 이었는지
+            ComboKind kind = FindKind(airHits, mixed); // 이번 콤보의 종류
             lastAttack = Attack;
             sinceRaise = 0f;
             SetCount(next);
-            float sp = kind == ComboKind.Mix ? spPerMix : spPerCombo; // 이번에 돌려받을 SP
+            float sp = mixed ? spPerMix : spPerCombo; // 이번에 돌려받을 SP. 종류가 아니라 공격을 바꿨는지로 정해서, 공중에서 섞어도 손해가 없다
             if (character != null) character.RestoreSP(sp);
             if (hud != null) hud.Show(Count, KindNames[(int)kind], KindColors[(int)kind], BuffText(sp, airHits), Heat);
         }
@@ -161,19 +162,18 @@ namespace Fishwing.Weapon
         #region FindKind - 콤보 종류 정하기
         /// <summary>
         /// 이번 타격이 연속, 공중, 믹스 공격 중 무엇인지 정한다. Register가 콤보를 올리기 전에 호출한다.
-        /// 공중에서 다른 공격으로 이으면 믹스 공격으로 보여 주고, 공중 데미지도 그대로 받는다.
-        /// 믹스를 먼저 보는 이유: 세 번째 타격부터는 적이 늘 떠 있어서, 공중을 먼저 보면 공격을 섞어도 믹스 공격이 거의 나오지 않는다.
+        /// 공중을 먼저 보는 이유: 띄운 적을 떨어지기 전에 또 맞히는 것이 공격을 바꾸는 것보다 어려워서, 해냈을 때 이름으로 알아줘야 한다.
         /// </summary>
-        private ComboKind FindKind(int airHits)
+        private static ComboKind FindKind(int airHits, bool mixed)
         {
-            if (Count > 0 && Attack != lastAttack) return ComboKind.Mix;
-            return airHits > 0 ? ComboKind.Air : ComboKind.Chain;
+            if (airHits > 0) return ComboKind.Air;
+            return mixed ? ComboKind.Mix : ComboKind.Chain;
         }
         #endregion
 
         #region BuffText - 버프 내용 쓰기
         /// <summary>
-        /// 이번 타격으로 받은 것을 한 줄로 쓴다. 예: "+10 SP  팔 힘 +30%  데미지 +5". Register가 콤보 UI에 넘길 때 호출한다.
+        /// 이번 타격으로 받은 것을 한 줄로 쓴다. 예: "+5 SP  팔 힘 +30%  데미지 +5". Register가 콤보 UI에 넘길 때 호출한다.
         /// 0인 것은 빼는 이유: 받지 않은 버프까지 적으면 무엇을 받았는지 한눈에 안 들어온다.
         /// </summary>
         private string BuffText(float sp, int airHits)
