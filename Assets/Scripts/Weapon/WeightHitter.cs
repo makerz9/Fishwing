@@ -316,7 +316,7 @@ namespace Fishwing.Weapon
             int airHits = target.LaunchHits; // 이번이 몇 번째 공중콤보인지. 0이면 공중콤보가 아니다
             DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier * comboRatio, BonusDamage, combo.AirDamage(airHits)); // 이번에 줄 데미지와 치명타 여부
             if (!target.TryHit(launch, damage.Amount)) return false;
-            combo.Register();
+            combo.Register(airHits);
             DamageNumbers.Show(other.bounds.center, damage.Amount, multiplier, Mathf.InverseLerp(1f, fastDamageMultiplier, multiplier), damage.IsCritical, comboRatio, airHits);
             float feel = Mathf.Max(minHitFeel, strength); // 연출의 세기. 날아가는 힘과 데미지에는 쓰지 않는다
             if (HitFeedback.Instance != null)
