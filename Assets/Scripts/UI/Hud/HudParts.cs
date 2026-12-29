@@ -79,6 +79,27 @@ namespace Fishwing.UI
         }
         #endregion
 
+        #region NewButton - 버튼 만들기
+        /// <summary>
+        /// 둥근 판에 글자를 올린 버튼을 만들고 누르면 action을 실행하게 한다. Awake가 호출한다.
+        /// 키보드 이동(Navigation)을 끄는 이유: 켜 두면 한 번 누른 버튼이 선택된 채로 남아, 점프하려고 누른 Space에 메뉴가 또 열린다.
+        /// </summary>
+        public static void NewButton(string objectName, Transform parent, Vector2 corner, Vector2 place, Vector2 size, string label, UnityEngine.Events.UnityAction action)
+        {
+            HudPanel panel = NewPanel(objectName, parent, corner, place, size, corner == Middle ? Button : Back, 8f);
+            panel.raycastTarget = true; // 클릭을 받아야 하는 판
+            var button = panel.gameObject.AddComponent<UnityEngine.UI.Button>(); // Button만 쓰면 위의 버튼 색(Button)을 가리킨다
+            button.targetGraphic = panel;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            ColorBlock colors = button.colors; // 마우스를 올리거나 누를 때 어두워지는 정도
+            colors.highlightedColor = new Color(0.85f, 0.85f, 0.85f);
+            colors.pressedColor = new Color(0.65f, 0.65f, 0.65f);
+            button.colors = colors;
+            button.onClick.AddListener(action);
+            NewText("Label", panel.transform, Middle, Vector2.zero, size - Vector2.one * 16f, Mathf.RoundToInt(Mathf.Min(size.y * 0.45f, 36f)), label);
+        }
+        #endregion
+
         #region NewText - 글자 만들기
         /// <summary>
         /// 옅은 그림자가 있는 흰 글자를 만든다. 자리보다 글자가 길면 들어갈 때까지 줄인다(resizeTextForBestFit).

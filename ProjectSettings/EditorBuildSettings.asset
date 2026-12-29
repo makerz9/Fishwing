@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Town.unity
+    guid: f323a6656afd8f5fffd29fce51de522d
+  - enabled: 1
     path: Assets/Scenes/PlayerMovementTest.unity
     guid: a90db62095db667489ef742ce7f43519
   - enabled: 1

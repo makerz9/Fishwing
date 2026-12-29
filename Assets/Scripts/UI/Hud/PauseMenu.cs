@@ -47,7 +47,7 @@ namespace Fishwing.UI
         {
             HudParts.SetUpCanvas(gameObject, Sorting);
             MakeEventSystem();
-            NewButton("MenuButton", transform, HudParts.TopRight, new Vector2(-62f, -60f), new Vector2(92f, 92f), "메뉴", Show);
+            HudParts.NewButton("MenuButton", transform, HudParts.TopRight, new Vector2(-62f, -60f), new Vector2(92f, 92f), "메뉴", Show);
 
             HudPanel dim = HudParts.NewPanel("Window", transform, HudParts.Middle, Vector2.zero, Vector2.zero, new Color(0.02f, 0.04f, 0.1f, 0.7f), 0f, 0f);
             dim.rectTransform.anchorMin = Vector2.zero; // 화면 전체를 덮는다
@@ -58,9 +58,9 @@ namespace Fishwing.UI
             HudPanel box = HudParts.NewPanel("Box", dim.transform, HudParts.Middle, Vector2.zero, new Vector2(460f, 500f), HudParts.Back, 12f);
             Vector2 size = new Vector2(340f, 84f); // 버튼 크기
             HudParts.NewText("Title", box.transform, HudParts.Middle, new Vector2(0f, 180f), new Vector2(380f, 70f), 54, "일시정지");
-            NewButton("Resume", box.transform, HudParts.Middle, new Vector2(0f, 70f), size, "계속하기", Hide);
-            NewButton("Restart", box.transform, HudParts.Middle, new Vector2(0f, -40f), size, "다시 시작", Restart);
-            NewButton("Quit", box.transform, HudParts.Middle, new Vector2(0f, -150f), size, "게임 종료", Application.Quit); // 에디터에서는 아무 일도 하지 않는다
+            HudParts.NewButton("Resume", box.transform, HudParts.Middle, new Vector2(0f, 70f), size, "계속하기", Hide);
+            HudParts.NewButton("Restart", box.transform, HudParts.Middle, new Vector2(0f, -40f), size, "다시 시작", Restart);
+            HudParts.NewButton("Quit", box.transform, HudParts.Middle, new Vector2(0f, -150f), size, "게임 종료", Application.Quit); // 에디터에서는 아무 일도 하지 않는다
             window.SetActive(false);
         }
         #endregion
@@ -75,27 +75,6 @@ namespace Fishwing.UI
             if (FindAnyObjectByType<EventSystem>() != null) return;
             var system = new GameObject("EventSystem", typeof(EventSystem));
             system.AddComponent<InputSystemUIInputModule>().AssignDefaultActions(); // 코드로 붙이면 마우스와 키가 연결되어 있지 않을 수 있어서 기본값을 넣는다
-        }
-        #endregion
-
-        #region NewButton - 버튼 만들기
-        /// <summary>
-        /// 둥근 판에 글자를 올린 버튼을 만들고 누르면 action을 실행하게 한다. Awake가 호출한다.
-        /// 키보드 이동(Navigation)을 끄는 이유: 켜 두면 한 번 누른 버튼이 선택된 채로 남아, 점프하려고 누른 Space에 메뉴가 또 열린다.
-        /// </summary>
-        private static void NewButton(string objectName, Transform parent, Vector2 corner, Vector2 place, Vector2 size, string label, UnityEngine.Events.UnityAction action)
-        {
-            HudPanel panel = HudParts.NewPanel(objectName, parent, corner, place, size, corner == HudParts.Middle ? HudParts.Button : HudParts.Back, 8f);
-            panel.raycastTarget = true; // 클릭을 받아야 하는 판
-            Button button = panel.gameObject.AddComponent<Button>();
-            button.targetGraphic = panel;
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
-            ColorBlock colors = button.colors; // 마우스를 올리거나 누를 때 어두워지는 정도
-            colors.highlightedColor = new Color(0.85f, 0.85f, 0.85f);
-            colors.pressedColor = new Color(0.65f, 0.65f, 0.65f);
-            button.colors = colors;
-            button.onClick.AddListener(action);
-            HudParts.NewText("Label", panel.transform, HudParts.Middle, Vector2.zero, size - Vector2.one * 16f, Mathf.RoundToInt(Mathf.Min(size.y * 0.45f, 36f)), label);
         }
         #endregion
 

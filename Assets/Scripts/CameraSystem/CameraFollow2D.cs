@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Fishwing.CameraSystem
 {
     /// <summary>
-    /// 플레이어를 천천히 따라가는 2D 카메라. 맵 경계(worldBounds) 밖은 보여주지 않는다.
+    /// 플레이어를 천천히 따라가는 2D 카메라. 맵 경계(worldBounds) 밖은 보여주지 않는다. 마을처럼 원근 카메라인 씬에서도 쓴다.
     ///
     /// 상하 스크롤: 마지막으로 서 있던 바닥 높이(anchorY)를 기준으로 한다.
     /// 자체 점프(airUpMargin 이내)로는 움직이지 않고, 그보다 높이 올라가거나 아래로 떨어지거나
@@ -241,7 +241,7 @@ namespace Fishwing.CameraSystem
         {
             if (!clampToBounds) return p;
 
-            float halfH = cam.orthographicSize;
+            float halfH = HalfHeight;
             float halfW = halfH * cam.aspect;
 
             p.x = worldBounds.width > halfW * 2f
@@ -251,6 +251,23 @@ namespace Fishwing.CameraSystem
                 ? Mathf.Clamp(p.y, worldBounds.yMin + halfH, worldBounds.yMax - halfH)
                 : worldBounds.center.y;
             return p;
+        }
+        #endregion
+
+        #region HalfHeight - 화면 절반 높이
+        /// <summary>
+        /// 플레이어가 있는 깊이에서 화면에 보이는 높이의 절반(유닛). Clamp가 맵 경계를 계산할 때 읽는다.
+        /// 원근 카메라(마을)는 멀수록 넓게 보여서 orthographicSize를 쓸 수 없다. 거리와 시야각으로 직각삼각형을 그려 tan으로 구한다.
+        /// 전투 씬처럼 원근이 없는 카메라는 전과 똑같이 orthographicSize를 쓴다.
+        /// </summary>
+        private float HalfHeight
+        {
+            get
+            {
+                if (cam.orthographic || target == null) return cam.orthographicSize;
+                float distance = Mathf.Abs(target.position.z - transform.position.z); // 카메라에서 플레이어까지 깊이
+                return distance * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            }
         }
         #endregion
 
