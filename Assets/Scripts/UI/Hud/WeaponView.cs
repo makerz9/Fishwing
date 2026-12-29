@@ -15,9 +15,14 @@ namespace Fishwing.UI
         private static readonly Vector2 WeaponPlace = new Vector2(-161f, 154f); // 화면 오른쪽 아래에서 무기 동그라미 가운데까지
         private static readonly Vector2 StoredPlace = new Vector2(-75f, 207f); // 쟁여둔 생선 동그라미 가운데까지. 무기의 오른쪽 위 뒤
 
-        private const float SwapTime = 0.15f; // 두 칸이 자리를 바꾸는 시간(초). 길면 바꾸자마자 때릴 때 답답하다
+        private const float SwapTime = 0.3f; // 두 칸이 자리를 바꾸는 시간(초). 도는 길이 눈에 보일 만큼은 길어야 한다. 무기는 누른 순간 이미 바뀌어서 기다리지 않아도 된다
+        private const float SwapBulge = 66f; // 돌 때 위아래로 벌어지는 거리. 두 반지름의 합(약 123)의 절반보다 커야 한가운데에서 서로 떨어진다
+        private const float StoredSize = 0.92f; // 쟁여둔 동그라미의 크기. 무기 동그라미의 몇 배인지
+        private const float StoredIconSize = 0.8f; // 쟁여둔 그림의 크기. 무기 그림의 몇 배인지
 
-        private RectTransform weaponCircle, storedCircle; // 자리를 바꾸는 연출에서 움직일 두 동그라미
+        private HudPanel weaponCircle, storedCircle; // 자리를 바꾸는 연출에서 움직일 두 동그라미
+        private Graphic[] fading; // 연출 동안 비웠다가 서서히 나타날 글자와 게이지
+        private bool storedInFront; // 지금 쟁여둔 동그라미를 무기보다 앞에 그리는지. 연출의 앞 절반에만 true
         private float swapLeft; // 연출이 끝날 때까지 남은 시간(초)
         private Image icon; // 든 물고기 그림
         private Text emptyText; // 그림이 없을 때 보여 줄 글자
@@ -37,22 +42,24 @@ namespace Fishwing.UI
         public static WeaponView Create(Transform parent)
         {
             Vector2 size = Vector2.one * Circle;
-            HudPanel stored = HudParts.NewPanel("StoredFish", parent, HudParts.BottomRight, StoredPlace, size * 0.92f, HudParts.Back, Circle);
+            HudPanel stored = HudParts.NewPanel("StoredFish", parent, HudParts.BottomRight, StoredPlace, size * StoredSize, HudParts.Back, Circle);
             RectTransform arcPlace = HudParts.NewRect("Durability", parent, HudParts.BottomRight, WeaponPlace, size);
             HudPanel weapon = HudParts.NewPanel("Weapon", parent, HudParts.BottomRight, WeaponPlace, size, WeaponBack, Circle);
 
             WeaponView view = weapon.gameObject.AddComponent<WeaponView>();
-            view.weaponCircle = weapon.rectTransform;
-            view.storedCircle = stored.rectTransform;
+            view.weaponCircle = weapon;
+            view.storedCircle = stored;
             view.arc = arcPlace.gameObject.AddComponent<HudArc>();
             view.arc.raycastTarget = false;
-            view.storedIcon = HudParts.NewImage("Icon", stored.transform, Vector2.one * IconSize * 0.8f);
+            view.storedIcon = HudParts.NewImage("Icon", stored.transform, Vector2.one * IconSize * StoredIconSize);
             view.storedEmpty = HudParts.NewText("Empty", stored.transform, HudParts.Middle, new Vector2(12f, 14f), new Vector2(80f, 28f), 20, "빈 칸"); // 무기에 가리지 않게 오른쪽 위로
-            HudParts.NewText("Key", stored.transform, HudParts.Middle, new Vector2(22f, 40f), new Vector2(44f, 22f), 18, "Tab").color = HudParts.Exp; // 누를 키. 스킬 칸의 키와 같은 색
+            Text key = HudParts.NewText("Key", stored.transform, HudParts.Middle, new Vector2(22f, 40f), new Vector2(44f, 22f), 18, "Tab"); // 누를 키
+            key.color = HudParts.Exp; // 스킬 칸의 키와 같은 색
             view.icon = HudParts.NewImage("Icon", weapon.transform, Vector2.one * IconSize);
             view.emptyText = HudParts.NewText("Empty", weapon.transform, HudParts.Middle, Vector2.zero, new Vector2(100f, 34f), 26, "");
             view.title = HudParts.NewBareText("WeaponName", parent, HudParts.BottomRight, new Vector2(-198f, 238f), new Vector2(112f, 34f), 28);
             view.wear = HudParts.NewBareText("DurabilityText", parent, HudParts.BottomRight, new Vector2(-161f, 38f), new Vector2(230f, 30f), 24);
+            view.fading = new Graphic[] { view.storedEmpty, key, view.emptyText, view.title, view.arc, view.wear };
             return view;
         }
         #endregion
@@ -82,24 +89,59 @@ namespace Fishwing.UI
         }
         #endregion
 
-        #region PlaySwap / Update - 자리 바꾸는 연출
+        #region PlaySwap / Update / Pose - 자리 바꾸는 연출
         /// <summary>
-        /// 두 동그라미가 서로의 자리에서 출발해 제자리로 미끄러지게 한다. GameHud가 교체된 순간 호출한다.
-        /// 이유: 두 칸이 모두 비어 있으면 그림이 바뀌지 않아서, 움직임이 없으면 키가 안 먹은 것처럼 보인다.
+        /// 들고 있던 칸은 위로, 쟁여둔 칸은 아래로 돌아 서로의 자리로 가게 한다. GameHud가 교체된 순간 호출한다.
+        /// 여기서 첫 자세(Pose)를 바로 잡는 이유: 같은 프레임에 두 칸의 그림이 먼저 바뀐다. 동그라미도 같이 옮겨 놓아야 그림이 제자리에서 휙 바뀌지 않고 원래 있던 곳에서 출발한다.
         /// </summary>
-        public void PlaySwap() => swapLeft = SwapTime;
+        public void PlaySwap()
+        {
+            swapLeft = SwapTime;
+            Pose(0f);
+        }
 
         /// <summary>
-        /// 연출이 남아 있으면 두 동그라미를 제자리 쪽으로 옮긴다. Unity가 매 프레임 호출한다.
+        /// 연출이 남아 있으면 시간을 줄이고 그만큼 돌린다. Unity가 매 프레임 호출한다. 맞는 순간의 멈칫함에도 끊기지 않게 unscaled 시간을 쓴다.
         /// SmoothStep을 쓰는 이유: 같은 빠르기로 가다 딱 멈추는 것보다 부드럽게 도착한다.
         /// </summary>
         private void Update()
         {
             if (swapLeft <= 0f) return;
             swapLeft = Mathf.Max(0f, swapLeft - Time.unscaledDeltaTime);
-            float away = Mathf.SmoothStep(0f, 1f, swapLeft / SwapTime); // 제자리에서 떨어진 정도(1 = 상대 자리, 0 = 제자리)
-            weaponCircle.anchoredPosition = Vector2.Lerp(WeaponPlace, StoredPlace, away);
-            storedCircle.anchoredPosition = Vector2.Lerp(StoredPlace, WeaponPlace, away);
+            Pose(Mathf.SmoothStep(0f, 1f, 1f - swapLeft / SwapTime));
+        }
+
+        /// <summary>
+        /// 연출이 done(0 = 막 바뀜, 1 = 끝)만큼 진행된 모습으로 두 동그라미의 자리, 크기, 색을 정한다. PlaySwap과 Update가 호출한다.
+        /// 자리: 두 칸의 한가운데를 중심으로 시계 방향으로 반 바퀴 돈다. 일직선으로 가면 두 동그라미가 겹친 채 지나가서 바뀐 것이 안 보인다.
+        /// 색과 크기: 떠난 칸의 모습에서 도착할 칸의 모습으로 서서히 바뀐다. 이제 무기인 쪽은 쟁여둔 칸의 옅은 색에서 시작해 짙어진다.
+        /// 앞뒤: 가장 멀리 떨어진 절반에서 바꾼다. 이유: 겹쳐 있을 때 바꾸면 앞뒤가 뒤집히는 것이 눈에 띈다.
+        /// 글자와 게이지는 자리에 맞춰 놓인 것이라 같이 돌면 어색해서, 비웠다가 서서히 나타나게 한다.
+        /// </summary>
+        private void Pose(float done)
+        {
+            Vector2 middle = (WeaponPlace + StoredPlace) * 0.5f; // 도는 중심
+            Vector2 toStored = StoredPlace - middle; // 중심에서 쟁여둔 칸까지
+            Vector2 up = new Vector2(-toStored.y, toStored.x).normalized * SwapBulge; // 두 칸을 잇는 선에서 위로 벌어지는 방향과 거리
+            float angle = (1f - done) * Mathf.PI; // 180도(무기 자리)에서 0도(쟁여둔 자리)로
+            Vector2 offset = toStored * Mathf.Cos(angle) + up * Mathf.Sin(angle); // 위로 도는 칸의 자리
+            storedCircle.rectTransform.anchoredPosition = middle + offset;
+            weaponCircle.rectTransform.anchoredPosition = middle - offset; // 언제나 중심의 반대쪽
+
+            storedCircle.SetFill(Color.Lerp(WeaponBack, HudParts.Back, done));
+            weaponCircle.SetFill(Color.Lerp(HudParts.Back, WeaponBack, done));
+            storedCircle.transform.localScale = Vector3.one * Mathf.Lerp(1f / StoredSize, 1f, done);
+            weaponCircle.transform.localScale = Vector3.one * Mathf.Lerp(StoredSize, 1f, done);
+            storedIcon.transform.localScale = Vector3.one * Mathf.Lerp(StoredSize / StoredIconSize, 1f, done); // 두 칸은 동그라미에 대한 그림의 비율이 달라서 그림도 따로 맞춘다
+            icon.transform.localScale = Vector3.one * Mathf.Lerp(StoredIconSize / StoredSize, 1f, done);
+
+            bool front = done < 0.5f; // 떠나는 무기가 아직 앞에 있어야 하는지
+            if (front != storedInFront)
+            {
+                storedInFront = front;
+                storedCircle.transform.SetSiblingIndex(front ? weaponCircle.transform.GetSiblingIndex() : 0); // 같은 부모 안에서 번호가 클수록 앞에 그려진다. 0은 맨 뒤
+            }
+            foreach (Graphic part in fading) part.canvasRenderer.SetAlpha(done); // 글자색은 그대로 두고 투명도만 바꾼다
         }
         #endregion
 
