@@ -14,7 +14,7 @@ namespace Fishwing.UI
         [Tooltip("위로 튀는 속도. 요소마다 x와 y 사이에서 랜덤")]
         public Vector2 jumpSpeed = new Vector2(550f, 900f); // 모두 같으면 한 덩어리로 튀어서 범위로 둔다
         [Tooltip("옆으로 튀는 속도. 요소마다 x(왼쪽)와 y(오른쪽) 사이에서 랜덤")]
-        public Vector2 sideSpeed = new Vector2(-200f, 560f); // 콤보 UI가 화면 왼쪽 끝에 있어서, 오른쪽으로 더 튀어야 보인다
+        public Vector2 sideSpeed = new Vector2(30f, 600f); // 콤보 UI가 화면 왼쪽 끝에 있어서, 왼쪽으로 튀면 화면 밖으로 나가 안 보인다
         [Tooltip("도는 속도의 최대(도/초). 요소마다 방향과 빠르기가 랜덤")]
         [Min(0f)] public float spinSpeed = 300f; // 무슨 글자인지 보이면서 도는 정도
         [Tooltip("떨어지는 가속도")]
