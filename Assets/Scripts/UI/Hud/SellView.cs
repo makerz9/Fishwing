@@ -17,9 +17,10 @@ namespace Fishwing.UI
     public class SellView : MonoBehaviour
     {
         private const int Sorting = 6; // 그리는 순서. GameHud(5)보다 앞, 콤보 UI(10)와 메뉴(20)보다 뒤
-        private const float BoxHeight = 1.75f; // 플레이어 기준점에서 칸 가운데까지 높이(유닛). 머리와 팔을 가리지 않게
-        private const float BoxSize = 116f; // 테두리까지 포함한 칸 크기(1080 기준 픽셀)
-        private const float RingWidth = 9f; // 차오르는 테두리의 두께
+        private const float BoxHeight = 1.65f; // 플레이어 기준점에서 칸 가운데까지 높이(유닛). 머리와 팔을 가리지 않게
+        private const float BoxSize = 93f; // 테두리까지 포함한 칸 크기(1080 기준 픽셀)
+        private const float BoxRadius = 16f; // 칸 바깥 모서리의 둥글기. 0이면 각진 네모
+        private const float RingWidth = 7f; // 차오르는 테두리의 두께
         private const float MessageTime = 1.5f; // 메시지가 떠 있는 시간(초)
         private const int MaxCoins = 10; // 한 번에 날리는 코인 수의 한도. 비싼 생선도 화면을 덮지 않게
         private const float CoinSize = 36f; // 코인 지름(1080 기준 픽셀)
@@ -35,6 +36,7 @@ namespace Fishwing.UI
         private RectTransform follow; // 플레이어 머리 위의 자리. 칸과 메시지의 부모
         private GameObject box; // 판매 칸 전체
         private Image ring; // 차오르는 흰 테두리
+        private Texture2D ringTexture; // 테두리에 쓰려고 직접 만든 둥근 네모 그림. 사라질 때 같이 지운다
         private Image fish; // 팔려는 물고기 그림
         private Text label; // 칸 위의 "판매 +7"
         private HudPanel messageBox; // 메시지의 바탕
@@ -75,26 +77,64 @@ namespace Fishwing.UI
         #region BuildBox - 판매 칸
         /// <summary>
         /// 옅은 바탕 > 흰 테두리 > 안쪽 판 > 물고기 그림 순서로 겹쳐 만든다. Awake가 호출한다.
-        /// 테두리는 사실 칸 전체를 덮는 흰 네모다. 안쪽 판이 가운데를 가려서 가장자리만 남는다. 이유: Image의 Filled는 네모 전체를 부채꼴로 채우는 기능이라, 이렇게 가리면 선을 직접 그리지 않아도 테두리가 돌아가며 찬다.
-        /// 흰 그림(Sprite)을 만들어 넣는 이유: Image는 그림이 없으면 Filled로 바꿔도 채우기가 되지 않는다.
+        /// 테두리는 사실 칸 전체를 덮는 흰 둥근 네모다. 안쪽 판이 가운데를 가려서 가장자리만 남는다. 이유: Image의 Filled는 네모 전체를 부채꼴로 채우는 기능이라, 이렇게 가리면 선을 직접 그리지 않아도 테두리가 돌아가며 찬다.
+        /// 그림(Sprite)을 만들어 넣는 이유: Image는 그림이 없으면 Filled로 바꿔도 채우기가 되지 않고, 둥근 모서리도 그림에 있어야 나온다(RoundedSprite).
+        /// 안쪽 판의 둥글기를 테두리 두께만큼 줄이는 이유: 바깥과 똑같이 둥글면 모서리에서 테두리가 두꺼워 보인다.
         /// </summary>
         private void BuildBox()
         {
             Vector2 size = Vector2.one * BoxSize;
             RectTransform root = HudParts.NewRect("SellBox", follow, HudParts.Middle, Vector2.zero, size);
             box = root.gameObject;
-            HudParts.NewPanel("Track", root, HudParts.Middle, Vector2.zero, size, HudParts.Back, 0f); // 아직 안 찬 자리
+            HudParts.NewPanel("Track", root, HudParts.Middle, Vector2.zero, size, HudParts.Back, BoxRadius); // 아직 안 찬 자리
 
-            Texture2D white = Texture2D.whiteTexture; // Unity에 들어 있는 흰 그림
             ring = HudParts.NewImage("Ring", root, size);
-            HudParts.SetSprite(ring, Sprite.Create(white, new Rect(0f, 0f, white.width, white.height), Vector2.one * 0.5f));
+            HudParts.SetSprite(ring, RoundedSprite());
             ring.type = Image.Type.Filled;
             ring.fillMethod = Image.FillMethod.Radial360;
             ring.fillOrigin = (int)Image.Origin360.Top; // 위쪽 가운데에서 시작
 
-            HudParts.NewPanel("Inner", root, HudParts.Middle, Vector2.zero, size - Vector2.one * (RingWidth * 2f), InnerColor, 0f);
-            fish = HudParts.NewImage("Fish", root, size - Vector2.one * (RingWidth * 2f + 12f));
-            label = HudParts.NewText("Label", root, HudParts.Middle, new Vector2(0f, BoxSize * 0.5f + 26f), new Vector2(240f, 42f), 32, "");
+            HudParts.NewPanel("Inner", root, HudParts.Middle, Vector2.zero, size - Vector2.one * (RingWidth * 2f), InnerColor, BoxRadius - RingWidth);
+            fish = HudParts.NewImage("Fish", root, size - Vector2.one * (RingWidth * 2f + 10f));
+            label = HudParts.NewText("Label", root, HudParts.Middle, new Vector2(0f, BoxSize * 0.5f + 22f), new Vector2(240f, 36f), 28, "");
+        }
+        #endregion
+
+        #region RoundedSprite - 둥근 네모 그림 만들기
+        /// <summary>
+        /// 모서리가 둥근 흰 네모 그림을 만든다. BuildBox가 테두리에 쓴다.
+        /// 다른 칸에 쓰는 HudPanel로 하지 않는 이유: HudPanel은 둥글게 그릴 수 있지만 돌아가며 채우는 기능(Filled)이 없다. 그건 Image에만 있다.
+        /// 점마다 모서리 원의 중심까지 거리를 재서 반지름보다 멀면 투명하게 한다. 경계의 한 픽셀은 반쯤 투명하게 해서 계단처럼 보이지 않게 한다.
+        /// </summary>
+        private Sprite RoundedSprite()
+        {
+            const int pixels = 256; // 그림 한 변의 픽셀 수. 칸보다 커야 4K 화면에서도 흐리지 않다
+            float radius = BoxRadius / BoxSize * pixels; // 그림 안에서의 둥글기. HudPanel로 그린 바탕과 모양이 겹치게 같은 비율로
+            float straight = pixels * 0.5f - radius; // 가운데에서 모서리 원의 중심까지 거리
+            var colors = new Color32[pixels * pixels]; // 점마다의 색. 한꺼번에 넣어야 빠르다
+            for (int y = 0; y < pixels; y++)
+            {
+                for (int x = 0; x < pixels; x++)
+                {
+                    float dx = Mathf.Max(0f, Mathf.Abs(x + 0.5f - pixels * 0.5f) - straight); // 모서리 원의 중심에서 옆으로 벗어난 거리. 곧은 변에서는 0
+                    float dy = Mathf.Max(0f, Mathf.Abs(y + 0.5f - pixels * 0.5f) - straight); // 위아래로 벗어난 거리
+                    float inside = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f); // 1이면 안쪽, 0이면 바깥쪽
+                    colors[y * pixels + x] = new Color32(255, 255, 255, (byte)(inside * 255f));
+                }
+            }
+            ringTexture = new Texture2D(pixels, pixels, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp }; // Clamp: 반대쪽 가장자리 색이 번져 들어오지 않게
+            ringTexture.SetPixels32(colors);
+            ringTexture.Apply();
+            return Sprite.Create(ringTexture, new Rect(0f, 0f, pixels, pixels), Vector2.one * 0.5f);
+        }
+
+        /// <summary>
+        /// 만든 그림을 지운다. Unity가 이 화면이 사라질 때 호출한다. 이유: 코드로 만든 그림은 오브젝트가 사라져도 메모리에 남아서, 다시 시작할 때마다 쌓인다.
+        /// </summary>
+        private void OnDestroy()
+        {
+            if (ring != null) Destroy(ring.sprite);
+            Destroy(ringTexture);
         }
         #endregion
 
