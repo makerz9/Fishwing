@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Fishwing.Economy
 {
     /// <summary>
-    /// 플레이어의 지갑. 재화(골드)를 세고, 화면 오른쪽 위에 보여 준다.
+    /// 플레이어의 지갑. 재화(골드)를 센다. 화면에는 GameHud가 왼쪽 위에 보여 준다.
     /// - 버는 곳: 적(EnemyBase)이 쓰러질 때 EarnFromKill, 상점(Shop)에서 물고기를 팔 때 Earn.
     /// - 쓰는 곳: 상점(Shop)이 TrySpend로 쓴다. 상점은 지금 빼 두어서(#55) 골드는 모이기만 한다.
     /// 플레이어에 붙인다. 없으면 PlayerCharacter가 시작할 때 붙인다. 씬을 다시 시작하면 처음 골드로 돌아간다.
@@ -20,7 +20,6 @@ namespace Fishwing.Economy
         [SerializeField, Range(0f, 2f)] private float killRatio = 0.5f; // 물고기마다 보상을 따로 적지 않고 표의 가격 하나로 정하려고
 
         private static readonly Color GoldColor = new Color(1f, 0.82f, 0.2f); // 골드 글자 색
-        private GUIStyle style; // 글자 모양. 매번 새로 만들지 않으려고 보관한다
 
         public int Gold { get; private set; } // 지금 가진 골드. Earn과 TrySpend로만 바뀐다
 
@@ -67,23 +66,6 @@ namespace Fishwing.Economy
             if (amount < 0 || Gold < amount) return false;
             Gold -= amount;
             return true;
-        }
-        #endregion
-
-        #region OnGUI - 골드 표시
-        /// <summary>
-        /// 화면 오른쪽 위에 지금 골드를 적는다. Unity가 호출한다.
-        /// 이유: 정식 UI를 만들기 전이라 다른 표시처럼 OnGUI로 그린다. 왼쪽 위는 스킬 안내, 왼쪽 아래는 체력 막대가 쓴다.
-        /// </summary>
-        private void OnGUI()
-        {
-            if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperRight, fontStyle = FontStyle.Bold };
-            style.fontSize = Mathf.Max(14, Screen.height / 30);
-            var rect = new Rect(0f, 12f, Screen.width - 16f, style.fontSize * 1.6f); // 오른쪽 끝에 맞춘 한 줄
-            style.normal.textColor = Color.black; // 하늘 배경에서도 읽히게 그림자를 먼저 그린다
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), $"골드 {Gold}", style);
-            style.normal.textColor = GoldColor;
-            GUI.Label(rect, $"골드 {Gold}", style);
         }
         #endregion
     }

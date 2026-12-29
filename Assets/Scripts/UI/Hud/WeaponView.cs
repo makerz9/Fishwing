@@ -1,0 +1,84 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Fishwing.UI
+{
+    /// <summary>
+    /// 화면 오른쪽 아래의 무기 표시: 든 물고기의 그림과 이름, 둘레의 내구도 게이지, 그 뒤에 겹쳐 놓은 쟁여둔 생선 칸.
+    /// GameHud가 만들고(Create) 든 물고기의 값을 넣는다(Show). 쟁여두기 기능은 아직 없어서 칸은 비어 있고, 기능이 생기면 SetStored로 그림을 넣는다.
+    /// </summary>
+    public class WeaponView : MonoBehaviour
+    {
+        private const float Circle = 128f; // 동그라미 지름. 바꾸면 HudArc의 Radius도 맞춰야 한다
+        private const float IconSize = 100f; // 물고기 그림이 들어갈 크기
+        private static readonly Vector2 WeaponPlace = new Vector2(-161f, 154f); // 화면 오른쪽 아래에서 무기 동그라미 가운데까지
+        private static readonly Vector2 StoredPlace = new Vector2(-75f, 207f); // 쟁여둔 생선 동그라미 가운데까지. 무기의 오른쪽 위 뒤
+
+        private Image icon; // 든 물고기 그림
+        private Text emptyText; // 그림이 없을 때 보여 줄 글자
+        private Text title; // 무기 이름
+        private HudArc arc; // 내구도 게이지
+        private Text wear; // 내구도 숫자
+        private Image storedIcon; // 쟁여둔 생선 그림
+        private Text storedEmpty; // 쟁여둔 생선이 없을 때 글자
+        private string shownTitle; // 지금 보이는 이름
+        private int shownWear = -1; // 지금 보이는 내구도 숫자
+
+        #region Create - 무기 표시 만들기
+        /// <summary>
+        /// 쟁여둔 생선, 내구도 게이지, 무기 동그라미, 글자 순서로 만든다. GameHud가 한 번 호출한다.
+        /// 순서가 중요한 이유: UI는 나중에 만든 것이 앞에 그려진다. 쟁여둔 생선이 무기 뒤로 가야 어느 쪽을 들고 있는지 구분된다.
+        /// </summary>
+        public static WeaponView Create(Transform parent)
+        {
+            Vector2 size = Vector2.one * Circle;
+            HudPanel stored = HudParts.NewPanel("StoredFish", parent, HudParts.BottomRight, StoredPlace, size * 0.92f, HudParts.Back, Circle);
+            RectTransform arcPlace = HudParts.NewRect("Durability", parent, HudParts.BottomRight, WeaponPlace, size);
+            HudPanel weapon = HudParts.NewPanel("Weapon", parent, HudParts.BottomRight, WeaponPlace, size, new Color(0.2f, 0.3f, 0.55f), Circle);
+
+            WeaponView view = weapon.gameObject.AddComponent<WeaponView>();
+            view.arc = arcPlace.gameObject.AddComponent<HudArc>();
+            view.arc.raycastTarget = false;
+            view.storedIcon = HudParts.NewImage("Icon", stored.transform, Vector2.one * IconSize * 0.8f);
+            view.storedEmpty = HudParts.NewText("Empty", stored.transform, HudParts.Middle, new Vector2(12f, 14f), new Vector2(80f, 28f), 20, "빈 칸"); // 무기에 가리지 않게 오른쪽 위로
+            view.icon = HudParts.NewImage("Icon", weapon.transform, Vector2.one * IconSize);
+            view.emptyText = HudParts.NewText("Empty", weapon.transform, HudParts.Middle, Vector2.zero, new Vector2(100f, 34f), 26, "");
+            view.title = HudParts.NewText("WeaponName", parent, HudParts.BottomRight, new Vector2(-198f, 238f), new Vector2(112f, 34f), 28, "");
+            view.wear = HudParts.NewText("DurabilityText", parent, HudParts.BottomRight, new Vector2(-161f, 38f), new Vector2(230f, 30f), 24, "");
+            return view;
+        }
+        #endregion
+
+        #region Show - 든 물고기 보여 주기
+        /// <summary>
+        /// 무기 이름과 그림, 남은 내구도를 보여 준다. 물고기를 들지 않았으면 weaponName에 null을 넣는다. max가 0이면 닳지 않는 무기라 게이지를 숨긴다. GameHud가 매 프레임 호출한다.
+        /// </summary>
+        public void Show(string weaponName, Sprite sprite, float durability, float max)
+        {
+            bool held = weaponName != null; // 물고기를 들고 있는지
+            if (icon.sprite != sprite || shownTitle != (weaponName ?? ""))
+            {
+                shownTitle = weaponName ?? "";
+                title.text = shownTitle;
+                emptyText.text = HudParts.SetSprite(icon, sprite) ? "" : held ? "생선" : "빈 찌";
+            }
+            bool wears = held && max > 0f; // 내구도를 보여 줄지
+            arc.enabled = wears;
+            wear.enabled = wears;
+            if (!wears) return;
+            arc.Ratio = durability / max;
+            int now = Mathf.CeilToInt(durability) * 100000 + Mathf.CeilToInt(max); // 두 숫자를 하나로 묶어 바뀌었는지 한 번에 비교한다
+            if (now == shownWear) return;
+            shownWear = now;
+            wear.text = $"내구도 {Mathf.CeilToInt(durability)}/{Mathf.CeilToInt(max)}";
+        }
+        #endregion
+
+        #region SetStored - 쟁여둔 생선 보여 주기
+        /// <summary>
+        /// 쟁여둔 생선의 그림을 넣는다. null이면 "빈 칸"으로 돌아간다. 쟁여두기 기능이 생기면 GameHud.SetStoredFish를 거쳐 호출된다.
+        /// </summary>
+        public void SetStored(Sprite sprite) => storedEmpty.enabled = !HudParts.SetSprite(storedIcon, sprite);
+        #endregion
+    }
+}

@@ -1,6 +1,7 @@
 using Fishwing.CameraSystem;
 using Fishwing.Character;
 using Fishwing.Combat;
+using Fishwing.Core;
 using Fishwing.Data;
 using Fishwing.GameFlow;
 using Fishwing.Player;
@@ -69,9 +70,6 @@ namespace Fishwing.Weapon
         [SerializeField, Min(0f)] private float wearFlat = 5f; // 비율만 있으면 모든 물고기의 횟수가 같아진다. 고정값이 있어야 hp가 큰 물고기를 더 오래 쓴다
         [SerializeField] private Color breakColor = new Color(1f, 0.4f, 0.3f); // 부서질 때 터지는 색
 
-        [Header("화면 표시")]
-        [SerializeField] private bool showLabel = true; // 왼쪽 위에 지금 상태를 보여줄지
-
         private const float TugReturn = 5f; // 끌려온 물고기가 제자리로 돌아가는 빠르기(1/초)
         private const float BreakSize = 0.65f; // 부서질 때 퍼지는 원의 반지름이 물고기 길이의 몇 배인지. 0.5면 몸길이에 딱 맞고, 조금 커야 터져 나가 보인다
         private const float BreakStrength = 1f; // 부서질 때 멈칫하고 흔들리는 세기. 가장 세게 때렸을 때와 같다
@@ -110,6 +108,7 @@ namespace Fishwing.Weapon
         public bool IsBusy => IsFighting || (slots != null && slots.IsActive); // 힘겨루기나 스킬 도중인지. 이때는 물고기를 바꿀 수 없다
         public FishWeaponData HeldData => HasFish && wearsOut ? fish.WeaponData : null; // 든 물고기의 표. 들지 않았으면 null. 상점이 수리와 판매 가격을 정할 때 읽는다
         public string HeldName => HasFish ? fish.DisplayName : ""; // 든 물고기의 한글 이름
+        public string HeldTitle => HeldName + (traits != null ? traits.Status : ""); // 이름과 능력 상태(복어의 부푼 단계). GameHud가 무기 이름으로 쓴다
         public float Durability => durability; // 든 물고기에 남은 내구도
 
         public event System.Action<IFishable> Caught; // 물고기를 낚아 무기로 들었다고 알림. FirstCatchReveal이 첫 획득 화면을 띄운다
@@ -498,27 +497,14 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region OnGUI - QTE와 상태 안내
+        #region OnGUI - QTE
         /// <summary>
-        /// 힘겨루기 중이면 이번 QTE를 그린다. 아니면 왼쪽 위(스킬 안내 아래)에 지금 상태를 적는다. Unity가 호출한다.
-        /// 이유: UI를 만들기 전에 시험하는 용도라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 그린다.
+        /// 힘겨루기 중이면 이번 QTE를 그린다. Unity가 호출한다. 든 물고기와 내구도는 GameHud가 보여 준다.
+        /// 이유: OnGUI는 Canvas로 만든 UI보다 앞에 그려져서, 화면 끝에서 낚아도 QTE가 다른 UI에 가리지 않는다.
         /// </summary>
         private void OnGUI()
         {
-            float unit = Screen.height / 1080f; // 해상도에 맞춘 배율
-            if (state == State.Fighting)
-            {
-                DrawQte(unit);
-                return;
-            }
-            if (!showLabel) return;
-            var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45) };
-            style.normal.textColor = Color.black;
-            string text = state == State.Holding
-                ? $"물고기 무기: {fish?.DisplayName}" + (wearsOut ? $"  내구도 {durability:0.#}/{fish?.WeaponData.MaxHp:0.#}" : "") + (traits != null ? traits.Status : "") + (releaseWithInteract ? "  (F로 놓기)" : "")
-                : "빈 찌: 휘둘러서 적을 맞히면 낚시" + (emptyCanAttack ? "" : "  (스킬 없음)");
-            float top = slots != null && slots.enabled ? style.fontSize * 4.2f : 0f; // 스킬 안내가 보이면 그 아래에
-            GUI.Label(new Rect(16f, 12f + top, Screen.width, style.fontSize * 1.6f), text, style);
+            if (state == State.Fighting && !GamePause.IsPaused) DrawQte(Screen.height / 1080f); // 해상도에 맞춘 배율. 메뉴를 열면 메뉴 위에 겹치지 않게 숨긴다
         }
 
         /// <summary>

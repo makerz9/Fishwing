@@ -25,7 +25,6 @@ namespace Fishwing.Weapon
         [Header("시험용")]
         [Tooltip("플레이 중 Z/X로 바꿔 볼 스킬 목록")]
         [SerializeField] private MaceSkill[] swapList = new MaceSkill[0]; // 씬을 고치지 않고 조합을 비교하려고
-        [SerializeField] private bool showLabel = true; // 화면 왼쪽 위에 지금 칸에 든 스킬과 줄 길이를 보여줄지
 
         private const float FullSpeedReach = 4.7f; // 찌가 도는 반경(낚싯대 끝까지 + 줄)이 이보다 길면 그만큼 스킬이 느려진다(유닛). 스킬 시간을 이 반경에서 맞췄다
         private const float InputMemory = 0.2f; // 다른 스킬 중에 누른 클릭을 기억하는 시간(초). 이어서 쓸 때 씹히지 않게
@@ -44,6 +43,24 @@ namespace Fishwing.Weapon
 
         public MaceSkill Current => current; // 지금 쓰는 스킬. 없으면 null. ComboCounter가 어떤 공격으로 맞혔는지 볼 때 읽는다
         public bool IsActive => current != null; // 스킬을 쓰는 중인지. 나중에 낚시가 끼어들지 않게 할 때 읽을 예정
+
+        #region SkillAt / CooldownRatio - 화면에 보여 줄 값
+        /// <summary>
+        /// slot번 칸(0 = 좌클릭, 1 = 우클릭)에 든 스킬. 비어 있으면 null. GameHud가 스킬 칸을 그릴 때 읽는다.
+        /// </summary>
+        public MaceSkill SkillAt(int slot) => slot == 0 ? leftSkill : rightSkill;
+
+        /// <summary>
+        /// slot번 칸이 다시 쓸 수 있을 때까지 남은 비율. 1 = 쓰는 중이거나 막 끝남, 0 = 쓸 수 있음. GameHud가 가림막 높이로 쓴다.
+        /// </summary>
+        public float CooldownRatio(int slot)
+        {
+            MaceSkill skill = SkillAt(slot);
+            if (skill == null) return 0f;
+            if (current != null && currentSlot == slot) return 1f;
+            return skill.Cooldown > 0f ? Mathf.Clamp01(cooldownLeft[slot] / skill.Cooldown) : 0f;
+        }
+        #endregion
 
         #region Awake - 컴포넌트 찾기
         /// <summary>
@@ -240,22 +257,6 @@ namespace Fishwing.Weapon
                 else rightSkill = next;
                 return;
             }
-        }
-        #endregion
-
-        #region OnGUI - 지금 스킬 안내
-        /// <summary>
-        /// 화면 왼쪽 위에 두 칸의 스킬 이름과 바꾸는 키, 지금 줄 길이와 속도 보정을 보여준다. showLabel이 켜져 있을 때 Unity가 호출한다.
-        /// 이유: 스킬 UI를 만들기 전에 시험하는 용도라, 씬에 아무것도 추가하지 않아도 되는 OnGUI로 간단히 그린다.
-        /// </summary>
-        private void OnGUI()
-        {
-            if (!showLabel) return;
-            var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45) }; // 해상도에 맞춘 글자 크기
-            style.normal.textColor = Color.black; // 배경이 밝은 하늘색이라 검정이 잘 보인다
-            string left = leftSkill != null ? $"{leftSkill.DisplayName} (SP {leftSkill.SpCost:0})" : "순간 가속"; // 1번 칸 이름
-            string right = rightSkill != null ? $"{rightSkill.DisplayName} (SP {rightSkill.SpCost:0})" : "빠른 스윙"; // 2번 칸 이름
-            GUI.Label(new Rect(16f, 12f, Screen.width, style.fontSize * 5f), $"좌클릭: {left}  (Z로 바꾸기)\n우클릭: {right}  (X로 바꾸기)\n줄 길이: {line.RopeLength:F1}  (스크롤로 조절, 속도 보정 {hitter.LengthSpeedBonus * 100f:0}%)", style);
         }
         #endregion
     }

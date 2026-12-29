@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace Fishwing.Player
@@ -38,14 +39,17 @@ namespace Fishwing.Player
         /// <summary>점프 키를 누르고 있는 중인지</summary>
         public bool JumpHeld => jump != null && !MoveLocked && jump.IsPressed(); // 점프 높이 조절용. PlayerController2D가 읽는다
 
+        /// <summary>마우스가 메뉴 버튼처럼 클릭을 받는 UI 위에 있는지</summary>
+        private static bool OnButton => EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(); // 메뉴를 누르는 클릭으로 스킬이 나가지 않게
+
         /// <summary>빠른 스윙 버튼(우클릭)을 누르고 있는지</summary>
-        public bool PowerSwingHeld => powerSwing != null && powerSwing.IsPressed(); // PlayerArmAim이 팔/추 속도를 올릴지 정할 때 읽는다
+        public bool PowerSwingHeld => powerSwing != null && !OnButton && powerSwing.IsPressed(); // PlayerArmAim이 팔/추 속도를 올릴지 정할 때 읽는다
 
         /// <summary>순간 가속 버튼(좌클릭)을 이번 프레임에 눌렀는지</summary>
-        public bool SwingBurstPressed => swingBurst != null && swingBurst.WasPressedThisFrame(); // PlayerArmAim이 순간 가속을 시작할 때 읽는다
+        public bool SwingBurstPressed => swingBurst != null && !OnButton && swingBurst.WasPressedThisFrame(); // PlayerArmAim이 순간 가속을 시작할 때 읽는다
 
         /// <summary>순간 가속 버튼(좌클릭)을 누르고 있는지</summary>
-        public bool SwingBurstHeld => swingBurst != null && swingBurst.IsPressed(); // 꾹 누르면 반복해서 터지게 PlayerArmAim이 읽는다
+        public bool SwingBurstHeld => swingBurst != null && !OnButton && swingBurst.IsPressed(); // 꾹 누르면 반복해서 터지게 PlayerArmAim이 읽는다
 
         /// <summary>마우스의 화면 좌표(픽셀)</summary>
         public Vector2 AimScreenPosition => aim != null ? aim.ReadValue<Vector2>() : Vector2.zero; // 팔 조준용. PlayerArmAim이 월드 좌표로 바꿔 쓴다
