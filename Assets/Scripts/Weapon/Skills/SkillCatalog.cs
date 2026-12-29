@@ -9,12 +9,12 @@ namespace Fishwing.Weapon
     [CreateAssetMenu(menuName = "Fishwing/스킬/스킬 목록", fileName = "SkillCatalog")]
     public class SkillCatalog : ScriptableObject
     {
-        [Tooltip("창에 나오는 순서. 서점 매대와 출항 창 모두 6개까지 보인다")]
+        [Tooltip("창에 나오는 순서. 서점 매대는 6개까지, 출항 창은 스크롤로 모두 보인다")]
         [SerializeField] private MaceSkill[] skills = new MaceSkill[0]; // 서점에서 파는 것과 처음부터 가진 것을 모두 넣는다
         [Tooltip("처음에 넣어 둘 스킬. 좌클릭, 우클릭, Shift, R 순서. 비운 칸은 빈 칸으로 시작한다")]
         [SerializeField] private MaceSkill[] startSlots = new MaceSkill[4]; // 책을 하나도 사지 않아도 싸울 수 있게
 
-        public MaceSkill[] Skills => skills; // BookShop이 책을 꽂을 때, SkillBoard가 줄을 만들 때 읽는다
+        public MaceSkill[] Skills => skills; // BookShop이 책을 꽂을 때, SkillBoard가 목록을 만들 때 읽는다
         public MaceSkill[] StartSlots => startSlots; // SkillLoadout.Begin에 넘긴다
     }
 }

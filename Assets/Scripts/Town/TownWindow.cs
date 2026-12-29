@@ -43,12 +43,15 @@ namespace Fishwing.Town
         }
         #endregion
 
-        #region Build / OnOpened / PlayClose - 자식이 채우는 곳
+        #region Build / OnOpened / Back / PlayClose - 자식이 채우는 곳
         /// <summary>창의 내용을 parent 아래에 만든다. Awake가 한 번 호출한다</summary>
         protected abstract void Build(Transform parent);
 
         /// <summary>창이 보이기 직전에 호출된다. 골드처럼 열 때마다 달라지는 내용을 새로 넣는다</summary>
         protected virtual void OnOpened() { }
+
+        /// <summary>Esc를 눌렀을 때 할 일. 보통은 창을 닫는다. StageSelect가 출항 연출 중에 막으려고 바꿔 쓴다</summary>
+        protected virtual void Back() => Close();
 
         /// <summary>닫는 연출을 내고 끝나면 done을 부른다. 연출이 없는 창은 바로 닫힌다. 서점이 매대를 내릴 때 바꿔 쓴다</summary>
         protected virtual void PlayClose(System.Action done) => done();
@@ -91,7 +94,7 @@ namespace Fishwing.Town
                 return;
             }
             Keyboard keyboard = Keyboard.current; // 연결된 키보드가 없으면 null
-            if (window.activeSelf && keyboard != null && keyboard.escapeKey.wasPressedThisFrame) Close();
+            if (window.activeSelf && keyboard != null && keyboard.escapeKey.wasPressedThisFrame) Back();
         }
         #endregion
 

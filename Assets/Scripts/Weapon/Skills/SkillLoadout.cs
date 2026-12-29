@@ -69,7 +69,7 @@ namespace Fishwing.Weapon
 
         #region Assign - 칸에 넣기
         /// <summary>
-        /// slot번 칸에 스킬을 넣는다. null이면 칸을 비운다. SkillBoard가 칸을 눌렀을 때 호출한다.
+        /// slot번 칸에 스킬을 넣는다. null이면 칸을 비운다. SkillBoard가 스킬을 칸에 놓거나 뺄 때 호출한다.
         /// 이미 다른 칸에 있던 스킬이면 두 칸을 맞바꾼다. 이유: 같은 스킬이 두 칸에 들어가면 한 칸을 버리는 셈이고, 그냥 옮기면 원래 있던 스킬이 말없이 빠진다.
         /// </summary>
         public static void Assign(int slot, MaceSkill skill)
