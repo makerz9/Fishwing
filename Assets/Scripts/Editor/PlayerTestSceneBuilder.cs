@@ -205,7 +205,7 @@ namespace Fishwing.EditorTools
                 MaceSkill slam = LoadSkill("Slam"), stab = LoadSkill("Stab"), sweep = LoadSkill("Sweep");
                 so.FindProperty("leftSkill").objectReferenceValue = slam;
                 so.FindProperty("rightSkill").objectReferenceValue = stab;
-                var list = so.FindProperty("swapList"); // Z/X로 바꿔 볼 목록
+                var list = so.FindProperty("swapList"); // Allow Swap을 켰을 때 Z/X로 바꿔 볼 목록
                 list.arraySize = 3;
                 list.GetArrayElementAtIndex(0).objectReferenceValue = slam;
                 list.GetArrayElementAtIndex(1).objectReferenceValue = stab;

@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Fishwing.Weapon
+{
+    /// <summary>
+    /// 배운 액티브 스킬과, 네 칸(좌클릭, 우클릭, Shift, R)에 넣은 스킬을 기억하는 곳.
+    /// - 적는 곳: 마을의 서점(BookShop)이 배운 스킬을, 출항 창(StageSelect)의 SkillBoard가 칸을 바꾼다.
+    /// - 읽는 곳: 전투 씬의 MaceSkillSlots가 시작할 때 한 번 복사해 간다. 그래서 전투 중에는 바뀌지 않는다.
+    /// static인 이유: 씬이 바뀌면 씬 안의 오브젝트는 모두 사라지지만 static 값은 남아서, 마을에서 고른 것을 전투로 넘길 수 있다(RunRecord와 같은 방식).
+    /// 게임을 끄면 처음으로 돌아간다. 저장 기능이 생기면 여기에 붙인다.
+    /// </summary>
+    public static class SkillLoadout
+    {
+        public static readonly string[] KeyNames = { "좌클릭", "우클릭", "Shift", "R" }; // 칸 번호 순서의 키 이름. GameHud와 SkillBoard가 같은 이름을 쓰게 한곳에 둔다
+        public const int ShiftSlot = 2; // Shift 칸의 번호. 달리기와 키가 겹쳐서 따로 확인할 때 쓴다
+
+        private static readonly HashSet<MaceSkill> learned = new HashSet<MaceSkill>(); // 책을 사서 배운 스킬
+        private static readonly MaceSkill[] slots = new MaceSkill[KeyNames.Length]; // 칸마다 넣은 스킬. 빈 칸은 null
+        private static bool started; // 처음 스킬을 넣었는지. 다시 넣으면 플레이어가 고른 것이 지워진다
+
+        #region Reset - 플레이 시작할 때 비우기
+        /// <summary>
+        /// 플레이를 시작할 때 지난 플레이의 값을 지운다. Unity가 첫 씬을 읽기 전에 호출한다.
+        /// 이유: static 값은 에디터 설정에 따라 플레이를 멈췄다 다시 시작해도 남아 있을 수 있다(GamePause와 같은 이유).
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset()
+        {
+            learned.Clear();
+            System.Array.Clear(slots, 0, slots.Length);
+            started = false;
+        }
+        #endregion
+
+        #region Begin - 처음 가진 스킬 넣기
+        /// <summary>
+        /// 아직 아무것도 정해지지 않았으면 처음 스킬을 칸에 넣는다. 두 번째부터는 아무 일도 하지 않는다.
+        /// 마을 창(SkillCatalog의 Start Slots)과 전투 씬(MaceSkillSlots의 Inspector 칸)이 모두 부른다.
+        /// 이유: 마을에서 시작하든 전투 씬만 바로 플레이하든 먼저 열린 쪽의 값으로 시작할 수 있다.
+        /// </summary>
+        public static void Begin(IReadOnlyList<MaceSkill> first)
+        {
+            if (started) return;
+            started = true;
+            for (int i = 0; i < slots.Length && i < first.Count; i++) slots[i] = first[i];
+        }
+        #endregion
+
+        #region IsLearned / Learn - 배운 스킬
+        /// <summary>
+        /// 배운 스킬인지. 가격이 0인 스킬은 처음부터 배운 것으로 본다. BookShop이 팔지, SkillBoard가 목록에 보여 줄지 정할 때 호출한다.
+        /// </summary>
+        public static bool IsLearned(MaceSkill skill) => skill.Price <= 0 || learned.Contains(skill);
+
+        /// <summary>
+        /// 스킬을 배운 것으로 적는다. 골드는 부르는 쪽(BookShop)이 먼저 쓴다.
+        /// </summary>
+        public static void Learn(MaceSkill skill) => learned.Add(skill);
+        #endregion
+
+        #region SkillAt / SlotOf - 칸 읽기
+        /// <summary>slot번 칸의 스킬. 비어 있으면 null</summary>
+        public static MaceSkill SkillAt(int slot) => slots[slot];
+
+        /// <summary>이 스킬이 든 칸의 번호. 넣지 않았으면 -1</summary>
+        public static int SlotOf(MaceSkill skill) => System.Array.IndexOf(slots, skill);
+        #endregion
+
+        #region Assign - 칸에 넣기
+        /// <summary>
+        /// slot번 칸에 스킬을 넣는다. null이면 칸을 비운다. SkillBoard가 칸을 눌렀을 때 호출한다.
+        /// 이미 다른 칸에 있던 스킬이면 두 칸을 맞바꾼다. 이유: 같은 스킬이 두 칸에 들어가면 한 칸을 버리는 셈이고, 그냥 옮기면 원래 있던 스킬이 말없이 빠진다.
+        /// </summary>
+        public static void Assign(int slot, MaceSkill skill)
+        {
+            int from = skill != null ? SlotOf(skill) : -1; // 이 스킬이 원래 있던 칸
+            if (from >= 0) slots[from] = slots[slot];
+            slots[slot] = skill;
+        }
+        #endregion
+    }
+}

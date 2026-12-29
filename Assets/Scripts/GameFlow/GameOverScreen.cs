@@ -1,4 +1,5 @@
 using System.Text;
+using Fishwing.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -7,7 +8,7 @@ using UnityEngine.UI;
 namespace Fishwing.GameFlow
 {
     /// <summary>
-    /// 게임오버 화면. RunRecord에 적힌 이번 판의 기록(죽은 이유, 잡은 적, 플레이 시간 등)을 보여 주고, 버튼이나 R/Enter로 다시 시작한다.
+    /// 게임오버 화면. RunRecord에 적힌 이번 판의 기록(죽은 이유, 잡은 적, 플레이 시간 등)을 보여 주고, 버튼이나 R/Enter로 다시 시작하거나 마을로 돌아간다.
     /// GameOver 씬의 Canvas에 붙어 있다. 플레이어가 죽으면 PlayerCharacter가 이 씬을 연다.
     /// 글자와 그림의 자리, 크기, 색은 씬에서 바꾼다. 여기서는 내용만 채운다. 이유: 디자인을 바꿀 때 코드를 건드리지 않아도 된다.
     /// TextMeshPro 대신 기본 Text를 쓴 이유: TextMeshPro는 한글 폰트 에셋을 따로 만들어야 글자가 나오는데 아직 폰트를 정하지 않았다.
@@ -51,6 +52,7 @@ namespace Fishwing.GameFlow
             group.alpha = 0f;
             group.interactable = false;
             restartButton.onClick.AddListener(Restart);
+            AddTownButton();
             ShowCause();
             ShowStats();
             ShowKills();
@@ -153,6 +155,25 @@ namespace Fishwing.GameFlow
                 slot.GetComponentInChildren<Text>().text = $"{kill.Name} x{kill.Count}";
             }
             killTitle.text = total > 0 ? $"잡은 적 {total}마리" : "잡은 적 없음";
+        }
+        #endregion
+
+        #region AddTownButton - 마을로 버튼 만들기
+        /// <summary>
+        /// 다시 시작 버튼을 복사해 옆에 "마을로" 버튼을 놓는다. Start가 호출한다. 마을 씬이 빌드 목록에 없으면 만들지 않는다.
+        /// 복사하는 이유: 씬에서 다시 시작 버튼을 꾸미면 마을 버튼도 같은 모양이 된다. 두 버튼은 원래 자리에서 양쪽으로 비켜 선다.
+        /// </summary>
+        private void AddTownButton()
+        {
+            if (!Application.CanStreamedLevelBeLoaded(PauseMenu.TownScene)) return;
+            Button town = Instantiate(restartButton, restartButton.transform.parent); // 코드로 연결한 클릭은 복사되지 않아서 다시 시작이 함께 눌리지 않는다
+            town.name = "TownButton";
+            town.GetComponentInChildren<Text>().text = "마을로";
+            town.onClick.AddListener(() => SceneManager.LoadScene(PauseMenu.TownScene));
+            var restartPlace = (RectTransform)restartButton.transform; // 다시 시작 버튼의 자리
+            Vector2 aside = Vector2.right * (restartPlace.sizeDelta.x * 0.5f + 15f); // 가운데에서 비켜 설 거리
+            restartPlace.anchoredPosition -= aside;
+            ((RectTransform)town.transform).anchoredPosition += aside;
         }
         #endregion
 

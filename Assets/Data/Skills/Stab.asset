@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Stab
   m_EditorClassIdentifier: 
   displayName: "\uCC0C\uB974\uAE30"
+  description: "\ud718\ub450\ub974\uae30\ubcf4\ub2e4 \uba40\ub9ac \uace7\uac8c \ucc14\ub7ec\uc694."
+  price: 0
   cooldown: 0.25
   spCost: 10
   hitPower: 1.2

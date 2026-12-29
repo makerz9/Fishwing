@@ -69,6 +69,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "SkillR",
+                    "type": "Button",
+                    "id": "3b7f0c1e-58d2-4c0b-9a6e-98b00c5e0001",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "SellFish",
                     "type": "Button",
                     "id": "965d69e3-d504-41f8-8335-b205340d3650",
@@ -229,6 +238,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Skill2",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "3b7f0c1e-58d2-4c0b-9a6e-98b00c5e0002",
+                    "path": "<Keyboard>/r",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "SkillR",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

@@ -30,8 +30,8 @@ namespace Fishwing.Weapon
     }
 
     /// <summary>
-    /// 철퇴 스킬 하나의 공통 설정. 찌르기(StabSkill), 내려찍기(SlamSkill), 좌우 흔들기(SweepSkill)가 상속한다.
-    /// 에셋(ScriptableObject)이라 MaceSkillSlots의 좌클릭/우클릭 칸에 끌어다 넣어 바꿀 수 있고, 플레이 중에 고친 값도 플레이를 꺼도 남는다.
+    /// 철퇴 스킬 하나의 공통 설정. 찌르기(StabSkill), 내려찍기(SlamSkill), 좌우 흔들기(SweepSkill), 올려치기(UppercutSkill), 연속 찌르기(FlurrySkill)가 상속한다.
+    /// 에셋(ScriptableObject)이라 SkillCatalog에 넣으면 서점과 출항 창에 나오고, 플레이 중에 고친 값도 플레이를 꺼도 남는다.
     /// 여러 찌가 같은 에셋을 같이 쓰므로 진행 상태는 저장하지 않는다. 자세는 시간만으로 계산하고 상태는 MaceSkillSlots가 갖는다.
     /// </summary>
     public abstract class MaceSkill : ScriptableObject
@@ -40,6 +40,10 @@ namespace Fishwing.Weapon
         [SerializeField] private string displayName = "스킬"; // 스킬 칸에 아이콘이 없을 때 대신 보이는 이름
         [Tooltip("스킬 칸에 보일 그림. 비우면 이름이 나온다")]
         [SerializeField] private Sprite icon; // 그림이 준비되면 스킬 에셋마다 넣는다
+        [Tooltip("서점과 출항 창에 보이는 한 줄 설명")]
+        [SerializeField] private string description = ""; // 사기 전에 어떤 스킬인지 알 수 있게
+        [Tooltip("서점에서 파는 가격(골드). 0이면 처음부터 배운 스킬")]
+        [SerializeField, Min(0)] private int price = 0; // 가격을 스킬 에셋에 두어야 스킬을 만들 때 한곳에서 다 정할 수 있다
         [Tooltip("스킬이 끝난 뒤 다시 쓸 수 있을 때까지 시간(초)")]
         [SerializeField] private float cooldown = 0.3f; // 강한 스킬만 계속 쓰는 것을 막는다
         [Tooltip("쓸 때마다 드는 SP. 0이면 공짜")]
@@ -53,6 +57,8 @@ namespace Fishwing.Weapon
         [SerializeField] private Color trailColor = Color.white; // 스킬 동안의 잔상 색. 무슨 스킬인지 눈으로 구분되게
 
         public string DisplayName => displayName; // GameHud의 스킬 칸이 읽는다
+        public string Description => description; // BookShop과 SkillBoard가 읽는다
+        public int Price => price; // SkillLoadout이 처음부터 배운 스킬인지 볼 때, BookShop이 팔 때 읽는다
         public Sprite Icon => icon; // GameHud의 스킬 칸이 읽는다
         public float Cooldown => cooldown; // MaceSkillSlots가 재사용 시간을 셀 때 읽는다
         public float SpCost => spCost; // MaceSkillSlots가 스킬을 시작할 때 이만큼 SP를 쓴다

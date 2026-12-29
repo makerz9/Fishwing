@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d2829ee46de435182e079de24c1e154, type: 3}
+  m_Name: Quake
+  m_EditorClassIdentifier: 
+  displayName: "\ub300\uc9c0 \uac15\ud0c0"
+  description: "\ud06c\uac8c \uce58\ucf1c\ub4e4\uc5c8\ub2e4 \ub0b4\ub9ac\uccd0 \uc544\uc8fc \ub113\uc740 \uacf3\uc744 \ud754\ub4e4\uc5b4\uc694."
+  price: 80
+  cooldown: 3
+  spCost: 40
+  hitPower: 2
+  trailColor: {r: 1, g: 0.35, b: 0.45, a: 0.95}
+  liftTime: 0.24
+  recoverTime: 0.35
+  shockRadius: 4.2

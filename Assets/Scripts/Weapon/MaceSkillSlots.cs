@@ -5,25 +5,31 @@ using UnityEngine;
 namespace Fishwing.Weapon
 {
     /// <summary>
-    /// 찌(물고기)에 달린 스킬 두 칸. 1번 칸은 좌클릭, 2번 칸은 우클릭으로 쓰고, 꾹 누르면 준비되는 대로 반복한다.
-    /// - 칸에는 MaceSkill 에셋을 넣는다. 플레이 중에는 Z(1번 칸)와 X(2번 칸)로 바꿔 가며 비교할 수 있다.
+    /// 찌(물고기)에 달린 스킬 네 칸(좌클릭, 우클릭, Shift, R). 꾹 누르면 준비되는 대로 반복한다.
+    /// - 어떤 스킬이 들었는지는 마을에서 고른 것(SkillLoadout)을 시작할 때 복사해 온다. 전투 중에는 바꿀 수 없다.
     /// - 스킬이 정한 자세를 PlayerArmAim.DriveTo(팔)와 FishingLine.DriveWeight(찌)에 매 프레임 전달한다.
     /// - 시작할 때 스킬의 SpCost만큼 SP를 쓴다(PlayerCharacter.TrySpendSP). 모자라면 시작하지 않는다. 플레이어에 캐릭터가 없으면 공짜다.
-    /// - 칸을 비우면 그 버튼은 원래 기능(좌클릭 순간 가속, 우클릭 빠른 스윙)으로 돌아간다.
+    /// - 칸을 비우면 그 버튼은 원래 기능(좌클릭 순간 가속, 우클릭 빠른 스윙, Shift 달리기)으로 돌아간다.
     /// 플레이어가 아니라 찌에 붙인다. 나중에 물고기마다 다른 스킬을 가질 수 있게 하기 위해서다.
     /// </summary>
     [RequireComponent(typeof(FishingLine), typeof(WeightHitter))]
     [DefaultExecutionOrder(1050)] // 카메라(1000)가 움직인 뒤, 팔(1100)과 찌(1200)가 계산하기 전에 자세를 정하려고
     public class MaceSkillSlots : MonoBehaviour
     {
-        [Header("스킬 칸")]
-        [Tooltip("1번 스킬(좌클릭). 비우면 좌클릭은 순간 가속")]
+        [Header("스킬 칸 (마을을 거치지 않고 이 씬만 플레이할 때)")]
+        [Tooltip("1번 스킬(좌클릭). 비우면 좌클릭은 순간 가속. 마을에서 고른 스킬이 있으면 그쪽을 쓴다")]
         [SerializeField] private MaceSkill leftSkill; // 좌클릭으로 쓸 스킬
         [Tooltip("2번 스킬(우클릭). 비우면 우클릭은 빠른 스윙")]
         [SerializeField] private MaceSkill rightSkill; // 우클릭으로 쓸 스킬
+        [Tooltip("3번 스킬(Shift). 비우면 Shift는 달리기")]
+        [SerializeField] private MaceSkill shiftSkill; // Shift로 쓸 스킬
+        [Tooltip("4번 스킬(R)")]
+        [SerializeField] private MaceSkill rSkill; // R로 쓸 스킬
 
         [Header("시험용")]
-        [Tooltip("플레이 중 Z/X로 바꿔 볼 스킬 목록")]
+        [Tooltip("켜면 플레이 중에 Z(좌클릭 칸)와 X(우클릭 칸)로 아래 목록의 스킬을 바꿔 볼 수 있다. 배우지 않은 스킬도 나온다")]
+        [SerializeField] private bool allowSwap = false; // 켜 두면 서점에서 사지 않은 스킬도 쓸 수 있어서 평소에는 끈다
+        [Tooltip("Z/X로 바꿔 볼 스킬 목록")]
         [SerializeField] private MaceSkill[] swapList = new MaceSkill[0]; // 씬을 고치지 않고 조합을 비교하려고
 
         private const float FullSpeedReach = 4.7f; // 찌가 도는 반경(낚싯대 끝까지 + 줄)이 이보다 길면 그만큼 스킬이 느려진다(유닛). 스킬 시간을 이 반경에서 맞췄다
@@ -34,11 +40,12 @@ namespace Fishwing.Weapon
         private PlayerArmAim arm; // 팔. 자세를 전달하고 마우스 각도를 읽는다
         private PlayerCharacter character; // SP를 쓸 캐릭터. 캐릭터를 붙이지 않은 예전 씬이면 null
         private PlayerInputReader input; // 좌클릭, 우클릭, Z/X를 읽어 오는 곳
-        private readonly float[] request = new float[2]; // 칸마다 클릭을 기억하는 남은 시간(초)
-        private readonly float[] cooldownLeft = new float[2]; // 칸마다 다시 쓸 수 있을 때까지 남은 시간(초)
-        private bool waitRelease; // 켜져 있으면 좌클릭을 뗄 때까지 무시한다. IgnoreHeldClick이 켠다
+        private readonly MaceSkill[] skills = new MaceSkill[SkillLoadout.KeyNames.Length]; // 이번 전투에서 쓰는 네 칸
+        private readonly float[] request = new float[SkillLoadout.KeyNames.Length]; // 칸마다 클릭을 기억하는 남은 시간(초)
+        private readonly float[] cooldownLeft = new float[SkillLoadout.KeyNames.Length]; // 칸마다 다시 쓸 수 있을 때까지 남은 시간(초)
+        private readonly bool[] waitRelease = new bool[SkillLoadout.KeyNames.Length]; // 켜진 칸은 키를 뗄 때까지 무시한다. IgnoreHeldClick이 켠다
         private MaceSkill current; // 지금 쓰는 스킬. 없으면 null
-        private int currentSlot; // 지금 쓰는 스킬의 칸(0 = 좌, 1 = 우)
+        private int currentSlot; // 지금 쓰는 스킬의 칸 번호
         private SkillContext context; // 지금 스킬의 진행 상태
 
         public MaceSkill Current => current; // 지금 쓰는 스킬. 없으면 null. ComboCounter가 어떤 공격으로 맞혔는지 볼 때 읽는다
@@ -46,9 +53,9 @@ namespace Fishwing.Weapon
 
         #region SkillAt / CooldownRatio - 화면에 보여 줄 값
         /// <summary>
-        /// slot번 칸(0 = 좌클릭, 1 = 우클릭)에 든 스킬. 비어 있으면 null. GameHud가 스킬 칸을 그릴 때 읽는다.
+        /// slot번 칸(0 = 좌클릭, 1 = 우클릭, 2 = Shift, 3 = R)에 든 스킬. 비어 있으면 null. GameHud가 스킬 칸을 그릴 때 읽는다.
         /// </summary>
-        public MaceSkill SkillAt(int slot) => slot == 0 ? leftSkill : rightSkill;
+        public MaceSkill SkillAt(int slot) => skills[slot];
 
         /// <summary>
         /// slot번 칸이 다시 쓸 수 있을 때까지 남은 비율. 1 = 쓰는 중이거나 막 끝남, 0 = 쓸 수 있음. GameHud가 가림막 높이로 쓴다.
@@ -62,15 +69,17 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region Awake - 컴포넌트 찾기
+        #region Awake - 컴포넌트와 스킬 준비
         /// <summary>
-        /// 같은 찌에 붙은 FishingLine과 WeightHitter를 찾는다. Unity가 시작할 때 한 번 호출한다.
+        /// 같은 찌에 붙은 FishingLine과 WeightHitter를 찾고, 마을에서 고른 스킬을 네 칸에 복사한다. 마을을 거치지 않았으면 Inspector의 칸으로 시작한다. Unity가 시작할 때 한 번 호출한다.
         /// 이유: 팔과 입력은 FishingLine의 Awake가 끝나야 알 수 있어서 Start에서 따로 찾는다.
         /// </summary>
         private void Awake()
         {
             line = GetComponent<FishingLine>();
             hitter = GetComponent<WeightHitter>();
+            SkillLoadout.Begin(new[] { leftSkill, rightSkill, shiftSkill, rSkill });
+            for (int i = 0; i < skills.Length; i++) skills[i] = SkillLoadout.SkillAt(i);
         }
         #endregion
 
@@ -91,6 +100,17 @@ namespace Fishwing.Weapon
             input = arm.GetComponent<PlayerInputReader>();
             input.SkillPressed += SwapSkill;
             line.Landed += OnLanded;
+        }
+        #endregion
+
+        #region OnDisable - Shift 돌려주기
+        /// <summary>
+        /// 꺼질 때 Shift를 달리기로 돌려준다. 물고기를 놓거나 부서져 빈 찌가 되면 FishingCatch가 이 컴포넌트를 끈다.
+        /// 이유: 스킬을 쓸 수 없는 빈 찌일 때는 Shift로 달릴 수 있어야 한다. 좌클릭과 우클릭은 FishingCatch가 되돌린다.
+        /// </summary>
+        private void OnDisable()
+        {
+            if (character != null) character.RunKeyTaken = false;
         }
         #endregion
 
@@ -118,12 +138,16 @@ namespace Fishwing.Weapon
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
-            arm.LeftClickTaken = leftSkill != null;
-            arm.RightClickTaken = rightSkill != null;
+            arm.LeftClickTaken = skills[0] != null;
+            arm.RightClickTaken = skills[1] != null;
+            if (character != null) character.RunKeyTaken = skills[SkillLoadout.ShiftSlot] != null;
 
-            if (!input.SwingBurstHeld) waitRelease = false;
-            UpdateRequest(0, input.SwingBurstHeld && !waitRelease, dt);
-            UpdateRequest(1, input.PowerSwingHeld, dt);
+            for (int slot = 0; slot < skills.Length; slot++)
+            {
+                bool held = input.SkillHeld(slot); // 이 칸의 키를 누르고 있는지
+                if (!held) waitRelease[slot] = false;
+                UpdateRequest(slot, held && !waitRelease[slot], dt);
+            }
             if (current == null) TryBegin();
             if (current == null) return;
 
@@ -158,15 +182,18 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region IgnoreHeldClick - 누르고 있던 클릭 무시
+        #region IgnoreHeldClick - 누르고 있던 키 무시
         /// <summary>
-        /// 지금 누르고 있는 좌클릭은 뗄 때까지 무시하고, 기억해 둔 클릭도 지운다. 물고기를 낚아 스킬이 켜질 때 FishingCatch.Catch가 호출한다.
-        /// 이유: 물고기를 맞히려고 휘두르며 누른 좌클릭을 QTE 내내 떼지 않았으면, 낚은 순간 그대로 스킬로 이어져 SP를 써 버린다.
+        /// 지금 누르고 있는 스킬 키는 뗄 때까지 무시하고, 기억해 둔 입력도 지운다. 물고기를 낚아 스킬이 켜질 때 FishingCatch.Catch가 호출한다.
+        /// 이유: 물고기를 맞히려고 휘두르며 누른 좌클릭을 QTE 내내 떼지 않았으면, 낚은 순간 그대로 스킬로 이어져 SP를 써 버린다. Shift로 달리다가 낚았을 때도 마찬가지다.
         /// </summary>
         public void IgnoreHeldClick()
         {
-            waitRelease = true;
-            request[0] = request[1] = 0f;
+            for (int slot = 0; slot < skills.Length; slot++)
+            {
+                waitRelease[slot] = true;
+                request[slot] = 0f;
+            }
         }
         #endregion
 
@@ -189,9 +216,9 @@ namespace Fishwing.Weapon
         /// </summary>
         private void TryBegin()
         {
-            for (int slot = 0; slot < 2; slot++)
+            for (int slot = 0; slot < skills.Length; slot++)
             {
-                MaceSkill skill = slot == 0 ? leftSkill : rightSkill; // 이 칸에 든 스킬
+                MaceSkill skill = skills[slot]; // 이 칸에 든 스킬
                 if (skill == null || request[slot] <= 0f || cooldownLeft[slot] > 0f) continue;
                 if (character != null && !character.TrySpendSP(skill.SpCost)) continue; // 다른 조건을 모두 통과한 뒤에 써야 SP만 빠지는 일이 없다
                 current = skill;
@@ -242,19 +269,17 @@ namespace Fishwing.Weapon
         #region SwapSkill - 칸의 스킬 바꾸기
         /// <summary>
         /// Z를 누르면 1번 칸, X를 누르면 2번 칸을 swapList의 다음 스킬로 바꾼다. PlayerInputReader.SkillPressed에서 호출된다.
-        /// 반대쪽 칸에 이미 있는 스킬은 건너뛴다. 이유: 두 칸이 같은 스킬이면 비교하는 의미가 없다.
+        /// 시험용이라 allowSwap을 켰을 때만 되고, 여기서 바꾼 것은 다음 전투로 넘어가지 않는다. 다른 칸에 이미 있는 스킬은 건너뛴다.
         /// </summary>
         private void SwapSkill(int key)
         {
-            if (key > 1 || swapList.Length == 0) return;
-            MaceSkill other = key == 0 ? rightSkill : leftSkill; // 반대쪽 칸의 스킬
-            int index = System.Array.IndexOf(swapList, key == 0 ? leftSkill : rightSkill); // 지금 스킬의 번호. 목록에 없으면 -1
+            if (!allowSwap || key > 1 || swapList.Length == 0) return;
+            int index = System.Array.IndexOf(swapList, skills[key]); // 지금 스킬의 번호. 목록에 없으면 -1
             for (int i = 1; i <= swapList.Length; i++)
             {
                 MaceSkill next = swapList[(index + i) % swapList.Length]; // 다음 후보
-                if (next == null || next == other) continue;
-                if (key == 0) leftSkill = next;
-                else rightSkill = next;
+                if (next == null || System.Array.IndexOf(skills, next) >= 0) continue;
+                skills[key] = next;
                 return;
             }
         }
