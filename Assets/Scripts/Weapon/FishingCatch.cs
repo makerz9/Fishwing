@@ -23,6 +23,7 @@ namespace Fishwing.Weapon
     /// - 쟁여두기(SwapStored): Tab을 누르면 든 칸과 쟁여둔 칸(한 마리)을 맞바꾼다. 한 칸이나 두 칸이 비어 있어도 바뀐다. 쟁여둔 물고기는 꺼 둔 채로 남은 내구도를 그대로 지킨다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
     /// - 상점(Shop): 산 물고기는 Take로 바로 붙이고, Repair로 고치고, Release로 판다.
+    /// - 판매대(SellStand): 팔 생선의 값을 SaleData, SaleDurability로 알려 주고, TakeForSale로 줄에서 떼어 넘긴다. 든 생선이 먼저고, 빈손이면 쟁여둔 생선이다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
     /// </summary>
     [RequireComponent(typeof(FishingLine))]
@@ -117,6 +118,11 @@ namespace Fishwing.Weapon
 
         public bool HasStored => storedFish != null; // 쟁여둔 물고기가 있는지. GameHud가 읽는다
         public FishWeaponData StoredData => HasStored ? storedFish.WeaponData : null; // 쟁여둔 물고기의 표. GameHud가 그림을 보여 줄 때 읽는다
+
+        public bool SellsStored => !HasFish && HasStored; // 지금 팔면 쟁여둔 생선이 팔리는지. 든 생선이 있으면 그쪽이 먼저다
+        public FishWeaponData SaleData => HasFish ? HeldData : StoredData; // 지금 팔 생선의 표. 팔 것이 없으면 null. SellStand가 가격을 정할 때 읽는다
+        public float SaleDurability => HasFish ? durability : storedDurability; // 지금 팔 생선에 남은 내구도
+        public string SaleName => HasFish ? HeldName : HasStored ? storedFish.DisplayName : ""; // 지금 팔 생선의 한글 이름
 
         public int SwapCount { get; private set; } // 지금까지 칸을 맞바꾼 횟수. GameHud가 늘어난 것을 보고 바뀌는 연출을 낸다
 
@@ -393,6 +399,32 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region TakeForSale - 판매대에 넘기기
+        /// <summary>
+        /// 팔 생선을 찌에서 떼어 돌려준다. 든 생선이면 빈 찌가 되고, 쟁여둔 생선이면 그 칸이 빈다. 바쁘거나(IsBusy) 팔 것이 없으면 null. SellStand가 호출한다.
+        /// 여기서 없애지 않는 이유: 판매대로 날아가는 모습을 보여 줘야 한다. 받은 쪽이 옮기고 다 쓰면 없앤다.
+        /// SetParent의 두 번째 값(true)은 떼어 낸 순간의 자리, 기울기, 크기를 그대로 둔다. 쟁여둔 생선은 꺼져 있으므로 먼저 켠다.
+        /// </summary>
+        public Transform TakeForSale()
+        {
+            if (IsBusy || SaleData == null) return null;
+            Component sold = HasFish ? fishBody : storedBody; // 팔릴 생선
+            if (HasFish)
+            {
+                fish.SetSwell(0f); // 부푼 복어는 가라앉은 크기로 팔린다
+                PutDown();
+            }
+            else
+            {
+                storedFish = null;
+                storedBody = null;
+                sold.gameObject.SetActive(true);
+            }
+            sold.transform.SetParent(null, true);
+            return sold.transform;
+        }
+        #endregion
+
         #region Take - 산 물고기 들기
         /// <summary>
         /// 힘겨루기 없이 newFish를 바로 찌에 붙인다. 들고 있던 물고기는 사라진다. 상점(Shop)이 물고기를 팔 때 호출한다. body는 그 물고기의 컴포넌트다.
@@ -509,7 +541,7 @@ namespace Fishwing.Weapon
         }
 
         /// <summary>
-        /// 능력과 무기 값을 되돌리고 빈 찌 상태로 만든다. 물고기 오브젝트는 건드리지 않는다. Release(없애기)와 SwapStored(쟁여두기)가 호출한다.
+        /// 능력과 무기 값을 되돌리고 빈 찌 상태로 만든다. 물고기 오브젝트는 건드리지 않는다. Release(없애기), SwapStored(쟁여두기), TakeForSale(팔기)이 호출한다.
         /// 나눈 이유: 두 경우 모두 무기 쪽 정리는 같고, 물고기를 없애는지 꺼 두는지만 다르다.
         /// </summary>
         private void PutDown()

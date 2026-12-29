@@ -7,7 +7,7 @@ namespace Fishwing.Economy
 {
     /// <summary>
     /// 플레이어의 지갑. 재화(골드)를 센다. 화면에는 GameHud가 왼쪽 위에 보여 준다.
-    /// - 버는 곳: 적(EnemyBase)이 쓰러질 때 EarnFromKill, 상점(Shop)에서 물고기를 팔 때 Earn.
+    /// - 버는 곳: 적(EnemyBase)이 쓰러질 때 EarnFromKill, 판매대(SellStand)에서 물고기를 팔 때 Earn.
     /// - 쓰는 곳: 상점(Shop)이 TrySpend로 쓴다. 상점은 지금 빼 두어서(#55) 골드는 모이기만 한다.
     /// 플레이어에 붙인다. 없으면 PlayerCharacter가 시작할 때 붙인다. 씬을 다시 시작하면 처음 골드로 돌아간다.
     /// </summary>
@@ -46,7 +46,7 @@ namespace Fishwing.Economy
 
         #region Earn - 골드 받기
         /// <summary>
-        /// 골드를 더하고, 게임오버 화면의 "번 골드"(RunRecord)에도 적는다. EarnFromKill과 상점의 판매가 호출한다.
+        /// 골드를 더하고, 게임오버 화면의 "번 골드"(RunRecord)에도 적는다. EarnFromKill과 판매대(SellStand)가 호출한다.
         /// </summary>
         public void Earn(int amount)
         {

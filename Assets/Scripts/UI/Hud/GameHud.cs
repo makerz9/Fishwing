@@ -2,6 +2,9 @@ using Fishwing.Character;
 using Fishwing.Weapon;
 using UnityEngine;
 using UnityEngine.UI;
+#if DOTWEEN
+using DG.Tweening;
+#endif
 
 namespace Fishwing.UI
 {
@@ -19,6 +22,7 @@ namespace Fishwing.UI
         [Tooltip("코인 아이콘. 비우면 노란 동그라미에 G를 그린다")]
         [SerializeField] private Sprite coinIcon; // 그림이 준비되면 넣는 자리
 
+        public static readonly Vector2 CoinPlace = new Vector2(54f, -46f); // 화면 왼쪽 위에서 코인 아이콘 가운데까지. 판매 코인(SellView)이 여기로 날아온다
         private const int Sorting = 5; // 그리는 순서. 콤보 UI(10)와 메뉴(20)보다 뒤
 
         private PlayerCharacter player; // HP, SP, 골드, 초상화를 읽는 곳
@@ -26,6 +30,8 @@ namespace Fishwing.UI
         private MaceSkillSlots skills; // 스킬 칸과 재사용 시간을 읽는 곳
 
         private Text coinText; // 골드 숫자
+        private Transform coinMark; // 코인 아이콘. 코인이 들어올 때 튕긴다
+        private int heldGold; // 이미 받았지만 코인이 아직 날아오는 중이라 숫자에서 빼 둔 골드
         private Text questText; // 퀘스트 내용
         private Image portrait; // 캐릭터 초상화
         private Text portraitName; // 초상화가 없을 때 보여 줄 이름
@@ -76,11 +82,13 @@ namespace Fishwing.UI
             Vector2 size = Vector2.one * 56f; // 아이콘 크기
             if (coinIcon != null)
             {
-                RectTransform place = HudParts.NewRect("CoinIcon", transform, HudParts.TopLeft, new Vector2(54f, -46f), size);
+                RectTransform place = HudParts.NewRect("CoinIcon", transform, HudParts.TopLeft, CoinPlace, size);
+                coinMark = place;
                 HudParts.SetSprite(HudParts.NewImage("Icon", place, size), coinIcon);
                 return;
             }
-            HudPanel coin = HudParts.NewPanel("CoinIcon", transform, HudParts.TopLeft, new Vector2(54f, -46f), size, HudParts.Exp, 28f);
+            HudPanel coin = HudParts.NewPanel("CoinIcon", transform, HudParts.TopLeft, CoinPlace, size, HudParts.Exp, 28f);
+            coinMark = coin.transform;
             HudParts.NewText("Letter", coin.transform, HudParts.Middle, Vector2.zero, size, 32, "G");
         }
         #endregion
@@ -156,9 +164,10 @@ namespace Fishwing.UI
         private void Update()
         {
             if (player == null) return;
-            if (player.Wallet.Gold != shownGold)
+            int gold = Mathf.Max(0, player.Wallet.Gold - heldGold); // 보여 줄 골드. 코인이 아직 안 온 만큼은 뺀다
+            if (gold != shownGold)
             {
-                shownGold = player.Wallet.Gold;
+                shownGold = gold;
                 coinText.text = shownGold.ToString("N0"); // 1,234처럼 쉼표를 넣는다
             }
             hpBar.SetValue(player.CurrentHP, player.MaxHP, HudParts.Hp);
@@ -167,6 +176,26 @@ namespace Fishwing.UI
             ShowSkill(rightSlot, 1, "빠른 스윙");
             shiftSlot.Show(null, "달리기", 0f, 0f, player.CurrentSP > 0f);
             ShowWeapon();
+        }
+        #endregion
+
+        #region HoldGold / ReleaseGold - 코인이 닿을 때 숫자 올리기
+        /// <summary>
+        /// 방금 받은 골드를 숫자에서 잠시 빼 둔다. 생선을 판 순간 SellStand가 호출한다.
+        /// 이유: 골드는 지갑에 바로 들어가지만, 숫자는 날아온 코인이 닿을 때 올라야 코인이 돈으로 바뀐 것처럼 보인다.
+        /// </summary>
+        public void HoldGold(int amount) => heldGold += amount;
+
+        /// <summary>
+        /// 빼 둔 골드에서 amount만큼 숫자에 돌려주고 코인 아이콘을 튕긴다. 코인 하나가 닿을 때마다 SellStand가 호출한다.
+        /// </summary>
+        public void ReleaseGold(int amount)
+        {
+            heldGold = Mathf.Max(0, heldGold - amount);
+#if DOTWEEN
+            coinMark.DOKill(true); // 코인이 잇달아 닿아도 원래 크기에서 다시 튕겨야 점점 커지지 않는다
+            coinMark.DOPunchScale(Vector3.one * 0.25f, 0.18f, 1, 0f).SetUpdate(true).SetLink(coinMark.gameObject);
+#endif
         }
         #endregion
 
