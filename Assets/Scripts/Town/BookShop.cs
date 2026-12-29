@@ -11,6 +11,7 @@ namespace Fishwing.Town
     /// <summary>
     /// 서점 창. F를 누르면 책장 매대가 화면 아래에서 올라오고, 꽂힌 스킬북을 골라 골드로 산다. 액티브 스킬만 팔고, 패시브 스킬은 상점에서 판다.
     /// 그리는 순서는 책장(bookshelf) → 책 → 턱(bookshelffence)이다. 턱이 책보다 앞에 있어야 책 아래쪽이 가려져 매대에 꽂힌 것처럼 보인다.
+    /// 산 책은 책장에서 빠져나오고 그 자리는 품절로 비어 있다. 움직임은 BookShopMotion이 맡는다.
     /// 배운 스킬은 SkillLoadout에 적고, 네 칸에 넣는 것은 출항 창(StageSelect)에서 한다. 여닫기와 시간 멈춤은 TownWindow가 맡는다.
     /// </summary>
     public class BookShop : TownWindow
@@ -42,6 +43,12 @@ namespace Fishwing.Town
         [SerializeField, Min(0f)] private float overshoot = 1.1f; // 묵직한 가구가 툭 멈추는 느낌
         [Tooltip("고른 책이 올라오는 높이(책장 그림의 픽셀)")]
         [SerializeField] private float liftHeight = 22f; // 어느 책을 골랐는지 보이게
+
+        [Header("구매 연출")]
+        [Tooltip("산 책이 책장 가운데로 나오는 시간(초)")]
+        [SerializeField, Min(0f)] private float pullTime = 0.4f; // 길면 여러 권 살 때 답답하다
+        [Tooltip("산 책이 가운데에 머무는 시간(초)")]
+        [SerializeField, Min(0f)] private float showTime = 0.35f; // 무엇을 샀는지 알아볼 시간
 
         // 아래 숫자는 모두 책장 그림(1436 x 1095)의 픽셀이다. 왼쪽 위가 (0, 0)이라 그림판에서 잰 값을 그대로 쓸 수 있다
         private static readonly Vector2 ShelfSize = new Vector2(1436f, 1095f); // 책장 그림의 크기
@@ -157,14 +164,19 @@ namespace Fishwing.Town
 
         #region OnOpened - 매대 올리기
         /// <summary>
-        /// 고른 책을 지우고 매대를 화면 아래에서 올린다. 창이 열리기 직전에 TownWindow가 호출한다.
+        /// 고른 책을 지우고, 팔린 책은 빼 둔 채로 매대를 화면 아래에서 올린다. 창이 열리기 직전에 TownWindow가 호출한다.
         /// SetUpdate(true)를 쓰는 이유: 창이 열린 동안 게임 시간이 멈춰(timeScale 0) 있어서, 없으면 매대도 멈춰 서 올라오지 않는다.
         /// DOTween이 없으면 바로 올라온 자리에 놓는다.
         /// </summary>
         protected override void OnOpened()
         {
             picked = null;
-            foreach (Book book in books) Lift(book, 0f, true);
+            foreach (Book book in books)
+            {
+                BookShopMotion.Finish(book.Cover); // 지난번 구매 연출이 남아 있으면 끝낸다
+                book.Cover.gameObject.SetActive(!IsSold(book.Skill));
+                Lift(book, 0f, true);
+            }
             Refresh("스킬북을 골라 주세요", "액티브 스킬을 배울 수 있어요. 배운 스킬은 부두에서 출항하기 전에 칸에 넣어요.");
 #if DOTWEEN
             shelf.DOKill();
@@ -199,6 +211,7 @@ namespace Fishwing.Town
         /// </summary>
         private void Pick(Book book)
         {
+            if (IsSold(book.Skill)) return; // 빠져나오는 중인 책을 눌렀을 때
             if (picked != null) Lift(picked, 0f, false);
             picked = book;
             Lift(book, liftHeight, false);
@@ -215,7 +228,7 @@ namespace Fishwing.Town
         {
             float y = book.Home.y + height; // 옮길 높이
 #if DOTWEEN
-            book.Cover.DOKill();
+            book.Cover.DOKill(true); // 흔들리던 중이면 제자리로 돌려놓고 움직인다
             if (!instant)
             {
                 book.Cover.DOAnchorPosY(y, 0.2f).SetEase(Ease.OutBack).SetUpdate(true).SetLink(book.Cover.gameObject);
@@ -228,20 +241,43 @@ namespace Fishwing.Town
 
         #region Buy - 고른 책 사기
         /// <summary>
-        /// 고른 책의 값을 내고 스킬을 배운다. 사기 버튼이 호출한다. 골드가 모자라면 알려 주기만 한다.
+        /// 고른 책의 값을 내고 스킬을 배운 뒤, 책을 꺼내는 연출을 낸다. 사기 버튼이 호출한다. 골드가 모자라면 책과 가격표를 흔들어 알려 준다.
+        /// 연출보다 먼저 배우는 이유: 연출 도중에 Esc로 나가도 골드만 내고 스킬을 못 받는 일이 없다.
         /// </summary>
         private void Buy()
         {
             if (picked == null || SkillLoadout.IsLearned(picked.Skill)) return;
-            MaceSkill skill = picked.Skill; // 사려는 스킬
+            Book book = picked; // 사려는 책
+            MaceSkill skill = book.Skill; // 사려는 스킬
+            int before = Visitor.Wallet.Gold; // 사기 전 골드. 여기서부터 줄어드는 것을 보여 준다
             if (!Visitor.Wallet.TrySpend(skill.Price))
             {
-                Refresh(skill.DisplayName, "골드가 모자라요. 물고기를 잡거나 팔아서 모아 오세요.");
+                Refresh(skill.DisplayName, $"{skill.Price - before:N0} 골드가 모자라요. 물고기를 잡거나 팔아서 모아 오세요.");
+                BookShopMotion.Shake(book.Cover);
+                BookShopMotion.Finish(book.Tag.rectTransform); // 앞의 흔들림이 끝나며 흰색으로 되돌리므로, 빨갛게 칠하기 전에 끝낸다
+                book.Tag.color = HudParts.Danger;
+                BookShopMotion.Shake(book.Tag.rectTransform, () => book.Tag.color = Color.white);
                 return;
             }
             SkillLoadout.Learn(skill);
+            picked = null; // 팔린 책은 더 고를 수 없다
             Refresh($"{skill.DisplayName} 스킬을 배웠어요!", "부두에서 출항하기 전에 좌클릭, 우클릭, Shift, R 중 원하는 칸에 넣어 주세요.");
+            BookShopMotion.CountGold(goldText, before, Visitor.Wallet.Gold);
+            SkillBoardMotion.Punch(book.Tag.transform); // 가격표가 품절로 바뀐 것이 눈에 띄게
+            BookShopMotion.TakeOut(book.Cover, book.Home, pullTime, showTime, () => book.Cover.gameObject.SetActive(false));
         }
+        #endregion
+
+        #region IsSold / GoldText - 품절 확인, 골드 글자
+        /// <summary>
+        /// 이미 산 책인지. OnOpened, Pick, Refresh가 호출한다. 처음부터 배운 스킬(가격 0)은 산 것이 아니므로 책을 그대로 꽂아 두고 설명을 읽게 한다.
+        /// </summary>
+        private static bool IsSold(MaceSkill skill) => skill.Price > 0 && SkillLoadout.IsLearned(skill);
+
+        /// <summary>
+        /// 골드를 "1,250 골드"처럼 적는다. Refresh와 BookShopMotion.CountGold가 같은 모양으로 쓰려고 한곳에 둔다.
+        /// </summary>
+        public static string GoldText(int gold) => $"{gold:N0} 골드";
         #endregion
 
         #region Refresh - 글자 새로 넣기
@@ -253,12 +289,13 @@ namespace Fishwing.Town
             int gold = Visitor.Wallet.Gold; // 지금 가진 골드
             nameText.text = title;
             aboutText.text = about;
-            goldText.text = $"{gold:N0} 골드";
+            goldText.text = GoldText(gold);
             bool canBuy = picked != null && !SkillLoadout.IsLearned(picked.Skill); // 고른 책이 아직 안 배운 것인지
             buyButton.gameObject.SetActive(picked != null);
             buyText.text = canBuy ? $"{picked.Skill.Price} 골드로 사기" : "배운 스킬";
             buyText.color = canBuy && gold < picked.Skill.Price ? HudParts.Danger : Color.white; // 못 사면 빨갛게
-            foreach (Book book in books) book.Tag.text = SkillLoadout.IsLearned(book.Skill) ? "배움" : $"{book.Skill.Price} 골드";
+            foreach (Book book in books)
+                book.Tag.text = IsSold(book.Skill) ? "품절" : SkillLoadout.IsLearned(book.Skill) ? "배움" : $"{book.Skill.Price} 골드";
         }
         #endregion
     }
