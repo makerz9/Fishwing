@@ -49,6 +49,9 @@ namespace Fishwing.Town
         private const float ShownY = -20f; // 다 내려왔을 때 진열대 가운데의 높이
         private const float HiddenY = 1100f; // 숨어 있을 때의 높이. 진열대가 화면 위로 완전히 올라간다
         private const float PickedBorder = 6f; // 고른 카드의 테두리 두께
+        private const float IconFrameSize = 132f; // 동그란 아이콘 칸의 지름
+        private const float IconBorder = 5f; // 아이콘 칸의 등급 색 테두리 두께
+        private const float IconSize = 112f; // 아이콘 그림의 크기. 그림 둘레가 투명해서 칸에 거의 꽉 차게 넣는다
         private const float SoldAlpha = 0.35f; // 팔린 카드의 투명도
         private static readonly Vector2 BoardSize = new Vector2(1240f, 800f); // 진열대의 크기
         private static readonly Vector2 CardSize = new Vector2(250f, 340f); // 카드의 크기
@@ -56,6 +59,7 @@ namespace Fishwing.Town
         private static readonly Vector2 NpcSize = new Vector2(460f, 900f); // NPC 자리의 크기. 그림은 비율을 지키며 이 안에 들어간다
         private static readonly Color BoardColor = new Color(0.1f, 0.2f, 0.36f, 0.97f); // 진열대. 마을의 파란 상점 건물과 맞춘 남색
         private static readonly Color CardColor = new Color(0.95f, 0.93f, 0.85f); // 카드. 글자가 잘 읽히는 종이색
+        private static readonly Color IconBack = new Color(0.11f, 0.17f, 0.28f); // 아이콘 칸의 바탕. 밝은 테두리가 살아나는 남색
         private static readonly Color FlavorColor = new Color(0.72f, 0.8f, 0.92f); // 분위기 글. 효과 설명보다 흐리게 해서 구분한다
         private static readonly Color AwningBlue = new Color(0.2f, 0.5f, 0.85f); // 차양의 파란 줄
         private static readonly Color AwningWhite = new Color(0.96f, 0.97f, 1f); // 차양의 흰 줄
@@ -100,6 +104,7 @@ namespace Fishwing.Town
         /// <summary>
         /// 이름, 아이콘 칸, 등급, 가진 개수, 가격표가 있는 카드를 만든다. 누르면 고른다. Build가 아이템마다 호출한다.
         /// 아이콘이 없으면 그 자리에 능력치 이름을 적는다. 이유: 그림이 준비되기 전에도 무엇을 올려 주는 카드인지 보여야 한다.
+        /// 아이콘 칸을 어둡게 칠하는 이유: 아이템 그림은 배경 없이 등급 색 테두리만 있어서, 칸까지 등급 색이면 테두리가 묻힌다.
         /// CanvasGroup을 붙이는 이유: 팔렸을 때 카드 안의 글자와 그림을 하나씩 고치지 않고 한꺼번에 흐리게 할 수 있다.
         /// </summary>
         private Card NewCard(ItemData item, Vector2 place)
@@ -112,8 +117,9 @@ namespace Fishwing.Town
             Text title = HudParts.NewBareText("Title", root, HudParts.Middle, new Vector2(0f, 130f), new Vector2(226f, 48f), 34);
             title.text = item.DisplayName;
 
-            HudPanel frame = HudParts.NewPanel("IconFrame", root, HudParts.Middle, new Vector2(0f, 32f), Vector2.one * 128f, TierColors[(int)item.Tier], 64f); // 동그란 아이콘 칸. 등급 색으로 칠한다
-            if (!HudParts.SetSprite(HudParts.NewImage("Icon", frame.transform, Vector2.one * 96f), item.Icon))
+            HudPanel frame = HudParts.NewPanel("IconFrame", root, HudParts.Middle, new Vector2(0f, 32f), Vector2.one * IconFrameSize, IconBack, IconFrameSize * 0.5f); // 동그란 아이콘 칸
+            frame.SetStyle(IconBack, TierColors[(int)item.Tier], IconBorder, IconFrameSize * 0.5f); // 등급 색은 테두리로 보여 준다
+            if (!HudParts.SetSprite(HudParts.NewImage("Icon", frame.transform, Vector2.one * IconSize), item.Icon))
                 HudParts.NewText("Stat", frame.transform, HudParts.Middle, Vector2.zero, new Vector2(108f, 60f), 28, item.StatName);
 
             card.Owned = HudParts.NewBareText("Owned", root, HudParts.Middle, new Vector2(82f, -22f), new Vector2(70f, 40f), 32); // 아이콘 오른쪽 아래

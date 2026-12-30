@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
   id: 5005
   displayName: "\uc2e0\ubc1c\uc6a9 \uc2a4\ud504\ub9c1"
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 688f816fb8df4b1c8a1c2378d1c31b6c, type: 3}
   tier: 0
   stat: 9
   amount: 2
