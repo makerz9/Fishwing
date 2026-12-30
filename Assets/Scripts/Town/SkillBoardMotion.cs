@@ -46,7 +46,7 @@ namespace Fishwing.Town
 
         #region Fly / Finish - 끌려가는 스킬
         /// <summary>
-        /// node를 target 자리까지 time초 동안 날리고 도착하면 done을 부른다. 스킬을 칸에 놓을 때(Drop)와 목록으로 돌려보낼 때(EndDrag) SkillBoard가 호출한다.
+        /// node를 target 자리까지 time초 동안 날리고 도착하면 done을 부른다. 스킬을 칸에 놓을 때(Drop), 밀려날 때(Push), 목록으로 돌려보낼 때(EndDrag) SkillBoard가 호출한다.
         /// </summary>
         public static void Fly(Transform node, Vector3 target, float time, Action done)
         {
