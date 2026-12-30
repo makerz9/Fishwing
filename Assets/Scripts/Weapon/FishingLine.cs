@@ -605,6 +605,7 @@ namespace Fishwing.Weapon
                     Collider2D other = hits[i].collider;
                     if (other == weightCollider || (!collideWithPlayer && IsIgnored(other))) continue;
                     if (IsTarget(other)) continue;
+                    if (other.usedByEffector) continue; // 아래에서 뛰어 올라가는 발판(큰 배의 선반과 해치). 막으면 플레이어만 올라가고 찌가 밑에 걸린다
                     if (Vector2.Dot(hits[i].normal, dir) < -0.0001f) found = i; // 멀어지는 중인 면은 막지 않는다
                 }
                 if (found < 0)
@@ -779,7 +780,7 @@ namespace Fishwing.Weapon
             int count = Physics2D.CircleCast(weightPosition, HeadRadius, Vector2.down, groundFilter, hits, heldReach);
             float height = heldReach; // 찌에서 바닥까지 높이
             for (int i = 0; i < count; i++)
-                if (hits[i].collider.attachedRigidbody == null) // 물고기나 플레이어가 아니라 지형만
+                if (hits[i].collider.attachedRigidbody == null && !hits[i].collider.usedByEffector) // 물고기나 플레이어가 아니라 지형만. 찌가 지나가는 발판도 뺀다
                     height = Mathf.Min(height, Mathf.Max(0f, weightPosition.y - hits[i].centroid.y));
             float lowest = -height / heldReach; // 숙일 수 있는 가장 낮은 방향의 세로 성분
             return dir.y < lowest ? new Vector2(side * Mathf.Sqrt(1f - lowest * lowest), lowest) : dir;
@@ -796,7 +797,7 @@ namespace Fishwing.Weapon
             int count = Physics2D.CircleCast(weightPosition, radius, Facing, groundFilter, hits, Mathf.Max(0f, heldReach - radius));
             for (int i = 0; i < count; i++)
             {
-                if (hits[i].collider.attachedRigidbody == null) return true; // 물고기나 플레이어가 아니라 지형만
+                if (hits[i].collider.attachedRigidbody == null && !hits[i].collider.usedByEffector) return true; // 물고기나 플레이어가 아니라 지형만. 찌가 지나가는 발판도 뺀다
             }
             return false;
         }

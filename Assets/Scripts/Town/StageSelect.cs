@@ -1,4 +1,5 @@
 using System;
+using Fishwing.Stages;
 using Fishwing.UI;
 using Fishwing.Weapon;
 using UnityEngine;
@@ -8,7 +9,8 @@ namespace Fishwing.Town
 {
     /// <summary>
     /// 스테이지 선택 창. 부두(TownPlace)에서 F를 누르면 열리고, 스테이지를 누르면 그 씬으로 넘어간다.
-    /// 스테이지를 늘리려면 Inspector의 Stages에 한 줄을 더하고, 그 씬을 빌드 목록(Scenes In Build)에 넣는다. 코드는 고치지 않아도 된다.
+    /// 스테이지를 늘리려면 Inspector의 Stages에 한 줄을 더하고 맵 프리팹(Assets/Prefabs/Maps)을 Map에 넣는다. 코드는 고치지 않아도 된다.
+    /// 고른 맵은 StageLoader.Selected에 적어 두고, 전투 씬의 StageLoader가 읽어서 불러온다.
     /// 왼쪽에 스테이지, 오른쪽에 스킬 할당 화면(SkillBoard)이 있다. 스테이지를 누르면 출항 연출이 나온 뒤 전투 씬이 열린다. 여닫기와 시간 멈춤은 TownWindow가 맡는다.
     /// </summary>
     public class StageSelect : TownWindow
@@ -18,11 +20,12 @@ namespace Fishwing.Town
         public class Stage
         {
             public string title; // 버튼에 보일 이름
-            public string scene; // 누르면 여는 씬 이름
+            public string scene; // 누르면 여는 씬 이름. 맵이 달라도 전투 씬은 하나를 같이 쓴다
+            public StageMap map; // 그 씬에 불러올 맵 프리팹. 비우면 씬에 원래 있는 시험용 땅이 나온다
         }
 
         [Tooltip("위에서부터 버튼으로 나온다")]
-        [SerializeField] private Stage[] stages = { new Stage { title = "1. 앞바다", scene = "PlayerMovementTest" } }; // 지금은 전투 씬이 하나뿐이다
+        [SerializeField] private Stage[] stages = { new Stage { title = "1. 앞바다", scene = "PlayerMovementTest" } }; // 기본값. 실제 목록은 Town 씬의 Inspector에 있다
 
         [Tooltip("스킬 목록(Assets/02.Data/ScriptableData/Skill/Resources/SkillCatalog). 비우면 스킬 할당 없이 바로 출항한다")]
         [SerializeField] private SkillCatalog catalog; // 서점과 같은 목록을 쓴다
@@ -94,6 +97,7 @@ namespace Fishwing.Town
                 Debug.LogWarning($"'{stage.scene}' 씬이 빌드 목록에 없어 열 수 없습니다. File > Build Profiles의 Scene List에 넣어 주세요.", this);
                 return;
             }
+            StageLoader.Selected = stage.map; // 씬을 열기 전에 적어 둬야 전투 씬이 열리자마자 읽는다
             if (board != null) board.Depart(() => SceneManager.LoadScene(stage.scene));
             else SceneManager.LoadScene(stage.scene);
         }

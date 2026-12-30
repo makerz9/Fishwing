@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Fishwing.Stages;
 using UnityEngine;
 
 namespace Fishwing.Enemy
@@ -19,7 +20,7 @@ namespace Fishwing.Enemy
         [SerializeField] private float surfaceY = -4.5f;
         [Tooltip("헤엄칠 때 물 표면 아래 깊이(유닛)")]
         [SerializeField] private float swimDepth = 0.8f; // 물 그림이 반투명이라 어렴풋이 보이는 깊이
-        [Tooltip("헤엄칠 수 있는 x 범위 (최소, 최대)")]
+        [Tooltip("헤엄칠 수 있는 x 범위 (최소, 최대). 스테이지에서 고른 맵에서는 맵의 범위(StageMap)를 대신 쓴다")]
         [SerializeField] private Vector2 swimRangeX = new Vector2(-18f, 18f);
         [Tooltip("물속을 배회하는 속도(유닛/초)")]
         [SerializeField] private float wanderSpeed = 3.5f; // 느긋하게. 어디로 갈지 보이게
@@ -54,6 +55,8 @@ namespace Fishwing.Enemy
 
         private const float GroundCheck = 0.08f; // 발밑으로 이만큼까지 땅을 찾는다(유닛)
         private const float MinWander = 4f; // 배회할 때 한 번에 가는 최소 거리(유닛)
+        private const float LostDistance = 20f; // 플레이어와 이보다 멀어지면 가까이 옮긴다(유닛). 화면 가로(19.2)보다 멀어서 사라지는 것이 보이지 않는다
+        private static readonly Vector2 ReturnDistance = new Vector2(11f, 16f); // 옮길 때 플레이어와의 거리(유닛) (최소, 최대). 화면 절반(9.6)보다 멀어야 갑자기 나타나지 않는다
         private const float BottomY = -6f; // 이보다 아래로 떨어지면 물속으로 돌려보낸다(맵 바닥)
 
         private readonly List<Collider2D> terrain = new List<Collider2D>(); // 도약 중에 뚫고 지나갈 지형
@@ -71,6 +74,7 @@ namespace Fishwing.Enemy
         private float retargetLeft; // 방향을 바꾸기까지 남은 시간(초)
 
         private float SwimY => surfaceY - swimDepth;
+        private Vector2 SwimRange => StageMap.Current != null ? StageMap.Current.SwimRangeX : swimRangeX; // 맵마다 폭이 달라서 맵이 있으면 맵에 물어본다
         protected override string AttackDescription => state == State.Leap ? "물에서 튀어 올라 덮쳤습니다" : "땅에서 퍼덕이다 들이받았습니다"; // 게임오버 화면의 죽은 이유. 이 물고기는 이 두 상태에서만 플레이어를 때린다
         protected override bool CanBeHit => state == State.Leap || state == State.Ground; // 물속에서도 맞으면 위에서 휘두르기만 하면 되어 재미가 없다
 
@@ -86,7 +90,7 @@ namespace Fishwing.Enemy
             solidFilter = new ContactFilter2D { useTriggers = false };
             foreach (var c in FindObjectsByType<Collider2D>())
                 if (c.attachedRigidbody == null && !c.isTrigger) terrain.Add(c);
-            Vector2 pos = new Vector2(Mathf.Clamp(Body.position.x, swimRangeX.x, swimRangeX.y), SwimY); // 헤엄치기 시작할 자리
+            Vector2 pos = new Vector2(Mathf.Clamp(Body.position.x, SwimRange.x, SwimRange.y), SwimY); // 헤엄치기 시작할 자리
             Body.position = pos;
             transform.position = pos;
             BackToWater();
@@ -153,21 +157,46 @@ namespace Fishwing.Enemy
         /// </summary>
         private void SwimStep(float dt)
         {
+            if (StageMap.Current != null && Player != null && Mathf.Abs(Player.position.x - Body.position.x) > LostDistance)
+            {
+                ComeBack();
+                return;
+            }
             cooldown -= dt;
             retargetLeft -= dt;
+            Vector2 range = SwimRange; // 이번 틱에 쓸 범위
             if (retargetLeft <= 0f || Mathf.Abs(swimTargetX - Body.position.x) < 0.3f) // 다 왔거나 때가 되면 새 방향
             {
                 retargetLeft = Random.Range(wanderTurnTime.x, wanderTurnTime.y);
                 float x = Body.position.x;
                 float dir = Random.value < 0.5f ? -1f : 1f;
-                if (x + dir * MinWander > swimRangeX.y || x + dir * MinWander < swimRangeX.x) dir = -dir; // 벽 쪽이면 반대로
-                swimTargetX = Mathf.Clamp(x + dir * Random.Range(MinWander, MinWander * 2.5f), swimRangeX.x, swimRangeX.y); // 가까우면 제자리에서 떠는 것처럼 보인다
+                if (x + dir * MinWander > range.y || x + dir * MinWander < range.x) dir = -dir; // 벽 쪽이면 반대로
+                swimTargetX = Mathf.Clamp(x + dir * Random.Range(MinWander, MinWander * 2.5f), range.x, range.y); // 가까우면 제자리에서 떠는 것처럼 보인다
             }
             Vector2 next = Vector2.MoveTowards(Body.position, new Vector2(swimTargetX, SwimY), wanderSpeed * dt);
             if (Mathf.Abs(swimTargetX - Body.position.x) > 0.3f) Facing = swimTargetX > Body.position.x ? 1 : -1;
             Body.MovePosition(next);
             SetPose(0f);
             if (cooldown <= 0f && Player != null) Enter(State.Aim);
+        }
+        #endregion
+
+        #region ComeBack - 플레이어 근처로 옮기기
+        /// <summary>
+        /// 멀리 남겨진 물고기를 플레이어 근처의 물속으로 옮긴다. SwimStep이 플레이어와 LostDistance보다 멀어졌을 때 호출한다.
+        /// 이유: 스테이지 맵은 화면 4개만큼 넓은데 물고기는 플레이어보다 느리다. 그대로 두면 화면 밖에 마릿수만 채우고 있거나, 맵 반대편에서 엄청난 속도로 날아온다.
+        /// 맵 밖으로 나가는 쪽이면 반대쪽으로 옮긴다. 시험용 땅은 좁아서 쓰지 않는다(StageMap.Current가 null).
+        /// </summary>
+        private void ComeBack()
+        {
+            Vector2 range = SwimRange; // 맵의 물 범위
+            float offset = Random.Range(ReturnDistance.x, ReturnDistance.y) * (Random.value < 0.5f ? -1f : 1f); // 플레이어에서 떨어질 거리와 방향
+            float x = Player.position.x + offset;
+            if (x < range.x || x > range.y) x = Player.position.x - offset;
+            Vector2 pos = new Vector2(Mathf.Clamp(x, range.x, range.y), SwimY); // 새 자리
+            Body.position = pos;
+            transform.position = pos;
+            retargetLeft = 0f; // 새 자리에서 갈 곳을 다시 고른다
         }
         #endregion
 

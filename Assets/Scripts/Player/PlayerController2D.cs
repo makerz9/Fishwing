@@ -49,6 +49,7 @@ namespace Fishwing.Player
         [SerializeField] private float fallLimitY = -8f; // 물에 빠졌다고 볼 높이
 
         private Rigidbody2D rb; // 속도를 넣고 바닥을 검사할 물리 본체
+        private Collider2D body; // 몸 충돌체. 발바닥 높이를 잴 때 쓴다
         private PlayerInputReader input; // 이동/점프 입력을 읽어 오는 곳
         private PlayerStats stats; // 캐릭터 데이터를 넣는 칸. 없거나 비어 있으면 위의 Inspector 값을 쓴다
 
@@ -94,6 +95,7 @@ namespace Fishwing.Player
         private void Awake()
         {
             rb = GetComponent<Rigidbody2D>();
+            body = GetComponent<Collider2D>();
             input = GetComponent<PlayerInputReader>();
             stats = GetComponent<PlayerStats>();
 
@@ -207,6 +209,7 @@ namespace Fishwing.Player
         /// 결과는 점프 가능 여부와 가속도 선택, CameraFollow2D의 상하 스크롤 기준에 쓰인다.
         /// 이유: 충돌 이벤트 대신 콜라이더 모양 그대로 아래로 검사(Cast)해야 발판 모서리에 걸쳐 서도 착지로 인정된다.
         /// 면의 기울기도 확인해 벽을 바닥으로 착각하지 않게 한다.
+        /// 아래에서 뛰어 올라가는 발판(PlatformEffector2D)은 발이 윗면보다 위에 있을 때만 바닥으로 친다. 이유: 뚫고 올라가는 중에 멈칫하면 그 안에서 한 번 더 점프할 수 있다.
         /// </summary>
         private void UpdateGrounded(Vector2 velocity)
         {
@@ -214,9 +217,12 @@ namespace Fishwing.Player
             if (velocity.y > 0.01f) return; // 올라가는 중에는 착지 판정 안 함 (이중 점프 방지)
 
             float minNormalY = Mathf.Cos(maxGroundAngle * Mathf.Deg2Rad);
+            float feet = body.bounds.min.y; // 발바닥 높이
             int count = rb.Cast(Vector2.down, groundFilter, groundHits, groundCheckDistance);
             for (int i = 0; i < count; i++)
             {
+                Collider2D other = groundHits[i].collider; // 발밑에 있는 것
+                if (other.usedByEffector && other.bounds.max.y > feet + groundCheckDistance) continue; // 아직 발판 속이다
                 if (groundHits[i].normal.y >= minNormalY)
                 {
                     IsGrounded = true;
