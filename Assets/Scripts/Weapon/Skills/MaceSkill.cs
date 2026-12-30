@@ -33,6 +33,7 @@ namespace Fishwing.Weapon
     /// <summary>
     /// 철퇴 스킬 하나의 공통 설정. 찌르기(StabSkill), 내려찍기(SlamSkill), 좌우 흔들기(SweepSkill), 올려치기(UppercutSkill), 연속 찌르기(FlurrySkill)가 상속한다.
     /// 대쉬(DashSkill)처럼 찌를 움직이지 않고 누르는 순간 끝나는 스킬도 IsInstant를 켜서 같은 칸에 넣는다.
+    /// 달리기(RunSkill)처럼 누르고 있는 동안 이어지는 스킬은 IsHeld를 켠다. 어느 스킬이든 물고기를 들었는지와 상관없이 똑같이 나간다.
     /// 에셋(ScriptableObject)이라 SkillCatalog에 넣으면 서점과 출항 창에 나오고, 플레이 중에 고친 값도 플레이를 꺼도 남는다.
     /// 여러 찌가 같은 에셋을 같이 쓰므로 진행 상태는 저장하지 않는다. 자세는 시간만으로 계산하고 상태는 MaceSkillSlots가 갖는다.
     /// </summary>
@@ -48,7 +49,7 @@ namespace Fishwing.Weapon
         [SerializeField, Min(0)] private int price = 0; // 가격을 스킬 에셋에 두어야 스킬을 만들 때 한곳에서 다 정할 수 있다
         [Tooltip("스킬이 끝난 뒤 다시 쓸 수 있을 때까지 시간(초)")]
         [SerializeField] private float cooldown = 0.3f; // 강한 스킬만 계속 쓰는 것을 막는다
-        [Tooltip("쓸 때마다 드는 SP. 0이면 공짜")]
+        [Tooltip("쓸 때마다 드는 SP. 달리기처럼 꾹 누르는 스킬은 1초에 드는 SP. 0이면 공짜")]
         [SerializeField, Min(0f)] private float spCost = 15f; // 스킬만 계속 쓰지 않고 휘두르기와 섞어 쓰게
         [Tooltip("때리는 힘 배율. 1 = 휘두르기와 같음")]
         [SerializeField] private float hitPower = 1f; // 스킬마다 날려 보내는 세기를 다르게
@@ -70,6 +71,10 @@ namespace Fishwing.Weapon
         public Color TrailColor => trailColor; // FishingLine의 잔상 색으로 전달된다
         public abstract float StrikeStart { get; } // 준비가 끝나고 때리기 시작하는 시간(초). 이때 조준이 고정된다
         public virtual float ShockRadius => 0f; // 바닥에 박힐 때 주변을 때리는 반경(유닛). 0이면 충격파 없음
+
+        public virtual bool IsHeld => false; // 누르고 있는 동안 이어지는 스킬인지(달리기). 켜지면 MaceSkillSlots는 건너뛰고 PlayerCharacter가 처리한다
+        public string CostText => IsHeld ? $"누르는 동안 1초에 SP {spCost:0}" : $"SP {spCost:0}   재사용 {cooldown:0.##}초"; // 서점과 출항 창의 설명에 쓰는 비용. 두 창의 글이 다르지 않게 여기서 만든다
+        public bool CanAfford(float sp) => IsHeld ? sp > 0f : sp >= spCost; // 지금 SP로 쓸 수 있는지. 꾹 누르는 스킬은 조금만 남아도 쓸 수 있다. GameHud가 칸을 흐리게 할지 볼 때 읽는다
 
         public virtual bool IsInstant => false; // 누르는 순간 효과가 끝나는 스킬인지. 켜지면 MaceSkillSlots가 Evaluate 대신 Use를 부른다
 

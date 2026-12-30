@@ -216,7 +216,7 @@ namespace Fishwing.Town
             picked = book;
             Lift(book, liftHeight, false);
             MaceSkill skill = book.Skill; // 고른 스킬
-            Refresh(skill.DisplayName, $"{skill.Description}\nSP {skill.SpCost:0}   재사용 {skill.Cooldown:0.##}초");
+            Refresh(skill.DisplayName, $"{skill.Description}\n{skill.CostText}");
         }
         #endregion
 

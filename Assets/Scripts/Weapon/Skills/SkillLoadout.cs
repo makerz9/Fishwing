@@ -6,14 +6,13 @@ namespace Fishwing.Weapon
     /// <summary>
     /// 배운 액티브 스킬과, 네 칸(좌클릭, 우클릭, Shift, R)에 넣은 스킬을 기억하는 곳.
     /// - 적는 곳: 마을의 서점(BookShop)이 배운 스킬을, 출항 창(StageSelect)의 SkillBoard가 칸을 바꾼다.
-    /// - 읽는 곳: 전투 씬의 MaceSkillSlots가 시작할 때 한 번 복사해 간다. 그래서 전투 중에는 바뀌지 않는다.
+    /// - 읽는 곳: 전투 씬의 MaceSkillSlots가 시작할 때 한 번 복사해 간다. 그래서 전투 중에는 바뀌지 않는다. PlayerCharacter는 달리기를 넣은 칸을 찾을 때 읽는다.
     /// static인 이유: 씬이 바뀌면 씬 안의 오브젝트는 모두 사라지지만 static 값은 남아서, 마을에서 고른 것을 전투로 넘길 수 있다(RunRecord와 같은 방식).
     /// 게임을 끄면 처음으로 돌아간다. 저장 기능이 생기면 여기에 붙인다.
     /// </summary>
     public static class SkillLoadout
     {
         public static readonly string[] KeyNames = { "좌클릭", "우클릭", "Shift", "R" }; // 칸 번호 순서의 키 이름. GameHud와 SkillBoard가 같은 이름을 쓰게 한곳에 둔다
-        public const int ShiftSlot = 2; // Shift 칸의 번호. 달리기와 키가 겹쳐서 따로 확인할 때 쓴다
 
         private static readonly HashSet<MaceSkill> learned = new HashSet<MaceSkill>(); // 책을 사서 배운 스킬
         private static readonly MaceSkill[] slots = new MaceSkill[KeyNames.Length]; // 칸마다 넣은 스킬. 빈 칸은 null

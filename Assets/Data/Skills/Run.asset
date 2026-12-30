@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec356c8c596842f3a26549eade28d057, type: 3}
+  m_Name: Run
+  m_EditorClassIdentifier: 
+  displayName: "\ub2ec\ub9ac\uae30"
+  icon: {fileID: 21300000, guid: 56da1ee7b0d74303ab2ace0890797780, type: 3}
+  description: "\ub204\ub974\uace0 \uc788\ub294 \ub3d9\uc548 \ube60\ub974\uac8c \ub2ec\ub824\uc694. \uba48\ucdb0 \uc788\uc73c\uba74 SP\uac00 \ub4e4\uc9c0 \uc54a\uc544\uc694."
+  price: 0
+  cooldown: 0
+  spCost: 15
+  trailColor: {r: 0.62, g: 0.72, b: 0.82, a: 0.95}

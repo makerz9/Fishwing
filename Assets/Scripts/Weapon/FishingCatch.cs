@@ -13,12 +13,12 @@ namespace Fishwing.Weapon
 {
     /// <summary>
     /// 낚시. 물고기를 들고 있지 않은 찌를 휘둘러 적(IFishable)을 맞히면 QTE(힘겨루기)를 시작하고, 이기면 그 물고기가 찌에 붙어 무기가 된다.
-    /// - 빈 찌: 스킬(MaceSkillSlots)과 때리기(WeightHitter)를 끈다. 찌는 휘두를 수 있지만 낚는 도구일 뿐이다.
-    ///   휘둘러서 잔상(흰색, 주황색)이 나올 때만 낚인다. 살짝 닿거나 물고기가 와서 부딪힌 것은 무시한다.
+    /// - 빈 찌: 때리기(WeightHitter)만 끈다. 스킬(MaceSkillSlots)은 물고기를 들었을 때와 똑같이 나가고 데미지만 없다.
+    ///   휘두르거나 스킬을 써서 잔상이 나올 때만 낚인다. 살짝 닿거나 물고기가 와서 부딪힌 것은 무시한다.
     /// - 힘겨루기: 화면이 물고기 쪽으로 줌하고, 이동과 점프가 막힌다. QTE 3종(A/D 연타, 스페이스바 연타, 노트 타이밍에 스페이스바) 중 하나가 랜덤으로 나온다.
     ///   낚는 순간 물고기에 남은 체력이 많을수록 어렵다(StepOf). 그래서 먼저 때려서 약하게 만들면 낚기 쉽다.
     ///   규칙과 화면은 Qte 폴더의 각 스크립트가 맡고, 여기서는 고르고 진행시켜 성공이면 붙이고 실패면 놓아 준다(물고기는 하던 대로 다시 움직인다).
-    /// - 물고기를 든 찌: 물고기가 찌에 붙고 스킬과 때리기가 다시 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
+    /// - 물고기를 든 찌: 물고기가 찌에 붙고 때리기가 켜진다. 시험용으로 F를 누르면 물고기를 놓는다. 계열 특성과 물고기별 능력은 FishTraits에 맡긴다.
     /// - 무기 값(Equip): 든 물고기의 표(FishWeaponData)에서 데미지와 치명타는 WeightHitter에, 무게는 FishingLine에 넘긴다. 몸 길이와 굵기도 WeightHitter에 넘겨 몸 전체로 때리게 한다. 내구도는 낚는 순간 물고기에 남은 체력에서 시작해 여기서 세고, 때릴 때마다 닳아 0이 되면 부서져 빈 찌로 돌아간다.
     /// - 쟁여두기(SwapStored): Tab을 누르면 든 칸과 쟁여둔 칸(한 마리)을 맞바꾼다. 한 칸이나 두 칸이 비어 있어도 바뀐다. 쟁여둔 물고기는 꺼 둔 채로 남은 내구도를 그대로 지킨다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
@@ -33,7 +33,7 @@ namespace Fishwing.Weapon
         private enum QtePick { Random, AlternateKeys, SpaceMash, NoteTiming } // 나올 QTE. 1번부터는 qtes 배열의 순서와 같다
 
         [Header("낚시 시작")]
-        [Tooltip("켜면 물고기가 없어도 스킬과 때리기를 쓸 수 있다(예전처럼). 끄면 빈 찌는 낚는 데만 쓴다")]
+        [Tooltip("켜면 빈 찌로 때려도 데미지가 들어간다. 끄면 빈 찌의 휘두르기와 스킬은 낚기만 한다")]
         [SerializeField] private bool emptyCanAttack = false; // 빈 찌로도 때리면 적에 닿을 때마다 낚시와 공격이 겹친다
         [Tooltip("놓친 물고기를 다시 낚을 수 있을 때까지 시간(초)")]
         [SerializeField] private float rehookDelay = 1.5f; // 풀려난 자리에 찌가 그대로 있어서 바로 다시 걸리는 것을 막는다
@@ -78,12 +78,12 @@ namespace Fishwing.Weapon
 
         private FishingLine line; // 찌 물리. 힘겨루기 동안 Pin으로 붙잡는다
         private WeightHitter hitter; // 때리기. 빈 찌일 때 끈다
-        private MaceSkillSlots slots; // 스킬. 빈 찌일 때 끈다
+        private MaceSkillSlots slots; // 스킬. 힘겨루기 동안에만 끈다
         private FishTraits traits; // 계열 특성(충격파 등)과 물고기별 능력. 물고기를 들고 놓을 때 알려 준다
         private LineRenderer lineRenderer; // 부서지는 연출이 빌려 쓸 재질을 가진 줄
         private SpriteRenderer bobberSprite; // 찌 네모 그림
         private CircleCollider2D bobberCircle; // 찌 크기. 낚는 판정 반지름
-        private PlayerArmAim arm; // 클릭을 스킬에 넘겼는지 되돌리려고
+        private PlayerArmAim arm; // 이 찌를 휘두르는 팔. 플레이어의 컴포넌트와 위치를 여기서 찾는다
         private PlayerInputReader input; // A/D 연타와 이동 잠금
         private PlayerCharacter character; // F를 상점이 쓰는지 물어볼 캐릭터. 붙이지 않은 예전 씬이면 null
         private PlayerController2D player; // 리스폰 알림과 끌려오는 방향
@@ -192,7 +192,6 @@ namespace Fishwing.Weapon
                 input.MoveLocked = false;
             }
             if (state != State.Fighting) return;
-            if (arm != null) arm.LeftClickTaken = false;
             if (cameraFollow != null) cameraFollow.EndZoom();
         }
         #endregion
@@ -219,14 +218,13 @@ namespace Fishwing.Weapon
         #region TryHook - 휘둘러 맞힌 물고기 낚기
         /// <summary>
         /// 지난 프레임부터 지금까지 찌가 지나간 길에 낚을 수 있는 물고기가 있으면 힘겨루기를 시작한다. Update가 빈 찌일 때 호출한다.
-        /// 이유: 빠르게 휘두른 찌는 한 프레임에 1유닛 넘게 움직여, 지금 위치만 보면 물고기를 건너뛴다. 스킬을 쓰는 중에는 낚지 않는다.
-        /// 찌를 휘둘러 잔상이 나올 때만(FishingLine.IsSwungFast) 낚는다. 이유: 닿기만 해도 낚이면 걷거나 가만히 있을 때도 낚시가 시작돼 버린다.
+        /// 이유: 빠르게 휘두른 찌는 한 프레임에 1유닛 넘게 움직여, 지금 위치만 보면 물고기를 건너뛴다.
+        /// 찌를 휘두르거나 스킬을 써서 잔상이 나올 때만(FishingLine.IsSwungFast) 낚는다. 이유: 닿기만 해도 낚이면 걷거나 가만히 있을 때도 낚시가 시작돼 버린다.
         /// 빈 찌의 잔상과 기준이 똑같아서, 지금 낚을 수 있는지 플레이어가 눈으로 알 수 있다.
         /// </summary>
         private void TryHook(float dt)
         {
             rehookLeft -= dt;
-            if (slots != null && slots.enabled && slots.IsActive) return;
             if (!line.IsSwungFast) return; // 휘두르지 않은 찌는 부딪혀도 낚지 않는다
             Vector2 from = lastPosition;
             Vector2 path = (Vector2)transform.position - from;
@@ -250,7 +248,7 @@ namespace Fishwing.Weapon
         #region BeginFight - 힘겨루기 시작
         /// <summary>
         /// 물고기를 멈추고 이동을 막고, 나올 QTE를 골라 남은 체력에 맞는 난이도로 시작한다. TryHook이 물고기를 찾으면 호출한다.
-        /// 좌클릭도 막는다(LeftClickTaken). 이유: 물고기를 붙잡고 있는데 순간 가속이 터지면 팔이 튀고, emptyCanAttack이 켜져 있으면 스킬까지 나간다. EndFight가 되돌린다.
+        /// 쓰던 스킬을 끊고 스킬 칸을 끈다. 이유: 물고기를 붙잡고 있는데 스킬이 이어지면 팔이 혼자 돌고 SP도 빠진다. EndFight가 다시 켠다.
         /// </summary>
         private void BeginFight(IFishable target, Component body)
         {
@@ -264,8 +262,9 @@ namespace Fishwing.Weapon
             tug = 0f;
             state = State.Fighting;
             input.MoveLocked = true;
-            if (slots != null) slots.enabled = false; // 켜져 있으면 LeftClickTaken을 매 프레임 덮어쓴다
-            arm.LeftClickTaken = true;
+            if (slots == null) return;
+            slots.Cancel();
+            slots.enabled = false;
         }
         #endregion
 
@@ -334,8 +333,7 @@ namespace Fishwing.Weapon
 
         #region Catch - 낚기
         /// <summary>
-        /// 물고기를 찌에 붙이고 표의 값을 무기에 넣은 뒤(Equip) 무기(스킬, 때리기)를 켠다. Fight가 QTE에 성공하면 호출한다.
-        /// 스킬 칸에는 누르고 있던 클릭을 무시하게 한다. 이유: 휘두르며 누른 좌클릭을 QTE가 끝날 때까지 떼지 않았으면 그 클릭으로 스킬이 바로 나가 버린다.
+        /// 물고기를 찌에 붙이고 표의 값을 무기에 넣은 뒤(Equip) 때리기를 켠다. Fight가 QTE에 성공하면 호출한다.
         /// </summary>
         private void Catch()
         {
@@ -357,7 +355,6 @@ namespace Fishwing.Weapon
             state = State.Holding;
             if (bobberSprite != null && hideBobberWhenHolding) bobberSprite.enabled = false;
             SetArmed(true);
-            if (slots != null) slots.IgnoreHeldClick();
         }
         #endregion
 
@@ -488,12 +485,14 @@ namespace Fishwing.Weapon
 
         #region EndFight - 힘겨루기 정리
         /// <summary>
-        /// 이동 잠금과 좌클릭, 줌을 푼다. 힘겨루기가 어떻게 끝나든 호출한다.
+        /// 이동 잠금과 줌을 풀고 스킬 칸을 다시 켠다. 힘겨루기가 어떻게 끝나든 호출한다.
+        /// 누르고 있던 키는 뗄 때까지 무시하게 한다(IgnoreHeldClick). 이유: 스킬로 물고기를 맞히고 키를 떼지 않았으면, 끝나자마자 스킬이 또 나가 버린다.
         /// </summary>
         private void EndFight()
         {
             input.MoveLocked = false;
-            SetArmed(false); // 막아 둔 좌클릭과 스킬 칸을 빈 찌 상태로. 낚았으면 Catch가 이어서 켠다
+            SetArmed(false); // 빈 찌 상태로. 낚았으면 Catch가 이어서 때리기를 켠다
+            if (slots != null) slots.IgnoreHeldClick();
             if (cameraFollow != null) cameraFollow.EndZoom();
         }
         #endregion
@@ -554,15 +553,13 @@ namespace Fishwing.Weapon
 
         #region SetArmed - 무기 켜고 끄기
         /// <summary>
-        /// 물고기를 들었을 때만(또는 emptyCanAttack) 스킬과 때리기를 켠다. Start, Hold, EndFight, PutDown이 호출한다.
-        /// 이유: 스킬 칸이 꺼져 있으면 좌클릭과 우클릭을 다시 순간 가속과 빠른 스윙에 돌려준다.
+        /// 때리기는 물고기를 들었을 때만(또는 emptyCanAttack) 켜고, 스킬은 언제나 켠다. Start, Hold, EndFight, PutDown이 호출한다.
+        /// 이유: 물고기가 있을 때와 없을 때 같은 버튼이 다른 일을 하면 헷갈린다. 그래서 스킬은 그대로 두고 데미지를 주는 쪽만 끈다.
         /// </summary>
         private void SetArmed(bool armed)
         {
-            bool on = armed || emptyCanAttack;
-            if (slots != null) slots.enabled = on;
-            if (hitter != null) hitter.enabled = on;
-            if (!on && arm != null) arm.LeftClickTaken = arm.RightClickTaken = false;
+            if (slots != null) slots.enabled = true;
+            if (hitter != null) hitter.enabled = armed || emptyCanAttack;
         }
         #endregion
 

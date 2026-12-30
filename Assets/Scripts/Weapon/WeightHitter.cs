@@ -46,7 +46,7 @@ namespace Fishwing.Weapon
         [Tooltip("찌가 이 속도(유닛/초)보다 느리면 때리지 않는다")]
         [SerializeField] private float minHitSpeed = 14f; // 걷거나(9.6) 찌를 끌고 다니다 스친 것은 공격이 아니다
         [Tooltip("이 속도(유닛/초)에서 가장 세게 날린다")]
-        [SerializeField] private float fullHitSpeed = 65f; // 순간 가속한 찌의 속도. 빠르게 휘두를수록 보상이 있게
+        [SerializeField] private float fullHitSpeed = 65f; // 스킬로 휘두른 찌가 내는 속도. 빠르게 휘두를수록 보상이 있게
         [Tooltip("약하게 맞았을 때와 세게 맞았을 때 날아가는 속도(유닛/초)")]
         [SerializeField] private Vector2 launchSpeed = new Vector2(6f, 18f); // x = 약, y = 강
         [Tooltip("그림보다 판정을 넓히는 거리(유닛)")]
@@ -282,12 +282,14 @@ namespace Fishwing.Weapon
         /// <summary>
         /// center에서 radius 안의 대상을 모두 때리고 튕겨 올린다. 하나라도 맞았으면 true. ShockAt과 FishTraits(둔기 충격파, 복어 폭발)가 호출한다.
         /// edgeDamage는 가장자리에서 남는 데미지 비율이다(1 = 어디서 맞아도 같음). 날아가는 힘은 언제나 끝에서 절반이 된다.
+        /// 이 컴포넌트가 꺼져 있으면(빈 찌) 연출만 낸다. 이유: Unity는 꺼진 컴포넌트의 LateUpdate만 멈추고, 밖에서 부른 함수는 그대로 실행한다.
         /// Struck을 알리지 않는 이유: 충격파가 또 충격파를 부르거나 무기가 두 번 닳는 것을 막는다. 알릴지는 부르는 쪽이 정한다.
         /// 방금 직접 맞은 대상은 hitGap 때문에 저절로 빠지므로 같은 공격에 두 번 맞지 않는다.
         /// </summary>
         public bool Burst(Vector2 center, float radius, float multiplier, float edgeDamage, Color color)
         {
             if (HitFeedback.Instance != null) HitFeedback.Instance.Play(center, 1.2f, radius, color, lineRenderer.sharedMaterial);
+            if (!isActiveAndEnabled) return false; // 빈 찌로 내려찍었을 때. 바닥을 친 연출만 내고 아무도 때리지 않는다
             int count = Physics2D.OverlapCircle(center, radius, filter, near);
             bool struck = false; // 여기에 하나라도 맞았는지
             for (int i = 0; i < count; i++)
