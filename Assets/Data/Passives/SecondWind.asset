@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
+  m_Name: SecondWind
+  m_EditorClassIdentifier: 
+  displayName: "\uc228 \uace0\ub974\uae30"
+  icon: {fileID: 0}
+  description: "\uc9c0\uce5c \uc228\uc744 \ube68\ub9ac \uac00\ub2e4\ub4ec\uc5b4\uc694. SP\uac00 \ub354 \ube68\ub9ac \ucc28\uc62c\ub77c\uc694."
+  stat: 2
+  amount: 2
+  maxLevel: 3
+  price: 25

@@ -44,13 +44,14 @@ namespace Fishwing.Combat
         /// bonusDamage는 능력이 무기 데미지에 더하는 값이다(부푼 복어). 표의 값은 여러 마리가 같이 써서 고칠 수 없으므로 따로 받는다.
         /// multiplier는 속도 배율에 콤보 배율(ComboCounter)을 곱한 값이다. 찌 속도와 줄 길이로 정해지므로 찌를 아는 WeightHitter가 구해서 넘긴다.
         /// flatDamage는 공중콤보의 고정 데미지다. 맨 마지막에 더하는 이유: 배율이나 치명타가 곱해지지 않아야 "5씩 증가"가 언제나 정확히 5다.
+        /// bonusCritical은 상점에서 산 패시브가 더해 주는 치명타 확률(%)이다. 적(Touch)에는 없으므로 Swing만 받는다.
         /// 공격력을 배율보다 먼저 더하는 이유: 배율 뒤에 더하면 빠르게 휘두를수록 공격력의 몫이 작아져서 캐릭터 차이가 사라진다.
         /// </summary>
-        public static DamageResult Swing(IAttackable attacker, FishWeaponData weapon, float bareDamage, float multiplier, float bonusDamage = 0f, float flatDamage = 0f)
+        public static DamageResult Swing(IAttackable attacker, FishWeaponData weapon, float bareDamage, float multiplier, float bonusDamage = 0f, float flatDamage = 0f, float bonusCritical = 0f)
         {
             float attackPower = attacker != null ? attacker.AttackPower : 0f; // 캐릭터의 공격력
             float weaponDamage = (weapon != null ? weapon.Damage : bareDamage) + bonusDamage; // 무기의 데미지
-            DamageResult hit = ApplyCritical((attackPower + weaponDamage) * multiplier, weapon); // 고정 데미지를 더하기 전
+            DamageResult hit = ApplyCritical((attackPower + weaponDamage) * multiplier, weapon, bonusCritical); // 고정 데미지를 더하기 전
             return new DamageResult(hit.Amount + flatDamage, hit.IsCritical);
         }
         #endregion
@@ -68,11 +69,11 @@ namespace Fishwing.Combat
         #region ApplyCritical - 치명타 적용
         /// <summary>
         /// 치명타를 뽑아서 났으면 데미지에 표의 치명타 배율을 곱한다. Swing과 Touch가 마지막에 부른다.
-        /// 이유: 플레이어와 적의 치명타 규칙이 같아서 한 곳에만 둔다. 데이터가 없으면 확률을 알 수 없으므로 치명타가 나지 않는다.
+        /// 이유: 플레이어와 적의 치명타 규칙이 같아서 한 곳에만 둔다. 데이터가 없으면 확률과 배율을 알 수 없으므로 치명타가 나지 않는다. bonusChance(%)는 표의 확률에 더한다.
         /// </summary>
-        private static DamageResult ApplyCritical(float damage, FishWeaponData data)
+        private static DamageResult ApplyCritical(float damage, FishWeaponData data, float bonusChance = 0f)
         {
-            bool critical = data != null && RollCritical(data.CriticalChance); // 이번에 치명타가 났는지
+            bool critical = data != null && RollCritical(data.CriticalChance + bonusChance); // 이번에 치명타가 났는지
             return new DamageResult(critical ? damage * data.CriticalMultiplier / Percent : damage, critical);
         }
         #endregion

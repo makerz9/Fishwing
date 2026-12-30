@@ -16,7 +16,7 @@ namespace Fishwing.Character
     /// 그 코드를 여기로 옮기지 않고 컴포넌트째 쓰는 이유: 맞춰 둔 조작감과 씬에 저장된 Inspector 값이 그대로 남는다.
     /// SP(스테미나)도 여기서 관리한다. 달리기와 스킬(MaceSkillSlots)이 쓰고, 안 쓴 지 spRegenDelay초가 지나면 다시 찬다.
     /// 체력이 0이 되면 조작을 멈추고 화면을 어둡게 한 뒤 게임오버 씬을 연다. 이번 판의 기록은 RunRecord에 적어 게임오버 화면(GameOverScreen)으로 넘긴다.
-    /// 스탯은 PlayerStats 칸의 데이터에서 읽는다. 칸이 비어 있으면 아래 default 값을 쓴다.
+    /// 스탯은 PlayerStats 칸의 데이터에서 읽는다. 칸이 비어 있으면 아래 default 값을 쓴다. 상점에서 산 패시브 스킬(PassiveLoadout)이 있으면 그만큼 더한다.
     /// </summary>
     [RequireComponent(typeof(PlayerController2D), typeof(PlayerArmAim), typeof(PlayerHurt))]
     [RequireComponent(typeof(PlayerStats), typeof(PlayerInputReader))]
@@ -63,14 +63,15 @@ namespace Fishwing.Character
         public abstract string DisplayName { get; } // 화면에 보여 줄 한글 이름. 게임오버 화면에 나온다
         protected abstract int DataId { get; } // 이 캐릭터의 표 번호(1000번대). 다른 캐릭터의 데이터를 넣었는지 확인하는 용도
 
-        public override float MaxHP => Data != null ? Data.MaxHP : defaultMaxHP;
+        // 아래 능력치는 모두 "표의 값 + 상점에서 산 패시브(PassiveLoadout)"다. 읽을 때마다 더하므로 사자마자 바뀐다
+        public override float MaxHP => (Data != null ? Data.MaxHP : defaultMaxHP) + PassiveLoadout.Bonus(PassiveStat.MaxHP);
         protected override float HpRegen => Data != null ? Data.HpRegen : 0f;
         public float CurrentSP { get; private set; } // 지금 SP. TrySpendSP와 달리기로만 줄어든다
         public bool SpDenied => deniedLeft > 0f; // 방금 SP가 모자라 스킬이 나가지 않았는지. GameHud가 SP 막대를 빨갛게 할 때 읽는다
         public Sprite Portrait => Data != null ? Data.Portrait : null; // 초상화. 없으면 null이고 GameHud가 이름을 대신 보여 준다
-        public float MaxSP => Data != null ? Data.MaxSP : defaultMaxSP;
-        private float SpRegen => Data != null ? Data.SpRegen : defaultSpRegen;
-        public float AttackPower => Data != null ? Data.AttackPower : 0f; // 0이면 무기 데미지만 들어간다
+        public float MaxSP => (Data != null ? Data.MaxSP : defaultMaxSP) + PassiveLoadout.Bonus(PassiveStat.MaxSP);
+        private float SpRegen => (Data != null ? Data.SpRegen : defaultSpRegen) + PassiveLoadout.Bonus(PassiveStat.SpRegen);
+        public float AttackPower => (Data != null ? Data.AttackPower : 0f) + PassiveLoadout.Bonus(PassiveStat.AttackPower); // 0이면 무기 데미지만 들어간다
 
         #region Awake - 공용 컴포넌트 찾기
         /// <summary>

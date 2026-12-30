@@ -8,7 +8,7 @@ namespace Fishwing.Town
     /// 마을에서 F로 들어가거나 쓰는 장소(서점, 상점, 숙소, 부두). 문 앞에 놓은 트리거 충돌체와 같이 붙인다.
     /// - 찾기: PlayerCharacter.FindInteractTarget이 가까운 장소를 찾고, F를 누르면 Interact를 부른다.
     /// - 안내: TownPrompt가 Label을 읽어 플레이어 머리 위에 띄운다.
-    /// - 여는 창이 있는 곳은 window 칸을 채운다(부두 = StageSelect, 서점 = BookShop). 비워 두면 아직 준비 중인 곳이 된다.
+    /// - 여는 창이 있는 곳은 window 칸을 채운다(부두 = StageSelect, 서점 = BookShop, 상점 = PassiveShop). 비워 두면 아직 준비 중인 곳이 된다.
     /// 장소마다 스크립트를 따로 만들지 않은 이유: 장소끼리는 이름과 여는 창만 다르다. 기능은 창(TownWindow의 자식)이 갖는다.
     /// </summary>
     [RequireComponent(typeof(Collider2D))]

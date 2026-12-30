@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
+  m_Name: StrongGrip
+  m_EditorClassIdentifier: 
+  displayName: "\ubb35\uc9c1\ud55c \uc190\ub9db"
+  icon: {fileID: 0}
+  description: "\ub09a\uc2ef\ub300\ub97c \uc950\ub294 \ud798\uc774 \uc138\uc838\uc694. \ubaa8\ub4e0 \uacf5\uaca9\uc774 \ub354 \uc544\ud30c\uc694."
+  stat: 3
+  amount: 2
+  maxLevel: 3
+  price: 30

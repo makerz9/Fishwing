@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af6c1cc5990b660bc9a5c6f83ca93b8c, type: 3}
+  m_Name: PassiveCatalog
+  m_EditorClassIdentifier: 
+  passives:
+  - {fileID: 11400000, guid: 2b7e3ded7cd6dba4219e20e76488d44b, type: 2}
+  - {fileID: 11400000, guid: 2f44f1dc2a22d65733772ad5debb7332, type: 2}
+  - {fileID: 11400000, guid: 1a0e5a303b0ee77b19cca50d04fa32c8, type: 2}
+  - {fileID: 11400000, guid: 8b75b9ac67e4f22c34499c9829d1c6af, type: 2}
+  - {fileID: 11400000, guid: 44758d678137efe03cfe758a7e1eb058, type: 2}
+  - {fileID: 11400000, guid: 4ded947939b730a7dd469b63d792416c, type: 2}

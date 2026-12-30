@@ -61,7 +61,7 @@ namespace Fishwing.Player
         private float knockbackTimer; // 맞고 밀려나는 남은 시간(초). 이 동안은 좌우 입력과 점프를 받지 않는다
 
         private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
-        private float MoveSpeed => Running ? (Data != null ? Data.RunSpeed : runSpeed) : (Data != null ? Data.MoveSpeed : moveSpeed); // 달리면 달리는 속도, 아니면 걷는 속도. 매번 읽어서 플레이 중에 캐릭터를 바꿔도 바로 적용된다
+        private float MoveSpeed => (Running ? (Data != null ? Data.RunSpeed : runSpeed) : (Data != null ? Data.MoveSpeed : moveSpeed)) * (1f + PassiveLoadout.Bonus(PassiveStat.MoveSpeed) / 100f); // 마지막에 상점에서 산 패시브(%)를 곱한다. 달리면 달리는 속도, 아니면 걷는 속도. 매번 읽어서 플레이 중에 캐릭터를 바꿔도 바로 적용된다
         private float JumpHeight => Data != null ? Data.JumpPower * maxHoldTime * 0.5f : maxJumpHeight; // jumpPower는 뛰는 순간의 속도(v0)라서 아래 공식 v0 = 2H/T를 뒤집어 높이로 바꾼다. 12.8이면 3.2
 
         // 점프 공식 (H = 최대 높이, T = maxHoldTime, r = minJumpHeightRatio)

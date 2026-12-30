@@ -9,7 +9,7 @@ namespace Fishwing.Economy
     /// 플레이어의 지갑. 재화(골드)를 센다. 화면에는 GameHud가 왼쪽 위에 보여 준다.
     /// 물고기를 팔면 7.5처럼 소수로 들어올 수 있어서 안에서는 소수까지 세고(money), 밖에는 정수(Gold)로만 보여 준다.
     /// - 버는 곳: 적(EnemyBase)이 쓰러질 때 EarnFromKill, C로 든 물고기를 팔 때(FishSeller) Earn.
-    /// - 쓰는 곳: 서점(BookShop)이 스킬북을 팔 때 TrySpend로 쓴다.
+    /// - 쓰는 곳: 서점(BookShop)이 스킬북을, 상점(PassiveShop)이 패시브 스킬을 팔 때 TrySpend로 쓴다.
     /// 플레이어에 붙인다. 없으면 PlayerCharacter가 시작할 때 붙인다.
     /// 골드는 씬이 바뀌어도 이어진다(carried). 전투에서 번 돈을 마을의 서점에서 쓰려는 것이고, 쓰러지거나 다시 시작해도 남는다. 게임을 끄면 처음 골드로 돌아간다.
     /// </summary>
