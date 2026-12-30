@@ -8,7 +8,7 @@ using DG.Tweening;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 스킬 할당 화면(SkillBoard)의 움직임 모음: 나타나기, 날아가기, 튕기기, 빛나기, 물 차오르기.
+    /// 스킬 할당 화면(SkillBoard)의 움직임 모음: 나타나기, 커지기, 날아가기, 튕기기, 빛나기, 물 차오르기.
     /// DOTween은 저장소에 없고 PC마다 설치하므로 #if DOTWEEN으로 감쌌다. 없으면 움직임 없이 바로 끝난 모습이 된다(ComboHudMotion과 같은 방식).
     /// SetUpdate(true)를 쓰는 이유: 창이 열린 동안 게임 시간이 멈춰(timeScale 0) 있어서, 없으면 아무것도 움직이지 않는다.
     /// DOKill(true)를 쓰는 이유: 앞의 움직임을 끝난 모습으로 만들고 새로 시작해야, 빠르게 눌러도 크기나 자리가 어중간하게 남지 않는다.
@@ -25,6 +25,21 @@ namespace Fishwing.Town
             node.DOKill(true);
             node.localScale = Vector3.zero;
             node.DOScale(1f, 0.32f).SetDelay(delay).SetEase(Ease.OutBack).SetUpdate(true).SetLink(node.gameObject);
+#endif
+        }
+        #endregion
+
+        #region Grow - 마우스를 올리면 커지기
+        /// <summary>
+        /// node를 size 배율로 부드럽게 키우거나 되돌린다. 마우스가 네모에 올라오거나 떠날 때 SkillBoard.SetSize가 호출한다.
+        /// </summary>
+        public static void Grow(Transform node, float size)
+        {
+#if DOTWEEN
+            node.DOKill(true);
+            node.DOScale(size, 0.12f).SetEase(Ease.OutQuad).SetUpdate(true).SetLink(node.gameObject);
+#else
+            node.localScale = Vector3.one * size;
 #endif
         }
         #endregion
@@ -56,13 +71,13 @@ namespace Fishwing.Town
 
         #region Punch / Flash - 칸에 꽂히는 느낌
         /// <summary>
-        /// node를 delay초 뒤에 살짝 커졌다 돌아오게 한다. 스킬이 칸에 꽂힐 때와 출항할 때 SkillBoard가 호출한다.
+        /// node를 delay초 뒤에 살짝 커졌다 rest 배율로 돌아오게 한다. 스킬이 칸에 꽂힐 때와 출항할 때 SkillBoard가 호출한다.
         /// </summary>
-        public static void Punch(Transform node, float delay = 0f)
+        public static void Punch(Transform node, float delay = 0f, float rest = 1f)
         {
 #if DOTWEEN
             node.DOKill(true);
-            node.localScale = Vector3.one;
+            node.localScale = Vector3.one * rest;
             node.DOPunchScale(Vector3.one * 0.16f, 0.3f, 6, 0.6f).SetDelay(delay).SetUpdate(true).SetLink(node.gameObject);
 #endif
         }
