@@ -12,15 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d2829ee46de435182e079de24c1e154, type: 3}
   m_Name: Quake
   m_EditorClassIdentifier: 
-  id: 4005
+  id: 4006
   displayName: "\ub300\uc9c0 \uac15\ud0c0"
   icon: {fileID: 21300000, guid: dcf91ca8731d48e68a33e2b5058d951f, type: 3}
-  description: "\ud06c\uac8c \uce58\ucf1c\ub4e4\uc5c8\ub2e4 \ub0b4\ub9ac\uccd0 \uc544\uc8fc \ub113\uc740 \uacf3\uc744 \ud754\ub4e4\uc5b4\uc694."
+  description: "\ud06c\uac8c \uce58\ucf1c\ub4e4\uc5c8\ub2e4 \ub0b4\ub9ac\uccd0 \uc544\uc8fc \ub113\uc740 \uacf3\uc5d0 \ud53c\ud574\ub97c \uc90d\ub2c8\ub2e4."
   price: 80
   cooldown: 3
   spCost: 40
   hitPower: 2
-  damageMultiplier: 1
+  damageMultiplier: 200
   trailColor: {r: 1, g: 0.35, b: 0.45, a: 0.95}
   liftTime: 0.24
   recoverTime: 0.35

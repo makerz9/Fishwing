@@ -47,7 +47,7 @@ namespace Fishwing.Weapon
         [SerializeField] private string displayName = "스킬"; // 스킬 칸에 아이콘이 없을 때 대신 보이는 이름
         [Tooltip("서점과 출항 창에 보이는 한 줄 설명")]
         [SerializeField] private string description = ""; // 사기 전에 어떤 스킬인지 알 수 있게
-        [Tooltip("서점에서 파는 가격(골드). 0이면 처음부터 배운 스킬")]
+        [Tooltip("서점에서 파는 가격(골드). 0이면 누구나 처음부터 배운 스킬")]
         [SerializeField, Min(0)] private int price = 0; // 가격을 스킬 에셋에 두어야 스킬을 만들 때 한곳에서 다 정할 수 있다
         [Tooltip("스킬이 끝난 뒤 다시 쓸 수 있을 때까지 시간(초)")]
         [SerializeField] private float cooldown = 0.3f; // 강한 스킬만 계속 쓰는 것을 막는다
@@ -55,8 +55,8 @@ namespace Fishwing.Weapon
         [SerializeField, Min(0f)] private float spCost = 15f; // 스킬만 계속 쓰지 않고 휘두르기와 섞어 쓰게
         [Tooltip("적을 날려 보내는 힘 배율. 1 = 휘두르기와 같음. 데미지는 바뀌지 않는다")]
         [SerializeField, Min(0f)] private float hitPower = 1f; // 스킬마다 날려 보내는 세기를 다르게
-        [Tooltip("데미지 배율. 1 = 같은 속도로 휘둘렀을 때와 같음, 1.5 = 150%")]
-        [SerializeField, Min(0f)] private float damageMultiplier = 1f; // 속도만으로 데미지가 정해지면 스킬마다 세기를 다르게 맞출 수 없다
+        [Tooltip("데미지 배율(%). 100 = 같은 속도로 휘둘렀을 때와 같음, 200 = 두 배, 50 = 절반")]
+        [SerializeField, Min(0f)] private float damageMultiplier = 100f; // 표에 적은 그대로 % 단위로 둔다(무기의 criticalMultiplier와 같게). 속도만으로 데미지가 정해지면 스킬마다 세기를 다르게 맞출 수 없다
 
         [Header("에셋에서 바로 맞추는 값")]
         [Tooltip("스킬 칸에 보일 그림. 비우면 이름이 나온다")]
@@ -75,7 +75,7 @@ namespace Fishwing.Weapon
         public float Cooldown => cooldown; // MaceSkillSlots가 재사용 시간을 셀 때 읽는다
         public float SpCost => spCost; // MaceSkillSlots가 스킬을 시작할 때 이만큼 SP를 쓴다
         public float HitPower => hitPower; // WeightHitter에 전달된다
-        public float DamageMultiplier => damageMultiplier; // MaceSkillSlots가 스킬 동안 WeightHitter.SkillDamage에 넣는다
+        public float DamageMultiplier => damageMultiplier / 100f; // 곱하기 좋게 1 = 100%로 바꿔서 준다. MaceSkillSlots가 스킬 동안 WeightHitter.SkillDamage에 넣는다
         public float MaxWeightSpeed => maxWeightSpeed; // FishingLine의 속도 상한으로 전달된다
         public float WeightForce => weightForce; // FishingLine이 찌를 끌고 가는 힘으로 전달된다
         public Color TrailColor => trailColor; // FishingLine의 잔상 색으로 전달된다
@@ -106,6 +106,7 @@ namespace Fishwing.Weapon
             spCost = Mathf.Max(0f, row.GetFloat("spCost", spCost));
             hitPower = Mathf.Max(0f, row.GetFloat("hitPower", hitPower));
             damageMultiplier = Mathf.Max(0f, row.GetFloat("damageMultiplier", damageMultiplier));
+            if (damageMultiplier > 0f && damageMultiplier < 10f) row.Warn("damageMultiplier", $"{damageMultiplier}%로 읽었습니다. 데미지가 거의 안 나옵니다. 기본은 100입니다"); // 1을 100%로 알고 적는 실수를 잡으려고
         }
         #endregion
 
