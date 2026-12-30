@@ -26,7 +26,7 @@ namespace Fishwing.Town
             public Text Tag; // 턱에 붙은 가격표
         }
 
-        [Tooltip("파는 스킬 목록(Assets/02.Data/ScriptableData/Skill/SkillCatalog). 캐릭터의 기본 스킬을 빼고 앞에서부터 여섯 개를 꽂는다")]
+        [Tooltip("파는 스킬 목록(Assets/02.Data/ScriptableData/Skill/Resources/SkillCatalog). 캐릭터의 기본 스킬을 빼고 앞에서부터 여섯 개를 꽂는다")]
         [SerializeField] private SkillCatalog catalog; // 출항 창과 같은 목록을 쓴다
 
         [Header("그림")]

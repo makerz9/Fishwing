@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Fishwing.UI
 {
     /// <summary>
-    /// 화면 UI의 부품 공장. 판, 글자, 그림을 같은 색과 글꼴로 만든다. GameHud, HudBar, SkillSlotView, WeaponView, PauseMenu가 쓴다.
+    /// 화면 UI의 부품 공장. 판, 글자, 그림을 같은 색과 글꼴로 만든다. GameHud, HudBar, SkillSlotView, WeaponView, PauseMenu, ItemBoard가 쓴다.
     /// 한곳에 모은 이유: 색이나 글꼴을 바꿀 때 여기만 고치면 모든 화면이 같이 바뀐다.
     /// </summary>
     public static class HudParts
@@ -99,6 +99,40 @@ namespace Fishwing.UI
             button.onClick.AddListener(action);
             NewText("Label", panel.transform, Middle, Vector2.zero, size - Vector2.one * 16f, Mathf.RoundToInt(Mathf.Min(size.y * 0.45f, 36f)), label);
             return button;
+        }
+        #endregion
+
+        #region NewScroll - 스크롤되는 목록 만들기
+        /// <summary>
+        /// 위아래로 스크롤되는 빈 목록과 오른쪽 막대를 만든다. 내용은 돌려준 ScrollRect의 content 아래에 넣고, content의 세로 길이를 내용에 맞추면 된다. SkillBoard와 ItemBoard가 쓴다.
+        /// 구조: List(보이는 창) 안의 Content(긴 판)가 위아래로 움직이고, RectMask2D가 창을 벗어난 부분을 자른다. 손잡이의 길이와 자리는 ScrollRect가 바꾼다.
+        /// </summary>
+        public static ScrollRect NewScroll(Transform parent, Vector2 place, Vector2 size, Color track)
+        {
+            HudPanel list = NewPanel("List", parent, Middle, place, size, Color.clear, 0f);
+            list.raycastTarget = true; // 네모 사이의 빈 곳에서도 휠이 먹게
+            list.gameObject.AddComponent<RectMask2D>();
+            RectTransform content = NewRect("Content", list.transform, new Vector2(0.5f, 1f), Vector2.zero, size);
+            content.pivot = new Vector2(0.5f, 1f); // 위쪽이 기준이라야 줄이 늘어도 첫 줄이 제자리에 있다
+
+            HudPanel back = NewPanel("Scrollbar", parent, Middle, place + new Vector2(size.x * 0.5f + 11f, 0f), new Vector2(12f, size.y), track, 6f); // 막대가 움직이는 길
+            back.raycastTarget = true;
+            HudPanel handle = NewPanel("Handle", back.transform, Middle, Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.75f), 6f); // 크기가 0인 이유: Scrollbar가 앵커를 늘려 길이를 정한다
+            handle.raycastTarget = true;
+            Scrollbar bar = back.gameObject.AddComponent<Scrollbar>();
+            bar.handleRect = handle.rectTransform;
+            bar.targetGraphic = handle;
+            bar.direction = Scrollbar.Direction.BottomToTop; // 위로 올리면 목록의 처음
+            bar.navigation = new Navigation { mode = Navigation.Mode.None }; // 키보드로 선택되어 움직이지 않게
+
+            ScrollRect scroll = list.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = list.rectTransform;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped; // 끝에서 튕기지 않고 멈춘다
+            scroll.scrollSensitivity = 40f; // 휠 한 칸에 움직이는 거리
+            scroll.verticalScrollbar = bar;
+            return scroll;
         }
         #endregion
 

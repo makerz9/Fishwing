@@ -64,7 +64,7 @@ namespace Fishwing.Town
         private static readonly Color AwningBlue = new Color(0.2f, 0.5f, 0.85f); // 차양의 파란 줄
         private static readonly Color AwningWhite = new Color(0.96f, 0.97f, 1f); // 차양의 흰 줄
 
-        private static readonly Color[] TierColors = { new Color(0.45f, 0.6f, 0.72f), new Color(0.3f, 0.72f, 0.36f), new Color(0.95f, 0.4f, 0.2f) }; // 일반, 희귀, 전설의 색. 글자를 읽지 않아도 귀한 것이 보이게. ItemTier 순서와 같다
+        public static readonly Color[] TierColors = { new Color(0.45f, 0.6f, 0.72f), new Color(0.3f, 0.72f, 0.36f), new Color(0.95f, 0.4f, 0.2f) }; // 일반, 희귀, 전설의 색. 글자를 읽지 않아도 귀한 것이 보이게. ItemTier 순서와 같다. 메뉴의 아이템 칸(ItemBoard)도 읽는다
 
         private RectTransform board; // 진열대 전체. 내려오고 올라갈 때 이것만 움직인다
         private Card[] cards; // 놓인 카드들

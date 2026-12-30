@@ -24,7 +24,7 @@ namespace Fishwing.Town
         [Tooltip("위에서부터 버튼으로 나온다")]
         [SerializeField] private Stage[] stages = { new Stage { title = "1. 앞바다", scene = "PlayerMovementTest" } }; // 지금은 전투 씬이 하나뿐이다
 
-        [Tooltip("스킬 목록(Assets/02.Data/ScriptableData/Skill/SkillCatalog). 비우면 스킬 할당 없이 바로 출항한다")]
+        [Tooltip("스킬 목록(Assets/02.Data/ScriptableData/Skill/Resources/SkillCatalog). 비우면 스킬 할당 없이 바로 출항한다")]
         [SerializeField] private SkillCatalog catalog; // 서점과 같은 목록을 쓴다
 
         private const float RowStep = 100f; // 버튼 사이의 거리(1080 기준 픽셀)
@@ -57,7 +57,7 @@ namespace Fishwing.Town
             HudParts.NewButton("Close", box.transform, HudParts.Middle, new Vector2(0f, y), size, "마을에 남기", Back);
 
             if (catalog == null) return;
-            board = SkillBoard.Create(parent, new Vector2((BoxWidth + Gap) * 0.5f, 0f), catalog.Skills);
+            board = SkillBoard.Create(parent, new Vector2((BoxWidth + Gap) * 0.5f, 0f), catalog.Skills, "전투가 시작되면 바꿀 수 없어요.\n정했으면 왼쪽에서 갈 곳을 골라 주세요.");
         }
         #endregion
 
