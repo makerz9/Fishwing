@@ -38,7 +38,6 @@ namespace Fishwing.UI
         private HudBar hpBar, spBar, expBar; // 체력, SP, 경험치 막대
         private Text levelText; // 레벨 숫자
         private SkillSlotView leftSlot, rightSlot, shiftSlot, rSlot; // 스킬 네 칸
-        private Sprite boostIcon, fastSwingIcon, runIcon; // 스킬이 빈 칸에 보여 줄 기본 기능(가속, 빠른 스윙, 달리기)의 그림
         private WeaponView weapon; // 무기, 내구도, 쟁여둔 생선
         private int shownSwaps; // 지금까지 화면에 보여 준 교체 횟수. 늘어났을 때만 연출을 낸다
         private int shownGold = -1; // 지금 보이는 골드. 바뀔 때만 글자를 만든다
@@ -129,14 +128,10 @@ namespace Fishwing.UI
 
         #region BuildSkills - 스킬 네 칸 (오른쪽 아래)
         /// <summary>
-        /// 위에 좌클릭과 우클릭, 아래에 Shift와 R 칸을 두 줄로 만들고, 기본 기능의 그림을 불러온다. Awake가 호출한다.
-        /// 그림을 Resources에서 읽는 이유: GameHud는 씬에 없으면 코드로 만들어져서(Open) Inspector에 그림을 넣어 둘 수 없다. 파일은 Art/Skills/Resources에 있다.
+        /// 위에 좌클릭과 우클릭, 아래에 Shift와 R 칸을 두 줄로 만든다. Awake가 호출한다. 그림은 스킬 에셋이 갖고 있어서 ShowSkill이 넣는다.
         /// </summary>
         private void BuildSkills()
         {
-            boostIcon = Resources.Load<Sprite>("BasicBoost");
-            fastSwingIcon = Resources.Load<Sprite>("BasicFastSwing");
-            runIcon = Resources.Load<Sprite>("BasicRun");
             const float right = -306f, bottom = 112f; // 오른쪽 아래 칸(R)의 가운데
             float step = SkillSlotView.Size + 8f; // 칸 사이의 거리
             leftSlot = SkillSlotView.Create("SkillLeft", transform, new Vector2(right - step, bottom + step), SkillLoadout.KeyNames[0]);
@@ -176,11 +171,10 @@ namespace Fishwing.UI
             }
             hpBar.SetValue(player.CurrentHP, player.MaxHP, HudParts.Hp);
             spBar.SetValue(player.CurrentSP, player.MaxSP, player.SpDenied ? HudParts.Danger : HudParts.Sp);
-            ShowSkill(leftSlot, 0, "가속", boostIcon);
-            ShowSkill(rightSlot, 1, "빠른 스윙", fastSwingIcon);
-            if (player.RunKeyTaken) ShowSkill(shiftSlot, SkillLoadout.ShiftSlot, "", null);
-            else shiftSlot.Show(runIcon, "달리기", 0f, 0f, player.CurrentSP > 0f); // 스킬을 넣었어도 빈 찌일 때는 달린다
-            ShowSkill(rSlot, 3, "빈 칸", null, false);
+            ShowSkill(leftSlot, 0);
+            ShowSkill(rightSlot, 1);
+            ShowSkill(shiftSlot, 2);
+            ShowSkill(rSlot, 3);
             ShowWeapon();
         }
         #endregion
@@ -207,19 +201,23 @@ namespace Fishwing.UI
 
         #region ShowSkill - 스킬 칸 채우기
         /// <summary>
-        /// index번 칸(SkillLoadout.KeyNames 순서)의 스킬을 보여 준다. 스킬이 비어 있으면 그 버튼의 원래 기능의 그림(basicIcon)을, 그림이 없으면 이름(basic)을 보여 주고, 원래 기능이 없는 R은 흐리게 한다(basicUsable). Update가 호출한다.
-        /// 스킬이 꺼져 있으면 재사용 시간을 0으로 보여 준다. 이유: 꺼진 동안에는 남은 시간이 줄지 않아서, 무기가 부서진 순간의 가림막이 그대로 멈춰 있게 된다.
-        /// 빈 찌라서 스킬이 꺼져 있거나 SP가 모자라면 흐리게 한다. 이유: 눌러도 안 나가는 까닭을 화면에서 알 수 있다.
+        /// index번 칸(SkillLoadout.KeyNames 순서)의 스킬을 보여 준다. 비어 있으면 "빈 칸"이라고 흐리게 쓴다. Update가 호출한다.
+        /// 마을에는 찌가 없어서(skills가 null) 넣어 둔 스킬(SkillLoadout)을 흐리게 보여 준다. 마을에서는 어떤 스킬도 쓸 수 없다.
+        /// 달리기(IsHeld)는 낚시 힘겨루기 중에도 되어서 흐리게 하지 않는다.
+        /// 스킬이 꺼져 있으면(낚시 힘겨루기) 재사용 시간을 0으로 보여 준다. 이유: 꺼진 동안에는 남은 시간이 줄지 않아서 가림막이 그대로 멈춰 있게 된다.
+        /// SP가 모자라도 흐리게 한다. 이유: 눌러도 안 나가는 까닭을 화면에서 알 수 있다.
         /// </summary>
-        private void ShowSkill(SkillSlotView slot, int index, string basic, Sprite basicIcon, bool basicUsable = true)
+        private void ShowSkill(SkillSlotView slot, int index)
         {
-            MaceSkill skill = skills != null ? skills.SkillAt(index) : null; // 이 칸의 스킬
+            MaceSkill skill = skills != null ? skills.SkillAt(index) : SkillLoadout.SkillAt(index); // 이 칸의 스킬
             if (skill == null)
             {
-                slot.Show(basicIcon, basic, 0f, 0f, basicUsable);
+                slot.Show(null, "빈 칸", 0f, 0f, false);
                 return;
             }
-            slot.Show(skill.Icon, skill.DisplayName, skill.SpCost, skills.enabled ? skills.CooldownRatio(index) : 0f, skills.enabled && player.CurrentSP >= skill.SpCost);
+            bool ready = skills != null && skills.enabled; // 찌로 쓰는 스킬이 나갈 수 있는 때인지
+            bool usable = ready || (skills != null && skill.IsHeld); // 이 칸의 스킬을 지금 쓸 수 있는지
+            slot.Show(skill.Icon, skill.DisplayName, skill.SpCost, ready ? skills.CooldownRatio(index) : 0f, usable && skill.CanAfford(player.CurrentSP));
         }
         #endregion
 

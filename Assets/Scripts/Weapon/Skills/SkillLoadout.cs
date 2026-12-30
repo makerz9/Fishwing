@@ -13,7 +13,6 @@ namespace Fishwing.Weapon
     public static class SkillLoadout
     {
         public static readonly string[] KeyNames = { "좌클릭", "우클릭", "Shift", "R" }; // 칸 번호 순서의 키 이름. GameHud와 SkillBoard가 같은 이름을 쓰게 한곳에 둔다
-        public const int ShiftSlot = 2; // Shift 칸의 번호. 달리기와 키가 겹쳐서 따로 확인할 때 쓴다
 
         private static readonly HashSet<MaceSkill> learned = new HashSet<MaceSkill>(); // 책을 사서 배운 스킬
         private static readonly MaceSkill[] slots = new MaceSkill[KeyNames.Length]; // 칸마다 넣은 스킬. 빈 칸은 null
@@ -35,15 +34,18 @@ namespace Fishwing.Weapon
 
         #region Begin - 처음 가진 스킬 넣기
         /// <summary>
-        /// 아직 아무것도 정해지지 않았으면 처음 스킬을 칸에 넣는다. 두 번째부터는 아무 일도 하지 않는다.
-        /// 마을 창(SkillCatalog의 Start Slots)과 전투 씬(MaceSkillSlots의 Inspector 칸)이 모두 부른다.
-        /// 이유: 마을에서 시작하든 전투 씬만 바로 플레이하든 먼저 열린 쪽의 값으로 시작할 수 있다.
+        /// 아직 아무것도 정해지지 않았으면 처음 스킬을 칸에 넣는다. 한 번 넣은 뒤에는 아무 일도 하지 않는다.
+        /// 캐릭터의 기본 스킬(PlayerData의 Start Skills)을 PlayerCharacter.Awake가 먼저 넣는다. 캐릭터 데이터가 없는 씬이면 MaceSkillSlots.Start가 Inspector의 칸을 넣는다.
+        /// 모두 빈 칸이면 넣은 것으로 치지 않는 이유: 기본 스킬을 아직 안 정한 캐릭터도 MaceSkillSlots의 칸으로 싸울 수 있다.
         /// </summary>
         public static void Begin(IReadOnlyList<MaceSkill> first)
         {
             if (started) return;
-            started = true;
-            for (int i = 0; i < slots.Length && i < first.Count; i++) slots[i] = first[i];
+            for (int i = 0; i < slots.Length && i < first.Count; i++)
+            {
+                slots[i] = first[i];
+                if (first[i] != null) started = true;
+            }
         }
         #endregion
 

@@ -5,7 +5,7 @@ namespace Fishwing.UI
 {
     /// <summary>
     /// 스킬 한 칸: 아이콘(없으면 이름), 누르는 키, SP 소모, 재사용 시간 가림막. GameHud가 네 칸(좌클릭, 우클릭, Shift, R)을 만들고 Show로 내용을 넣는다.
-    /// 어떤 스킬인지는 모르고 받은 것만 보여 준다. 이유: 달리기처럼 MaceSkill이 아닌 것도 같은 칸에 넣을 수 있다.
+    /// 어떤 스킬인지는 모르고 받은 것만 보여 준다. 이유: 빈 칸도 같은 함수로 보여 줄 수 있다.
     /// </summary>
     public class SkillSlotView : MonoBehaviour
     {

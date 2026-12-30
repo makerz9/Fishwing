@@ -252,7 +252,7 @@ namespace Fishwing.Town
         {
             if (dragged != null) return;
             infoName.text = skill != null ? skill.DisplayName : GuideTitle;
-            infoCost.text = skill != null ? $"SP {skill.SpCost:0}    재사용 {skill.Cooldown:0.##}초" : "";
+            infoCost.text = skill != null ? skill.CostText : "";
             infoAbout.text = skill != null ? skill.Description : GuideAbout;
         }
         #endregion
@@ -312,7 +312,7 @@ namespace Fishwing.Town
 
         /// <summary>
         /// 칸이 아닌 곳에 놓았을 때의 처리. 칸에서 꺼낸 스킬은 빠지고, 어디서 꺼냈든 목록의 제자리로 날아 돌아간다. 끌기가 끝날 때 SkillTile이 호출한다.
-        /// 뺄 수 있게 한 이유: Shift 칸은 비워 두어야 물고기를 든 채로 달릴 수 있다.
+        /// 뺄 수 있게 한 이유: 빼지 못하면 쓰지 않을 스킬까지 늘 칸을 차지한다.
         /// </summary>
         public void EndDrag()
         {
@@ -404,7 +404,7 @@ namespace Fishwing.Town
                 bool taken = dragged != null && dragged.Slot == i; // 지금 꺼내서 끌고 있는 칸. 비어 보여야 한다
                 MaceSkill skill = taken ? null : SkillLoadout.SkillAt(i); // 이 칸에 보일 스킬
                 Color line = dragged != null ? HudParts.Exp : skill != null ? skill.TrailColor : Faint; // 끄는 중에는 놓을 수 있는 네 칸이 모두 노랗게
-                Paint(slots[i], skill, i == SkillLoadout.ShiftSlot ? "달리기" : "빈 칸", line, TileColor);
+                Paint(slots[i], skill, "빈 칸", line, TileColor);
             }
         }
 
