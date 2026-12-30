@@ -36,7 +36,7 @@ namespace Fishwing.UI
             RectTransform box = HudParts.NewRect("Content", back.transform, HudParts.Middle, Vector2.zero, Vector2.one * inner);
             slot.frame = back;
             slot.content = box.gameObject.AddComponent<CanvasGroup>();
-            slot.icon = HudParts.NewImage("Icon", box, Vector2.one * (inner - 8f));
+            slot.icon = HudParts.NewImage("Icon", box, Vector2.one * inner); // 그림에 바탕이 있어서 칸을 꽉 채운다
             slot.title = HudParts.NewText("Name", box, HudParts.Middle, Vector2.zero, new Vector2(inner - 6f, 30f), 22, "");
 
             slot.cover = HudParts.NewPanel("Cooldown", box, Vector2.zero, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.6f), 5f);
