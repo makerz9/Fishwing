@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: town_tufts
-  m_Shader: {fileID: 4800000, guid: 318e4ce213e8a4c8e705be45234fd74a, type: 3}
+  m_Shader: {fileID: 4800000, guid: 26186f45e047b4650f35f923c91e2210, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -29,9 +29,13 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Flutter: 0.02
     - _HazeEnd: 330
     - _HazeMax: 0.9
     - _HazeStart: 12
+    - _Sway: 0.12
+    - _SwayHeight: 0.45
+    - _SwaySpeed: 2
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _HazeColor: {r: 0.72, g: 0.945, b: 0.925, a: 1}

@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: town_foam
-  m_Shader: {fileID: 4800000, guid: 318e4ce213e8a4c8e705be45234fd74a, type: 3}
+  m_Shader: {fileID: 4800000, guid: a73f29c868fbc06cb78265210e62276a, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -29,10 +29,19 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Drift: 0
+    - _Flow: 0
+    - _FlowSpeed: 0.55
     - _HazeEnd: 330
     - _HazeMax: 0.9
     - _HazeStart: 12
+    - _Lap: 0.17
+    - _Sparkle: 0.6
+    - _Tide: 0.09
+    - _TideSpeed: 1.3
+    - _Wobble: 0.45
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _HazeColor: {r: 0.72, g: 0.945, b: 0.925, a: 1}
+    - _TileSize: {r: 13, g: 15, b: 0, a: 0}
   m_BuildTextureStacks: []
