@@ -9,7 +9,7 @@ using DG.Tweening;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 서점 창. F를 누르면 책장 매대가 화면 아래에서 올라오고, 꽂힌 스킬북을 골라 골드로 산다. 스킬만 팔고, 아이템은 상점(ItemShop)에서 판다.
+    /// 서점 창. F를 누르면 책장 매대가 화면 아래에서 올라오고, 꽂힌 스킬북을 골라 골드로 산다. 책을 한 번 누른 뒤에는 WASD로 옆 책으로 옮겨 가고 스페이스바로 살 수 있다. 스킬만 팔고, 아이템은 상점(ItemShop)에서 판다.
     /// 그리는 순서는 책장(bookshelf) → 책 → 턱(bookshelffence)이다. 턱이 책보다 앞에 있어야 책 아래쪽이 가려져 매대에 꽂힌 것처럼 보인다.
     /// 캐릭터가 처음부터 가진 스킬(PlayerData의 Start Skills)은 꽂지 않는다. 그래서 매대는 캐릭터마다 다르다.
     /// 산 책은 책장에서 빠져나오고 그 자리는 품절로 비어 있다. 움직임은 BookShopMotion이 맡는다.
@@ -73,6 +73,7 @@ namespace Fishwing.Town
         private Button buyButton; // 사기 버튼
         private Text buyText; // 사기 버튼의 글자
         private Book picked; // 지금 고른 책. 없으면 null
+        private int cursor = -1; // 마지막으로 고른 책의 번호. 사고 나면 picked는 비지만, WASD는 산 자리에서 이어 간다. 아직 안 골랐으면 -1
 
         #region Build - 창 내용 만들기
         /// <summary>
@@ -187,6 +188,7 @@ namespace Fishwing.Town
         {
             if (books == null) Stock();
             picked = null;
+            cursor = -1;
             foreach (Book book in books)
             {
                 BookShopMotion.Finish(book.Cover); // 지난번 구매 연출이 남아 있으면 끝낸다
@@ -222,7 +224,7 @@ namespace Fishwing.Town
 
         #region Pick - 책 고르기
         /// <summary>
-        /// 누른 책을 위로 올리고 설명을 보여 준다. 먼저 고른 책은 다시 꽂는다. 책의 버튼이 호출한다.
+        /// 누른 책을 위로 올리고 설명을 보여 준다. 먼저 고른 책은 다시 꽂는다. 책의 버튼과 WASD(Move)가 호출한다.
         /// 누르자마자 사지 않는 이유: 설명을 보려고 눌렀다가 골드를 써 버리면 되돌릴 수 없다.
         /// </summary>
         private void Pick(Book book)
@@ -230,6 +232,7 @@ namespace Fishwing.Town
             if (IsSold(book.Skill)) return; // 빠져나오는 중인 책을 눌렀을 때
             if (picked != null) Lift(picked, 0f, false);
             picked = book;
+            cursor = System.Array.IndexOf(books, book);
             Lift(book, liftHeight, false);
             MaceSkill skill = book.Skill; // 고른 스킬
             Refresh(skill.DisplayName, $"{skill.Description}\n{skill.CostText}");
@@ -252,6 +255,19 @@ namespace Fishwing.Town
             }
 #endif
             book.Cover.anchoredPosition = new Vector2(book.Home.x, y);
+        }
+        #endregion
+
+        #region Move - WASD로 책 옮기기
+        /// <summary>
+        /// 누른 방향의 책을 고른다. TownWindow.Update가 호출한다. 팔린 책은 건너뛰고, 고를 책이 없으면 그대로 있다. 상점(ItemShop)과 조작을 맞췄다.
+        /// 책을 한 번 누르기 전에는 움직이지 않는다. 이유: 어디서 출발할지 정해지지 않았다.
+        /// </summary>
+        protected override void Move(int x, int y)
+        {
+            if (cursor < 0) return;
+            int next = NextIndex(cursor, x, y, books.Length, Columns, i => !IsSold(books[i].Skill)); // 옮겨 갈 책
+            if (next >= 0) Pick(books[next]);
         }
         #endregion
 
