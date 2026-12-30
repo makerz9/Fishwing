@@ -32,6 +32,7 @@ namespace Fishwing.Town
         private const float Height = 720f; // 세로 길이
         private const int Columns = 4; // 목록 한 줄의 네모 수
         private const float TileSize = 150f; // 네모 한 변의 길이. 목록과 전투 칸이 같아야 끌어다 놓을 때 자연스럽다
+        private const float IconSize = TileSize - 12f; // 네모 안의 스킬 그림. 그림에 바탕이 있어서 테두리 안쪽을 거의 채워야 네모 속의 네모로 보이지 않는다
         private const float TileStep = 164f; // 네모 사이의 거리
         private const float ListX = -205f; // 왼쪽 부분(목록과 설명)의 가운데
         private const float ListWidth = 670f; // 목록이 보이는 부분의 가로 길이
@@ -185,7 +186,7 @@ namespace Fishwing.Town
             tile.Panel = HudParts.NewPanel(objectName, parent, corner, place, Vector2.one * TileSize, TileColor, 12f);
             tile.Panel.raycastTarget = true; // 마우스를 받아야 하는 판
             tile.Panel.gameObject.AddComponent<SkillTile>().SetUp(this, skill, slot);
-            tile.Icon = HudParts.NewImage("Icon", tile.Panel.transform, Vector2.one * (TileSize - 50f));
+            tile.Icon = HudParts.NewImage("Icon", tile.Panel.transform, Vector2.one * IconSize);
             tile.Name = HudParts.NewText("Name", tile.Panel.transform, HudParts.Middle, new Vector2(0f, -6f), new Vector2(TileSize - 20f, 44f), 28, "");
             tile.Key = HudParts.NewText("Key", tile.Panel.transform, HudParts.Middle, new Vector2(0f, TileSize * 0.5f - 22f), new Vector2(TileSize - 24f, 28f), 22, "", TextAnchor.MiddleLeft);
             tile.Key.color = HudParts.Exp;
@@ -202,7 +203,7 @@ namespace Fishwing.Town
         {
             ghostPanel = HudParts.NewPanel("Ghost", parent, HudParts.Middle, Vector2.zero, Vector2.one * TileSize, TileColor, 12f);
             ghost = ghostPanel.rectTransform;
-            ghostIcon = HudParts.NewImage("Icon", ghost, Vector2.one * (TileSize - 50f));
+            ghostIcon = HudParts.NewImage("Icon", ghost, Vector2.one * IconSize);
             ghostName = HudParts.NewText("Name", ghost, HudParts.Middle, new Vector2(0f, -6f), new Vector2(TileSize - 20f, 44f), 28, "");
             ghost.gameObject.SetActive(false);
         }

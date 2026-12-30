@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Sweep
   m_EditorClassIdentifier: 
   displayName: "\uC88C\uC6B0 \uD754\uB4E4\uAE30"
+  icon: {fileID: 21300000, guid: fedcfcb02847469184540e9fb8548b17, type: 3}
   description: "\uba38\ub9ac \uc704\ub85c \uc591\uc606\uc744 \uc138 \ubc88 \uc4f8\uc5b4\uc694. \ub458\ub7ec\uc2f8\uc600\uc744 \ub54c \uc88b\uc544\uc694."
   price: 30
   cooldown: 0.6

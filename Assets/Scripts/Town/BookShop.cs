@@ -125,7 +125,7 @@ namespace Fishwing.Town
             title.color = HudParts.DarkText;
             title.GetComponent<Shadow>().enabled = false;
             HudPanel frame = HudParts.NewPanel("IconFrame", cover.transform, HudParts.Middle, IconPlace, Vector2.one * IconSize, Color.Lerp(color, ink, 0.35f), 10f); // 아이콘 칸. 그림이 없어도 자리가 보인다
-            HudParts.SetSprite(HudParts.NewImage("Icon", frame.transform, Vector2.one * (IconSize - 12f)), skill.Icon);
+            HudParts.SetSprite(HudParts.NewImage("Icon", frame.transform, Vector2.one * (IconSize - 6f)), skill.Icon);
             return book;
         }
         #endregion
