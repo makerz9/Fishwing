@@ -4,16 +4,16 @@ namespace Fishwing.Stages
 {
     /// <summary>
     /// 배경 한 겹을 왼쪽으로 흘려보낸다. 배가 오른쪽으로 빠르게 달리는 것처럼 보이게 하는 연출이다.
-    /// 배 맵 프리팹의 Clouds, Islands, Sea, Crests, Water 오브젝트에 하나씩 붙어 있고, 그 자식 그림들을 옮긴다.
-    /// 가까운 겹일수록 Speed를 크게 준다(시차). 먼 섬은 천천히, 뱃전의 물결은 빠르게 지나가야 깊이와 속도가 느껴진다.
+    /// 배 맵 프리팹의 Clouds, Islands, Rocks, Waves, Sea, Water 오브젝트에 하나씩 붙어 있고, 그 자식 모델과 그림들을 옮긴다.
+    /// 모든 겹의 Speed가 같아도 된다. 모델이 실제로 먼 곳(z)에 놓여 있어서, 원근 카메라(MapCamera)로 보면 먼 섬은 저절로 천천히, 가까운 바위는 빠르게 지나간다.
     /// 배와 땅은 움직이지 않는다. 배를 진짜로 움직이면 플레이어, 찌, 물고기의 물리까지 모두 같이 옮겨야 한다.
     /// </summary>
     public class ScrollLayer : MonoBehaviour
     {
         [Tooltip("왼쪽으로 흐르는 속도(유닛/초). 클수록 배가 빨리 달리는 것처럼 보인다. 음수면 오른쪽으로 흐른다")]
-        [SerializeField] private float speed = 10f; // 겹마다 다르게 준다
-        [Tooltip("이만큼 지나가면 처음 자리로 돌아온다(유닛). 맵 폭 + 그림 하나의 폭보다 커야 빈 곳이 보이지 않는다. 바다처럼 이어 붙인 그림은 그림 폭 x 장수로 맞춘다")]
-        [SerializeField, Min(1f)] private float loopWidth = 115.2f; // 바다 그림 38.4 x 3장. 맵 폭은 76.8이다
+        [SerializeField] private float speed = 18f; // 배가 달리는 속도. 겹마다 따로 바꿀 수도 있다
+        [Tooltip("이만큼 지나가면 처음 자리로 돌아온다(유닛). 화면에 보이는 폭보다 커야 빈 곳이 보이지 않는다. 멀리 있는 겹일수록 화면에 넓게 들어오므로 크게 준다. 바다처럼 이어 붙인 것은 한 장의 폭 x 장수로 맞춘다")]
+        [SerializeField, Min(1f)] private float loopWidth = 115.2f; // 앞 물결 그림 38.4 x 3장
 
         private Transform[] pieces; // 옮길 자식 그림들
         private Vector3[] starts; // 각 그림의 처음 자리. 높이는 그대로 두고 x만 바꾼다
