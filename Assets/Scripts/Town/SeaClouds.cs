@@ -11,11 +11,13 @@ namespace Fishwing.Town
     /// </summary>
     public class SeaClouds : MonoBehaviour
     {
-        private const int Count = 22; // 구름 수. 적으면 화면이 구름이 아니라 흰 막으로만 덮인다
-        private const float Life = 0.42f; // 구름 하나가 눈앞에서 나타나 멀리 사라지기까지(전체 1 중에서)
-        private const float LastStart = 0.5f; // 마지막 구름이 나타나는 때. Life와 더해 1보다 작아야 지도에 구름이 남지 않는다
+        private const int Count = 42; // 구름 수. 적으면 화면이 구름이 아니라 흰 막으로만 덮인다
+        private const float Life = 0.3f; // 구름 하나가 눈앞에서 나타나 멀리 사라지기까지(전체 1 중에서)
+        private const float LastStart = 0.69f; // 마지막 구름이 나타나는 때. Life와 더해 1보다 작아야 지도에 구름이 남지 않는다
         private const float Lens = 0.5f; // 원근의 세기. 크면 구름이 모두 커진다
         private const float Closest = 0.11f; // 가장 가까운 거리. 0에 가까우면 나타나는 순간 끝없이 커진다
+        private const float CoverStart = 0.2f, CoverEnd = 0.7f; // 구름과 안개가 화면을 다 덮고 있는 동안. 사이를 넓히면 구름 속에 더 오래 머문다
+        private const float FadeIn = 0.115f, FadeOut = 0.16f; // 안개가 짙어지는 동안과 걷히는 동안
         private static readonly Vector2 Size = new Vector2(760f, 376f); // 배율이 1일 때 구름 그림의 크기
 
         private Image[] clouds; // 구름들. 뒤 번호일수록 늦게 나타나고 앞에 그려진다
@@ -49,7 +51,7 @@ namespace Fishwing.Town
         /// </summary>
         public void Apply(float t)
         {
-            float cover = Mathf.Min(Mathf.SmoothStep(0f, 1f, (t - 0.16f) / 0.2f), Mathf.SmoothStep(0f, 1f, (0.74f - t) / 0.26f)); // 0.36~0.48에서 1. 이때 뒤의 화면이 바뀐다
+            float cover = Mathf.Min(Mathf.SmoothStep(0f, 1f, (t - CoverStart + FadeIn) / FadeIn), Mathf.SmoothStep(0f, 1f, (CoverEnd + FadeOut - t) / FadeOut)); // 다 덮은 동안 1. 이때 뒤의 화면이 바뀐다
             mist.SetFill(new Color(0.9f, 0.96f, 1f, cover));
             for (int i = 0; i < clouds.Length; i++)
             {
