@@ -12,10 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dc2f15dbb84a4fd5834180a46761a792, type: 3}
   m_Name: Dash
   m_EditorClassIdentifier: 
+  id: 4006
   displayName: "\ub300\uc26c"
   icon: {fileID: 21300000, guid: 7fbc6cae544c4c298f5eaa821b4ae19f, type: 3}
   description: "\uc774\ub3d9\ud558\ub294 \ubc29\ud5a5\uc73c\ub85c \uc21c\uac04 \ub3c4\uc57d\ud574\uc694. \ube60\ub974\uac8c \uc6c0\uc9c1\uc77c\uc218\ub85d \uba40\ub9ac \uac00\uc694."
   price: 0
   cooldown: 0.8
   spCost: 15
+  hitPower: 1
+  damageMultiplier: 1
   trailColor: {r: 0.35, g: 0.9, b: 0.85, a: 0.95}
