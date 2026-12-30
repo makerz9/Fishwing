@@ -12,6 +12,8 @@ namespace Fishwing.UI
         public const float Size = 84f; // 칸 한 변의 길이. GameHud가 칸을 나란히 놓을 때도 쓴다
         private const float UnusableAlpha = 0.4f; // 지금 쓸 수 없는 스킬의 진하기
 
+        private static readonly Color PlateColor = new Color(0.04f, 0.05f, 0.12f, 0.75f); // 키 이름과 SP 글자 뒤에 까는 판의 색. 밝은 그림 위에서도 글자가 읽히게
+
         private HudPanel frame; // 칸의 바탕과 테두리. 재사용 시간에는 테두리를 숨긴다
         private CanvasGroup content; // 아이콘과 이름을 한꺼번에 흐리게 하는 곳
         private Image icon; // 스킬 그림
@@ -25,7 +27,7 @@ namespace Fishwing.UI
         #region Create - 칸 만들기
         /// <summary>
         /// 화면 오른쪽 아래에서 place만큼 떨어진 곳에 칸을 만들고, 왼쪽 위에 누르는 키(key)를 적는다. GameHud가 칸마다 한 번 호출한다.
-        /// SP 글자의 판(CostPlate)을 글자보다 먼저 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 순서가 바뀌면 판이 글자를 가린다.
+        /// 키 이름과 SP의 판(KeyPlate, CostPlate)을 글자보다 먼저 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 순서가 바뀌면 판이 글자를 가린다.
         /// </summary>
         public static SkillSlotView Create(string objectName, Transform parent, Vector2 place, string key)
         {
@@ -41,9 +43,11 @@ namespace Fishwing.UI
 
             slot.cover = HudParts.NewPanel("Cooldown", box, Vector2.zero, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.6f), 5f);
             slot.cover.enabled = false;
-            slot.costPlate = HudParts.NewPanel("CostPlate", back.transform, HudParts.Middle, new Vector2(13f, -28f), new Vector2(50f, 20f), new Color(0.04f, 0.05f, 0.12f, 0.75f), 5f);
+            slot.costPlate = HudParts.NewPanel("CostPlate", back.transform, HudParts.Middle, new Vector2(13f, -28f), new Vector2(50f, 20f), PlateColor, 5f);
             slot.costPlate.enabled = false; // SP가 드는 스킬이 들어올 때만 Show가 켠다
             slot.cost = HudParts.NewText("Cost", back.transform, HudParts.Middle, new Vector2(0f, -28f), new Vector2(inner - 10f, 20f), 16, "", TextAnchor.MiddleRight);
+            float keyWidth = key.Length > 1 ? 50f : 20f; // 키 이름 판의 길이. R처럼 한 글자면 짧게
+            HudParts.NewPanel("KeyPlate", back.transform, HudParts.Middle, new Vector2(keyWidth * 0.5f - 38f, 28f), new Vector2(keyWidth, 20f), PlateColor, 5f);
             HudParts.NewText("Key", back.transform, HudParts.Middle, new Vector2(0f, 28f), new Vector2(inner - 10f, 20f), 16, key, TextAnchor.MiddleLeft).color = HudParts.Exp;
             return slot;
         }
