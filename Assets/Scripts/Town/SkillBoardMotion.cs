@@ -8,7 +8,7 @@ using DG.Tweening;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 스킬 할당 화면(SkillBoard)의 움직임 모음: 나타나기, 커지기, 날아가기, 튕기기, 빛나기, 물 차오르기.
+    /// 스킬 할당 화면(SkillBoard)의 움직임 모음: 나타나기, 커지기, 밀려가기, 날아가기, 튕기기, 빛나기, 물 차오르기.
     /// DOTween은 저장소에 없고 PC마다 설치하므로 #if DOTWEEN으로 감쌌다. 없으면 움직임 없이 바로 끝난 모습이 된다(ComboHudMotion과 같은 방식).
     /// SetUpdate(true)를 쓰는 이유: 창이 열린 동안 게임 시간이 멈춰(timeScale 0) 있어서, 없으면 아무것도 움직이지 않는다.
     /// DOKill(true)를 쓰는 이유: 앞의 움직임을 끝난 모습으로 만들고 새로 시작해야, 빠르게 눌러도 크기나 자리가 어중간하게 남지 않는다.
@@ -41,6 +41,25 @@ namespace Fishwing.Town
 #else
             node.localScale = Vector3.one * size;
 #endif
+        }
+        #endregion
+
+        #region Slide - 목록의 빈자리 메우기
+        /// <summary>
+        /// node를 place 자리까지 부드럽게 민다. instant면 바로 옮긴다. 목록에서 스킬이 빠져 뒤의 네모들이 당겨질 때 SkillBoard.Place가 호출한다.
+        /// SetTarget으로 GameObject를 따로 적는 이유: 커지기(Grow)와 튕기기(Punch)는 Transform에 걸린 움직임을 끝내고 시작한다. 같은 대상이면 미는 도중에 마우스가 닿았을 때 자리로 툭 튄다.
+        /// </summary>
+        public static void Slide(RectTransform node, Vector2 place, bool instant)
+        {
+#if DOTWEEN
+            DOTween.Kill(node.gameObject);
+            if (!instant)
+            {
+                node.DOAnchorPos(place, 0.2f).SetEase(Ease.OutQuad).SetTarget(node.gameObject).SetUpdate(true).SetLink(node.gameObject);
+                return;
+            }
+#endif
+            node.anchoredPosition = place;
         }
         #endregion
 

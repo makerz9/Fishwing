@@ -11,7 +11,7 @@ using DG.Tweening;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 상점 창. F를 누르면 줄무늬 차양이 달린 진열대가 위에서 내려오고, 카드를 골라 아이템을 골드로 산다. 스킬은 서점(BookShop)에서 판다.
+    /// 상점 창. F를 누르면 줄무늬 차양이 달린 진열대가 위에서 내려오고, 카드를 골라 사기 버튼이나 스페이스바로 아이템을 산다. 카드를 한 번 누른 뒤에는 WASD로 옆 카드로 옮겨 갈 수 있다. 스킬은 서점(BookShop)에서 판다.
     /// 진열된 아이템은 하나씩뿐이라 사면 품절된다. 마을에 다시 오면 아이템 목록(ItemCatalog)에서 새로 뽑아 채운다. 희귀와 전설은 드물게 나온다. 같은 아이템을 여러 번 사 모으면 효과가 쌓인다.
     /// 왼쪽에는 카드와 설명이 있고, 화면 오른쪽은 상점 NPC가 설 자리라 비워 둔다.
     /// 산 아이템은 ItemBag에 넣고, 능력치에 더하는 일은 ItemBag의 설명에 적은 스크립트들이 한다. 여닫기와 시간 멈춤은 TownWindow가 맡는다.
@@ -73,6 +73,7 @@ namespace Fishwing.Town
         private Button buyButton; // 사기 버튼
         private Text buyText; // 사기 버튼의 글자
         private Card picked; // 지금 고른 카드. 없으면 null
+        private int cursor = -1; // 마지막으로 고른 카드의 번호. 사고 나면 picked는 비지만, WASD는 산 자리에서 이어 간다. 아직 안 골랐으면 -1
 
         #region Build - 창 내용 만들기
         /// <summary>
@@ -180,6 +181,7 @@ namespace Fishwing.Town
         protected override void OnOpened()
         {
             Select(null);
+            cursor = -1;
             Refresh("어서 오세요!", "아이템은 가지고만 있어도 효과가 나고, 같은 것을 모으면 쌓여요. 물건은 하나씩뿐이에요.");
 #if DOTWEEN
             board.DOKill();
@@ -209,13 +211,14 @@ namespace Fishwing.Town
 
         #region Pick / Select - 카드 고르기
         /// <summary>
-        /// 누른 카드의 설명을 보여 준다. 카드의 버튼이 호출한다. 이미 팔린 카드는 고를 수 없다.
+        /// 누른 카드의 설명을 보여 준다. 카드의 버튼과 WASD(Move)가 호출한다. 이미 팔린 카드는 고를 수 없다.
         /// 누르자마자 사지 않는 이유: 설명을 보려고 눌렀다가 골드를 써 버리면 되돌릴 수 없다(서점과 같다).
         /// </summary>
         private void Pick(Card card)
         {
             if (card.Sold) return;
             Select(card);
+            cursor = System.Array.IndexOf(cards, card);
             SkillBoardMotion.Punch(card.Panel.transform);
             Refresh(card.Item.DisplayName, card.Item.Description);
         }
@@ -230,9 +233,30 @@ namespace Fishwing.Town
         }
         #endregion
 
+        #region Move - WASD로 카드 옮기기
+        /// <summary>
+        /// 누른 방향의 카드를 고른다. TownWindow.Update가 호출한다. 고를 카드가 없으면 그대로 있다.
+        /// 카드를 한 번 누르기 전에는 움직이지 않는다. 이유: 어디서 출발할지 정해지지 않았다.
+        /// </summary>
+        protected override void Move(int x, int y)
+        {
+            if (cursor < 0) return;
+            int next = NextIndex(cursor, x, y, cards.Length, Columns, i => !cards[i].Sold); // 옮겨 갈 카드
+            if (next >= 0) Pick(cards[next]);
+        }
+        #endregion
+
+        #region Confirm - 스페이스바로 사기
+        /// <summary>
+        /// 스페이스바를 누르면 사기 버튼을 누른 것과 똑같이 고른 아이템을 산다. TownWindow.Update가 호출한다.
+        /// Buy를 그대로 부르는 이유: 고른 카드가 없을 때와 골드가 모자랄 때의 처리가 버튼과 같아진다.
+        /// </summary>
+        protected override void Confirm() => Buy();
+        #endregion
+
         #region Buy - 고른 아이템 사기
         /// <summary>
-        /// 값을 내고 아이템을 하나 얻은 뒤 그 카드를 품절로 만든다. 사기 버튼이 호출한다. 골드가 모자라면 카드를 흔들어 알려 준다.
+        /// 값을 내고 아이템을 하나 얻은 뒤 그 카드를 품절로 만든다. 사기 버튼과 스페이스바(Confirm)가 호출한다. 골드가 모자라면 카드를 흔들어 알려 준다.
         /// 최대 HP나 SP가 오르면 오른 만큼 바로 채우는 이유: 최대치만 오르면 방금 샀는데 막대가 줄어든 것처럼 보인다.
         /// </summary>
         private void Buy()

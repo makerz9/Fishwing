@@ -10,7 +10,7 @@ namespace Fishwing.Town
 {
     /// <summary>
     /// 마을에서 F로 여는 창의 공용 부모. 스테이지 선택(StageSelect), 서점(BookShop), 상점(ItemShop)이 상속받는다.
-    /// 열고 닫기, 시간 멈춤(GamePause), 플레이어 입력 끄기, Esc를 여기서 맡고, 자식은 창에 들어갈 내용만 만든다.
+    /// 열고 닫기, 시간 멈춤(GamePause), 플레이어 입력 끄기, Esc, 스페이스바, WASD를 여기서 맡고, 자식은 창에 들어갈 내용만 만든다.
     /// 이유: 여닫는 순서가 한 프레임만 어긋나도 메뉴가 겹쳐 열리거나 시간이 멈춘 채 남아서, 창마다 따로 만들지 않고 한 번만 맞춘다. 숙소도 이것을 상속하면 된다.
     /// </summary>
     public abstract class TownWindow : MonoBehaviour
@@ -43,7 +43,7 @@ namespace Fishwing.Town
         }
         #endregion
 
-        #region Build / OnOpened / Back / PlayClose - 자식이 채우는 곳
+        #region Build / OnOpened / Back / Confirm / Move / PlayClose - 자식이 채우는 곳
         /// <summary>창의 내용을 parent 아래에 만든다. Awake가 한 번 호출한다</summary>
         protected abstract void Build(Transform parent);
 
@@ -52,6 +52,14 @@ namespace Fishwing.Town
 
         /// <summary>Esc를 눌렀을 때 할 일. 보통은 창을 닫는다. StageSelect가 출항 연출 중에 막으려고 바꿔 쓴다</summary>
         protected virtual void Back() => Close();
+
+        /// <summary>스페이스바를 눌렀을 때 할 일. 보통은 아무 일도 하지 않는다. 상점(ItemShop)과 서점(BookShop)이 고른 것을 사려고 바꿔 쓴다</summary>
+        protected virtual void Confirm() { }
+
+        /// <summary>
+        /// WASD를 눌렀을 때 할 일. x는 오른쪽이 1, 왼쪽이 -1이고 y는 아래쪽이 1, 위쪽이 -1이다. 보통은 아무 일도 하지 않는다. 상점(ItemShop)과 서점(BookShop)이 고른 것을 옮기려고 바꿔 쓴다
+        /// </summary>
+        protected virtual void Move(int x, int y) { }
 
         /// <summary>닫는 연출을 내고 끝나면 done을 부른다. 연출이 없는 창은 바로 닫힌다. 서점이 매대를 내릴 때 바꿔 쓴다</summary>
         protected virtual void PlayClose(System.Action done) => done();
@@ -70,9 +78,10 @@ namespace Fishwing.Town
         }
         #endregion
 
-        #region Update - 열기, 닫기 마무리, Esc 키
+        #region Update - 열기, 닫기 마무리, 키 입력
         /// <summary>
-        /// 예약해 둔 열기와 닫기를 처리하고, 열려 있으면 Esc로 닫는다. Unity가 매 프레임 호출한다(시간이 멈춰도 불린다).
+        /// 예약해 둔 열기와 닫기를 처리하고, 열려 있으면 Esc로 닫고, 스페이스바로 Confirm을, WASD로 Move를 부른다. Unity가 매 프레임 호출한다(시간이 멈춰도 불린다).
+        /// 닫는 연출 중(leaving)에는 키를 보지 않는다. 이유: 사라지는 상점에서 아이템이 사지면 안 된다.
         /// 닫을 때 한 프레임 늦게 입력을 켜는 이유: 같은 프레임에 켜면 PauseMenu도 그 Esc를 보고 메뉴를 열어 버린다.
         /// </summary>
         private void Update()
@@ -94,7 +103,38 @@ namespace Fishwing.Town
                 return;
             }
             Keyboard keyboard = Keyboard.current; // 연결된 키보드가 없으면 null
-            if (window.activeSelf && keyboard != null && keyboard.escapeKey.wasPressedThisFrame) Back();
+            if (!window.activeSelf || leaving || keyboard == null) return;
+            if (keyboard.escapeKey.wasPressedThisFrame) Back();
+            else if (keyboard.spaceKey.wasPressedThisFrame) Confirm();
+            else if (keyboard.wKey.wasPressedThisFrame) Move(0, -1);
+            else if (keyboard.sKey.wasPressedThisFrame) Move(0, 1);
+            else if (keyboard.aKey.wasPressedThisFrame) Move(-1, 0);
+            else if (keyboard.dKey.wasPressedThisFrame) Move(1, 0);
+        }
+        #endregion
+
+        #region NextIndex - WASD로 옮겨 갈 자리 찾기
+        /// <summary>
+        /// 왼쪽 위부터 한 줄에 columns개씩 놓인 물건에서, from번의 (x, y) 방향에 있는 고를 수 있는 물건의 번호를 찾는다. 없으면 -1이다. ItemShop과 BookShop의 Move가 호출한다.
+        /// 팔린 것은 건너뛴다. 이유: 거기서 멈추면 그 너머의 물건은 키보드로 고를 수 없다.
+        /// 위아래로 갈 때 바로 그 칸이 팔렸으면 그 줄에서 가장 가까운 것을 고른다. 줄 끝에서 더 가면 다음 줄로 넘어가지 않고 그대로 있다.
+        /// </summary>
+        protected static int NextIndex(int from, int x, int y, int count, int columns, System.Func<int, bool> canPick)
+        {
+            int best = -1; // 지금까지 찾은 가장 가까운 물건
+            int bestDistance = int.MaxValue; // 그 물건까지의 거리
+            for (int i = 0; i < count; i++)
+            {
+                int right = i % columns - from % columns; // 오른쪽으로 몇 칸 떨어졌는지
+                int down = i / columns - from / columns; // 아래로 몇 줄 떨어졌는지
+                bool ahead = x != 0 ? down == 0 && right * x > 0 : down * y > 0; // 누른 방향에 있는지. 좌우는 같은 줄만 본다
+                if (!ahead || !canPick(i)) continue;
+                int distance = Mathf.Abs(down) * columns + Mathf.Abs(right); // 줄에 columns를 곱해서, 먼 줄보다 가까운 줄이 늘 먼저다
+                if (distance >= bestDistance) continue;
+                best = i;
+                bestDistance = distance;
+            }
+            return best;
         }
         #endregion
 
