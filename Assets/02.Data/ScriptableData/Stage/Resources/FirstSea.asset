@@ -17,6 +17,10 @@ MonoBehaviour:
   town: {fileID: 21300000, guid: 743e357bdbd051f7912e8b6954a61c0f, type: 3}
   star: {fileID: 21300000, guid: bf420a6ce4d1568ab4554b04bda40e66, type: 3}
   boat: {fileID: 21300000, guid: 04b7c6d119bc572e9b769f4c6cdfb3b7, type: 3}
+  clouds:
+  - {fileID: 21300000, guid: 2c5224eb087c5affb9b1421adb7829ef, type: 3}
+  - {fileID: 21300000, guid: b663240b8d695cb193d5d05e2739ad4f, type: 3}
+  - {fileID: 21300000, guid: ee6e9a97036455268d76c2a4b22a1e01, type: 3}
   stages:
   - id: 7000
     title: "\uD574\uBCC0"

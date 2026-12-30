@@ -43,6 +43,7 @@ namespace Fishwing.Stages
         [SerializeField] private Sprite town; // 가운데 마을 그림
         [SerializeField] private Sprite star; // 별 그림. 못 받은 별은 같은 그림을 어둡게 쓴다
         [SerializeField] private Sprite boat; // 출항할 때 마을에서 해역까지 가는 배
+        [SerializeField] private Sprite[] clouds = new Sprite[0]; // 지도를 펼치고 접을 때 뚫고 지나가는 구름들
         [SerializeField] private Stage[] stages = new Stage[0]; // 이 해의 해역들
 
         public string Title => title;
@@ -50,6 +51,7 @@ namespace Fishwing.Stages
         public Sprite Town => town;
         public Sprite Star => star;
         public Sprite Boat => boat;
+        public Sprite[] Clouds => clouds;
         public Stage[] Stages => stages;
 
         #region TotalStars / IsOpen - 모은 별과 잠금

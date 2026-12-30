@@ -10,7 +10,7 @@ namespace Fishwing.Town
     /// <summary>
     /// 출항 창. 부두(TownPlace)에서 F를 누르면 열린다. 화면이 둘이다.
     /// - 출항 준비: 왼쪽에 "지도 보기", 오른쪽에 스킬 할당 화면(SkillBoard).
-    /// - 해 지도(SeaMap): "지도 보기"를 누르면 줌아웃되며 나온다. 해역을 골라 출항하고, "마을로 돌아가기"를 누르면 줌인되며 출항 준비로 돌아온다.
+    /// - 해 지도(SeaMap): "지도 보기"를 누르면 구름(SeaClouds)을 뚫고 올라가며 나온다. 해역을 골라 출항하고, "마을로 돌아가기"를 누르면 구름을 뚫고 내려와 출항 준비로 돌아온다.
     /// 해역 목록은 SeaChart 에셋(Assets/02.Data/ScriptableData/Stage/Resources/FirstSea)에서 고친다. 줌은 SeaMapMotion이, 여닫기와 시간 멈춤은 TownWindow가 맡는다.
     /// 고른 맵과 해역 번호는 StageLoader에 적어 두고, 전투 씬이 읽는다.
     /// </summary>
@@ -25,6 +25,7 @@ namespace Fishwing.Town
         private CanvasGroup ready; // 출항 준비 화면 전체. 줌아웃할 때 한꺼번에 작아지며 사라진다
         private SkillBoard board; // 스킬 할당 화면. 스킬 목록(catalog)이 없으면 null
         private SeaMap map; // 해 지도. 지도 에셋이 없으면 null
+        private SeaClouds clouds; // 두 화면 사이에서 뚫고 지나가는 구름. 지도 에셋이 없으면 null
         private bool onMap; // 지도를 보고 있는지. 아니면 출항 준비 화면이다
         private bool zooming; // 줌 연출 중인지. 그동안은 키와 버튼을 모두 무시한다
 
@@ -48,6 +49,7 @@ namespace Fishwing.Town
             }
             map = SeaMap.Create(parent, chart, Depart, CloseMap);
             map.gameObject.SetActive(false);
+            clouds = SeaClouds.Create(parent, chart.Clouds); // 나중에 만들어서 두 화면을 모두 가린다
         }
 
         /// <summary>
@@ -80,7 +82,7 @@ namespace Fishwing.Town
             onMap = false;
             if (map != null)
             {
-                SeaMapMotion.Apply(ready, map.Group, 0f);
+                SeaMapMotion.Apply(ready, map.Group, clouds, 0f);
                 map.gameObject.SetActive(false);
             }
             ready.blocksRaycasts = true;
@@ -118,7 +120,7 @@ namespace Fishwing.Town
             zooming = true;
             ready.blocksRaycasts = false;
             map.Group.blocksRaycasts = false;
-            SeaMapMotion.Zoom(ready, map.Group, outward, () =>
+            SeaMapMotion.Zoom(ready, map.Group, clouds, outward, () =>
             {
                 zooming = false;
                 onMap = outward;
