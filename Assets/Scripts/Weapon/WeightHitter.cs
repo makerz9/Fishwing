@@ -288,9 +288,11 @@ namespace Fishwing.Weapon
         /// 이 컴포넌트가 꺼져 있으면(빈 찌) 연출만 낸다. 이유: Unity는 꺼진 컴포넌트의 LateUpdate만 멈추고, 밖에서 부른 함수는 그대로 실행한다.
         /// Struck을 알리지 않는 이유: 충격파가 또 충격파를 부르거나 무기가 두 번 닳는 것을 막는다. 알릴지는 부르는 쪽이 정한다.
         /// 방금 직접 맞은 대상은 hitGap 때문에 저절로 빠지므로 같은 공격에 두 번 맞지 않는다.
+        /// 상점에서 산 아이템(ItemStat.Shock)은 여기서 반경에 곱한다. 이유: 모든 충격파와 복어 폭발이 여기를 지나서, 맞는 범위와 보이는 고리가 언제나 같이 커진다.
         /// </summary>
         public bool Burst(Vector2 center, float radius, float multiplier, float edgeDamage, Color color)
         {
+            radius *= 1f + ItemBag.Bonus(ItemStat.Shock) / 100f;
             if (HitFeedback.Instance != null) HitFeedback.Instance.Play(center, 1.2f, radius, color, lineRenderer.sharedMaterial);
             if (!isActiveAndEnabled) return false; // 빈 찌로 내려찍었을 때. 바닥을 친 연출만 내고 아무도 때리지 않는다
             int count = Physics2D.OverlapCircle(center, radius, filter, near);

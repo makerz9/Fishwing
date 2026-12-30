@@ -10,12 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: 5005_Flippers
+  m_Name: 5000_SeaweedProtein
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
-  id: 5005
-  displayName: "\uc624\ub9ac\ubc1c"
+  id: 5000
+  displayName: "\ubbf8\uc5ed\ub9db \ud504\ub85c\ud2f4"
   icon: {fileID: 0}
-  stat: 5
+  tier: 0
+  stat: 6
   amount: 5
-  price: 25
-  description: "\uc2e0\uc73c\uba74 \ubc1c\ub180\ub9bc\uc774 \uac00\ubcbc\uc6cc\uc9d1\ub2c8\ub2e4. \ub354 \ube60\ub974\uac8c \uc6c0\uc9c1\uc785\ub2c8\ub2e4."
+  price: 30
+  pickupText: "\ud718\ub450\ub974\ub294 \ud798\uc774 \uac15\ud574\uc9d1\ub2c8\ub2e4."
+  description: "\ud314 \ud798\uc774 \uc911\ucca9\ub2f9 +5\uc529 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  flavorText: 

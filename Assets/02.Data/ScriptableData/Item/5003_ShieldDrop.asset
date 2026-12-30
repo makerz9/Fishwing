@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
+  m_Name: 5003_ShieldDrop
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
+  id: 5003
+  displayName: "\uc274\ub4dc\ubc29\uc6b8"
+  icon: {fileID: 0}
+  tier: 0
+  stat: 7
+  amount: 20
+  price: 30
+  pickupText: "\uacf5\uaca9\ubc1b\uc9c0 \uc54a\uc73c\uba74 \uc784\uc2dc \ubc29\uc5b4\ub9c9\uc744 \uc5bb\uc2b5\ub2c8\ub2e4."
+  description: "3\ucd08 \ub3d9\uc548 \ud53c\ud574\ubc1b\uc9c0 \uc54a\uc744 \uc2dc \uc911\ucca9\ub2f9 +20\ub9cc\ud07c\uc758 \ubcf4\ud638\ub9c9\uc744 \uc0dd\uc131\ud569\ub2c8\ub2e4."
+  flavorText: 

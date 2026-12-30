@@ -35,7 +35,7 @@ namespace Fishwing.UI
         private Text questText; // 퀘스트 내용
         private Image portrait; // 캐릭터 초상화
         private Text portraitName; // 초상화가 없을 때 보여 줄 이름
-        private HudBar hpBar, spBar, expBar; // 체력, SP, 경험치 막대
+        private HudBar hpBar, shieldBar, spBar, expBar; // 체력, 보호막, SP, 경험치 막대
         private Text levelText; // 레벨 숫자
         private SkillSlotView leftSlot, rightSlot, shiftSlot, rSlot; // 스킬 네 칸
         private WeaponView weapon; // 무기, 내구도, 쟁여둔 생선
@@ -118,6 +118,7 @@ namespace Fishwing.UI
             portraitName = HudParts.NewText("Name", frame.transform, HudParts.Middle, Vector2.zero, new Vector2(120f, 48f), 40, "");
 
             hpBar = HudBar.Create("HP", transform, HudParts.BottomLeft, new Vector2(372f, 214f), new Vector2(344f, 38f), HudParts.Hp);
+            shieldBar = HudBar.Create("Shield", transform, HudParts.BottomLeft, new Vector2(372f, 243f), new Vector2(344f, 12f), HudParts.Shield); // 체력보다 먼저 깎이므로 바로 위에 붙인다
             spBar = HudBar.Create("SP", transform, HudParts.BottomLeft, new Vector2(343f, 173f), new Vector2(286f, 26f), HudParts.Sp);
 
             expBar = HudBar.Create("EXP", transform, HudParts.BottomLeft, new Vector2(334f, 96f), new Vector2(420f, 10f), HudParts.Exp);
@@ -170,6 +171,8 @@ namespace Fishwing.UI
                 coinText.text = shownGold.ToString("N0"); // 1,234처럼 쉼표를 넣는다
             }
             hpBar.SetValue(player.CurrentHP, player.MaxHP, HudParts.Hp);
+            shieldBar.gameObject.SetActive(player.MaxShield > 0f); // 보호막 아이템이 없으면 빈 막대도 보이지 않는다
+            shieldBar.SetValue(player.Shield, player.MaxShield, HudParts.Shield, false);
             spBar.SetValue(player.CurrentSP, player.MaxSP, player.SpDenied ? HudParts.Danger : HudParts.Sp);
             ShowSkill(leftSlot, 0);
             ShowSkill(rightSlot, 1);

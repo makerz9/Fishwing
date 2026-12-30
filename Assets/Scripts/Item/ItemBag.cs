@@ -7,7 +7,7 @@ namespace Fishwing.Item
     /// <summary>
     /// 가진 아이템의 개수를 세고, 능력치마다 얼마나 오르는지 알려 주는 가방. 같은 아이템은 제한 없이 쌓이고 개수만큼 효과가 더해진다.
     /// - 넣는 곳: 마을의 상점(ItemShop)이 팔 때 Add를 부른다. 나중에 적이 떨어뜨리는 아이템도 Add만 부르면 된다.
-    /// - 읽는 곳: PlayerCharacter(HP, SP, 공격력), PlayerController2D(이동 속도), WeightHitter(치명타 확률)가 Bonus를 더한다.
+    /// - 읽는 곳: PlayerCharacter(HP, SP, 공격력, 보호막, 회복, 피해 감소), PlayerController2D(이동 속도, 점프), PlayerArmAim(팔 힘), WeightHitter(치명타 확률, 충격파), ComboCounter(콤보 시간)가 Bonus를 더한다.
     /// PlayerData(표의 값)에 직접 더하지 않는 이유: 에셋은 플레이 중에 바꾼 값이 에디터에 남아서, 플레이할 때마다 능력치가 계속 쌓인다.
     /// static인 이유: 씬이 바뀌어도 값이 남아서 마을에서 산 것이 전투로 넘어간다(SkillLoadout과 같은 방식). 쓰러져도 남고, 게임을 끄면 사라진다. 저장 기능이 생기면 여기에 붙인다.
     /// </summary>

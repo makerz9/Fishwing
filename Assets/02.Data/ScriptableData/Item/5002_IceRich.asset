@@ -10,12 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: 5000_ClamArmor
+  m_Name: 5002_IceRich
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
-  id: 5000
-  displayName: "\uc870\uac1c \uac11\uc637"
+  id: 5002
+  displayName: "\uc5bc\ubd80\uc790"
   icon: {fileID: 0}
-  stat: 0
-  amount: 15
-  price: 20
-  description: "\ub2e8\ub2e8\ud55c \uc870\uac1c\uaecd\ub370\uae30\ub85c \ub9cc\ub4e0 \uac11\uc637\uc785\ub2c8\ub2e4. \ub354 \uc624\ub798 \ubc84\ud2f8 \uc218 \uc788\uc2b5\ub2c8\ub2e4."
+  tier: 0
+  stat: 2
+  amount: 3
+  price: 30
+  pickupText: "\uc2a4\ud14c\ubbf8\ub098 \ud68c\ubcf5\uc18d\ub3c4\uac00 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  description: "\uc2a4\ud14c\ubbf8\ub098 \ud68c\ubcf5\uc18d\ub3c4\uac00 \uc911\ucca9\ub2f9 \ucd08\ub2f9 +3\uc529 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  flavorText: 

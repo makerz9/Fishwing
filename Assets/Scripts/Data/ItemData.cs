@@ -13,7 +13,24 @@ namespace Fishwing.Data
         SpRegen, // 1초에 회복하는 SP. PlayerCharacter가 더한다
         AttackPower, // 공격력. PlayerCharacter가 더한다
         CriticalChance, // 치명타 확률(%). WeightHitter가 더한다
-        MoveSpeed, // 걷기와 달리기 속도(%). PlayerController2D가 곱한다. 대쉬 거리도 같이 늘어난다
+        MoveSpeed, // 걷기와 달리기 속도(유닛/초). PlayerController2D가 더한다. 대쉬 거리도 같이 늘어난다
+        ArmPower, // 팔 힘(캐릭터 표의 SwingForce). PlayerArmAim이 더한다
+        Shield, // 보호막의 양. 한동안 맞지 않으면 PlayerCharacter가 채운다
+        HealOnHurt, // 맞을 때마다 회복하는 체력. PlayerCharacter가 회복한다
+        JumpPower, // 점프 높이(유닛). PlayerController2D가 더한다. 캐릭터 표의 jumpPower는 속도라서 단위가 다르다
+        DamageReduce, // 한 번 맞을 때 줄어드는 피해. PlayerCharacter가 뺀다
+        Combo, // 콤보가 이어지는 시간(초). ComboCounter가 더한다
+        Shock, // 충격파 반경(%). WeightHitter가 곱한다
+    }
+
+    /// <summary>
+    /// 아이템의 등급. 표의 tier 열에 적은 글자와 이름이 같아야 한다. 높은 등급일수록 상점에 드물게 나온다(ItemCatalog.Pick).
+    /// </summary>
+    public enum ItemTier
+    {
+        Common, // 일반
+        Rare, // 희귀
+        Legendary, // 전설
     }
 
     /// <summary>
@@ -31,25 +48,34 @@ namespace Fishwing.Data
         [Tooltip("상점 카드에 보일 그림. CSV에는 없으므로 여기에 직접 끌어다 넣는다. 비우면 능력치 이름이 나온다")]
         [SerializeField] private Sprite icon; // 표에는 글자만 적을 수 있어서 Apply가 건드리지 않는다
 
+        [Header("등급")]
+        [Tooltip("높은 등급일수록 상점에 드물게 나온다")]
+        [SerializeField] private ItemTier tier = ItemTier.Common; // 나올 확률은 등급마다 ItemCatalog에 있다
+
         [Header("효과")]
         [Tooltip("올려 줄 능력치")]
         [SerializeField] private ItemStat stat = ItemStat.MaxHP; // 어디에 더할지
-        [Tooltip("하나마다 오르는 양. 치명타 확률과 이동 속도는 % 단위")]
+        [Tooltip("하나마다 오르는 양. 치명타 확률과 충격파 범위는 % 단위")]
         [SerializeField] private float amount = 10f; // 두 개면 두 배, 세 개면 세 배가 된다
 
         [Header("상점")]
         [Tooltip("상점 가격(골드)")]
         [SerializeField] private int price = 20; // 몇 개를 가졌든 같은 값이다
-        [SerializeField, TextArea(2, 6)] private string description; // 상점에 보이는 설명. 숫자는 자동으로 붙으므로 적지 않는다
+        [SerializeField, TextArea(1, 3)] private string pickupText; // 얻은 순간 보이는 짧은 글
+        [SerializeField, TextArea(2, 6)] private string description; // 상점에서 골랐을 때 보이는 설명. 글 속의 숫자는 amount와 따로라서 amount를 바꾸면 같이 고친다
+        [SerializeField, TextArea(2, 6)] private string flavorText; // 분위기를 살리는 글. 비어 있으면 상점에 아무것도 나오지 않는다
 
         // 아래는 다른 스크립트가 읽는 값. 밖에서 고칠 수 없게 읽기만 열어 둔다
         public int Id => id;
         public string DisplayName => displayName;
         public Sprite Icon => icon;
+        public ItemTier Tier => tier;
         public ItemStat Stat => stat;
         public float Amount => amount;
         public int Price => price;
+        public string PickupText => pickupText;
         public string Description => description;
+        public string FlavorText => flavorText;
 
         #region Apply - 표 한 줄을 값으로 옮기기
         /// <summary>
@@ -60,14 +86,20 @@ namespace Fishwing.Data
         {
             id = row.GetInt("id", id);
             displayName = row.GetText("name");
+            tier = row.GetEnum("tier", tier);
             stat = row.GetEnum("stat", stat);
             amount = row.GetFloat("amount", amount);
             price = row.GetInt("price", price);
+            pickupText = row.GetText("pickupText");
             description = row.GetText("description");
+            flavorText = row.GetText("flavorText");
         }
         #endregion
 
-        #region StatName / AmountText - 화면에 보일 글
+        #region TierName / StatName / AmountText - 화면에 보일 글
+        /// <summary>등급의 한글 이름. ItemShop이 카드와 설명에 쓴다</summary>
+        public string TierName => tier == ItemTier.Legendary ? "전설" : tier == ItemTier.Rare ? "희귀" : "일반";
+
         /// <summary>
         /// 능력치의 한글 이름. ItemShop이 카드와 설명에 쓴다.
         /// 표에 적지 않고 여기 둔 이유: 같은 능력치를 올리는 아이템이 여러 개여도 이름이 똑같이 나온다.
@@ -83,18 +115,26 @@ namespace Fishwing.Data
                     case ItemStat.SpRegen: return "SP 회복";
                     case ItemStat.AttackPower: return "공격력";
                     case ItemStat.CriticalChance: return "치명타 확률";
+                    case ItemStat.ArmPower: return "팔 힘";
+                    case ItemStat.Shield: return "보호막";
+                    case ItemStat.HealOnHurt: return "맞으면 회복";
+                    case ItemStat.JumpPower: return "점프 높이";
+                    case ItemStat.DamageReduce: return "받는 피해";
+                    case ItemStat.Combo: return "콤보 시간";
+                    case ItemStat.Shock: return "충격파 범위";
                     default: return "이동 속도";
                 }
             }
         }
 
         /// <summary>
-        /// count개를 가졌을 때 오르는 양을 "+30", "+10%"처럼 적는다. ItemShop이 사기 전과 산 뒤를 나란히 보여 줄 때 호출한다.
+        /// count개를 가졌을 때 오르는 양을 "+30", "+10%"처럼 적는다. 받는 피해는 줄어드는 것이 좋으므로 "-4"로 적는다. ItemShop이 사기 전과 산 뒤를 나란히 보여 줄 때 호출한다.
         /// </summary>
         public string AmountText(int count)
         {
-            bool percent = stat == ItemStat.CriticalChance || stat == ItemStat.MoveSpeed; // % 단위인 능력치인지
-            return $"+{amount * count:0.##}{(percent ? "%" : "")}";
+            string unit = stat == ItemStat.CriticalChance || stat == ItemStat.Shock ? "%" : stat == ItemStat.Combo ? "초" : ""; // 숫자 뒤에 붙일 단위
+            string sign = stat == ItemStat.DamageReduce ? "-" : "+"; // 숫자 앞에 붙일 부호
+            return $"{sign}{amount * count:0.##}{unit}";
         }
         #endregion
     }

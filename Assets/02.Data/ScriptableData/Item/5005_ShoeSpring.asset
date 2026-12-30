@@ -10,12 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: 5001_AirTank
+  m_Name: 5005_ShoeSpring
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
-  id: 5001
-  displayName: "\uc0b0\uc18c\ud1b5"
+  id: 5005
+  displayName: "\uc2e0\ubc1c\uc6a9 \uc2a4\ud504\ub9c1"
   icon: {fileID: 0}
-  stat: 1
-  amount: 15
-  price: 20
-  description: "\uc228\uc744 \ub109\ub109\ud788 \ub2f4\uc544 \ub454 \ud1b5\uc785\ub2c8\ub2e4. \uc2a4\ud0ac\uc744 \ub354 \ub9ce\uc774 \uc4f8 \uc218 \uc788\uc2b5\ub2c8\ub2e4."
+  tier: 0
+  stat: 9
+  amount: 2
+  price: 30
+  pickupText: "\uc810\ud504\ub825\uc774 \uc0c1\uc2b9\ud569\ub2c8\ub2e4."
+  description: "\ucd5c\ub300 \uc810\ud504 \ub192\uc774\uac00 \uc911\ucca9\ub2f9 +2\uc529 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  flavorText: 

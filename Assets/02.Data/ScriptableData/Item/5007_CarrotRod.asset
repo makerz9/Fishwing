@@ -10,12 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: 5004_DiveGoggles
+  m_Name: 5007_CarrotRod
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
-  id: 5004
-  displayName: "\uc7a0\uc218 \ubb3c\uc548\uacbd"
+  id: 5007
+  displayName: "\ub2f9\uadfc \ub09a\uc2ef\ub300"
   icon: {fileID: 0}
-  stat: 4
-  amount: 5
+  tier: 0
+  stat: 5
+  amount: 2
   price: 30
-  description: "\ubb3c\uace0\uae30\uc758 \uc57d\ud55c \uacf3\uc774 \ub610\ub837\ud558\uac8c \ubcf4\uc785\ub2c8\ub2e4. \uce58\uba85\ud0c0\uac00 \ub354 \uc790\uc8fc \ub0a9\ub2c8\ub2e4."
+  pickupText: "\uc774\ub3d9\uc18d\ub3c4\uac00 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  description: "\uc911\ucca9\ub2f9 +2\ub9cc\ud07c \uc774\ub3d9\uc18d\ub3c4\uac00 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  flavorText: 

@@ -1,4 +1,5 @@
 using Fishwing.Data;
+using Fishwing.Item;
 using UnityEngine;
 
 namespace Fishwing.Player
@@ -82,7 +83,7 @@ namespace Fishwing.Player
         public float SwingSpeed => Mathf.Min(TopSpeed, recentMouseSpeed * followGain); // 마우스가 요구하는 낚싯대 끝 속도(유닛/초). FishingLine이 휘두르는 중인지 판단할 때 읽는다
         private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
         public float StrengthBoost { get; set; } = 1f; // 팔 힘에 곱하는 값. 콤보가 오르면 ComboCounter가 키우고, 끊기면 1로 되돌린다
-        private float Strength => (Data != null ? Data.SwingForce / tipAcceleration : 1f) * StrengthBoost; // 팔 힘(지금 = 1배). SwingForce가 tipAcceleration(200)과 같으면 1이다
+        private float Strength => ((Data != null ? Data.SwingForce : tipAcceleration) + ItemBag.Bonus(ItemStat.ArmPower)) / tipAcceleration * StrengthBoost; // 팔 힘(지금 = 1배). 상점에서 산 아이템은 SwingForce에 더한다. SwingForce가 tipAcceleration(200)과 같으면 1이다
         private float FeltWeight => Mathf.Max(0.1f, CarryWeight / Mathf.Max(0.1f, Strength)); // 힘까지 따져 팔이 느끼는 무게. 힘이 2배면 무게 2짜리를 1처럼 휘두른다
         private float ArmSpeedRatio => 1f / Mathf.Pow(FeltWeight, weightSlowdown); // 느끼는 무게에 따른 팔 속도 비율(1 = 지금). 힘이 세면 1을 넘는다
         public float WeightSpeedRatio => Mathf.Min(1f, ArmSpeedRatio); // 무게 때문에 느려진 비율. FishingLine이 휘두르기 기준 속도에, MaceSkillSlots가 스킬 속도에 곱한다. 1을 넘기면 힘센 캐릭터가 오히려 더 빨리 휘둘러야 인정된다

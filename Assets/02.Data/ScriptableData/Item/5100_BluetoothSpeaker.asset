@@ -10,12 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: 5002_KelpJelly
+  m_Name: 5100_BluetoothSpeaker
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
-  id: 5002
-  displayName: "\ub2e4\uc2dc\ub9c8 \uc824\ub9ac"
+  id: 5100
+  displayName: "\ube14\ub8e8\ud22c\uc2a4 \uc2a4\ud53c\ucee4"
   icon: {fileID: 0}
-  stat: 2
-  amount: 2
-  price: 25
-  description: "\ubbf8\ub04c\ubbf8\ub04c\ud558\uc9c0\ub9cc \uae30\uc6b4\uc774 \ub0a9\ub2c8\ub2e4. SP\uac00 \ub354 \ube68\ub9ac \ucc28\uc624\ub985\ub2c8\ub2e4."
+  tier: 1
+  stat: 11
+  amount: 0.5
+  price: 60
+  pickupText: "\ucf64\ubcf4 \uc720\uc9c0\uc2dc\uac04\uc744 \ub298\ub824\uc90d\ub2c8\ub2e4."
+  description: "\ucf64\ubcf4 \uc720\uc9c0\uc2dc\uac04\uc744 \uc911\ucca9\ub2f9 +0.5\ucd08 \ub298\ub824\uc90d\ub2c8\ub2e4."
+  flavorText: 

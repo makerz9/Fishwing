@@ -12,9 +12,9 @@ namespace Fishwing.Town
 {
     /// <summary>
     /// 상점 창. F를 누르면 줄무늬 차양이 달린 진열대가 위에서 내려오고, 카드를 골라 아이템을 골드로 산다. 스킬은 서점(BookShop)에서 판다.
-    /// 진열된 아이템은 하나씩뿐이라 사면 품절된다. 마을에 다시 오면 아이템 목록(ItemCatalog)에서 새로 뽑아 채운다. 같은 아이템을 여러 번 사 모으면 효과가 쌓인다.
+    /// 진열된 아이템은 하나씩뿐이라 사면 품절된다. 마을에 다시 오면 아이템 목록(ItemCatalog)에서 새로 뽑아 채운다. 희귀와 전설은 드물게 나온다. 같은 아이템을 여러 번 사 모으면 효과가 쌓인다.
     /// 왼쪽에는 카드와 설명이 있고, 화면 오른쪽은 상점 NPC가 설 자리라 비워 둔다.
-    /// 산 아이템은 ItemBag에 넣고, 능력치에 더하는 일은 PlayerCharacter, PlayerController2D, WeightHitter가 한다. 여닫기와 시간 멈춤은 TownWindow가 맡는다.
+    /// 산 아이템은 ItemBag에 넣고, 능력치에 더하는 일은 ItemBag의 설명에 적은 스크립트들이 한다. 여닫기와 시간 멈춤은 TownWindow가 맡는다.
     /// 그림 파일 없이 HudPanel로 그렸다. 카드의 아이콘은 아이템 에셋의 Icon 칸에 넣으면 나온다.
     /// </summary>
     public class ItemShop : TownWindow
@@ -56,13 +56,16 @@ namespace Fishwing.Town
         private static readonly Vector2 NpcSize = new Vector2(460f, 900f); // NPC 자리의 크기. 그림은 비율을 지키며 이 안에 들어간다
         private static readonly Color BoardColor = new Color(0.1f, 0.2f, 0.36f, 0.97f); // 진열대. 마을의 파란 상점 건물과 맞춘 남색
         private static readonly Color CardColor = new Color(0.95f, 0.93f, 0.85f); // 카드. 글자가 잘 읽히는 종이색
+        private static readonly Color FlavorColor = new Color(0.72f, 0.8f, 0.92f); // 분위기 글. 효과 설명보다 흐리게 해서 구분한다
         private static readonly Color AwningBlue = new Color(0.2f, 0.5f, 0.85f); // 차양의 파란 줄
         private static readonly Color AwningWhite = new Color(0.96f, 0.97f, 1f); // 차양의 흰 줄
+
+        private static readonly Color[] TierColors = { new Color(0.45f, 0.6f, 0.72f), new Color(0.3f, 0.72f, 0.36f), new Color(0.95f, 0.4f, 0.2f) }; // 일반, 희귀, 전설의 색. 글자를 읽지 않아도 귀한 것이 보이게. ItemTier 순서와 같다
 
         private RectTransform board; // 진열대 전체. 내려오고 올라갈 때 이것만 움직인다
         private Card[] cards; // 놓인 카드들
         private Text goldText; // 가진 골드
-        private Text nameText, aboutText, changeText; // 고른 아이템의 이름, 설명, 바뀌는 능력치
+        private Text nameText, tierText, aboutText, flavorText, changeText; // 고른 아이템의 이름, 등급, 설명, 분위기 글, 바뀌는 능력치
         private Button buyButton; // 사기 버튼
         private Text buyText; // 사기 버튼의 글자
         private Card picked; // 지금 고른 카드. 없으면 null
@@ -95,7 +98,7 @@ namespace Fishwing.Town
 
         #region NewCard - 카드 한 장 만들기
         /// <summary>
-        /// 이름, 아이콘 칸, 가진 개수, 가격표가 있는 카드를 만든다. 누르면 고른다. Build가 아이템마다 호출한다.
+        /// 이름, 아이콘 칸, 등급, 가진 개수, 가격표가 있는 카드를 만든다. 누르면 고른다. Build가 아이템마다 호출한다.
         /// 아이콘이 없으면 그 자리에 능력치 이름을 적는다. 이유: 그림이 준비되기 전에도 무엇을 올려 주는 카드인지 보여야 한다.
         /// CanvasGroup을 붙이는 이유: 팔렸을 때 카드 안의 글자와 그림을 하나씩 고치지 않고 한꺼번에 흐리게 할 수 있다.
         /// </summary>
@@ -109,11 +112,12 @@ namespace Fishwing.Town
             Text title = HudParts.NewBareText("Title", root, HudParts.Middle, new Vector2(0f, 130f), new Vector2(226f, 48f), 34);
             title.text = item.DisplayName;
 
-            HudPanel frame = HudParts.NewPanel("IconFrame", root, HudParts.Middle, new Vector2(0f, 32f), Vector2.one * 128f, AwningBlue, 64f); // 동그란 아이콘 칸
+            HudPanel frame = HudParts.NewPanel("IconFrame", root, HudParts.Middle, new Vector2(0f, 32f), Vector2.one * 128f, TierColors[(int)item.Tier], 64f); // 동그란 아이콘 칸. 등급 색으로 칠한다
             if (!HudParts.SetSprite(HudParts.NewImage("Icon", frame.transform, Vector2.one * 96f), item.Icon))
                 HudParts.NewText("Stat", frame.transform, HudParts.Middle, Vector2.zero, new Vector2(108f, 60f), 28, item.StatName);
 
-            card.Owned = HudParts.NewBareText("Owned", root, HudParts.Middle, new Vector2(0f, -60f), new Vector2(200f, 40f), 30);
+            card.Owned = HudParts.NewBareText("Owned", root, HudParts.Middle, new Vector2(82f, -22f), new Vector2(70f, 40f), 32); // 아이콘 오른쪽 아래
+            HudParts.NewBareText("Tier", root, HudParts.Middle, new Vector2(0f, -62f), new Vector2(200f, 36f), 26).text = item.TierName;
             HudParts.NewPanel("TagBack", root, HudParts.Middle, new Vector2(0f, -120f), new Vector2(200f, 56f), HudParts.DarkText, 12f); // 가격표의 바탕
             card.Tag = HudParts.NewText("Tag", root, HudParts.Middle, new Vector2(0f, -120f), new Vector2(180f, 48f), 32, "");
             return card;
@@ -122,7 +126,7 @@ namespace Fishwing.Town
 
         #region BuildInfo - 카드 옆 설명 판
         /// <summary>
-        /// 고른 아이템의 이름, 설명, 바뀌는 능력치와 가진 골드, 사기와 나가기 버튼을 만든다. Build가 호출한다.
+        /// 고른 아이템의 이름, 등급, 설명, 분위기 글, 바뀌는 능력치와 가진 골드, 사기와 나가기 버튼을 만든다. Build가 호출한다.
         /// </summary>
         private void BuildInfo()
         {
@@ -130,9 +134,12 @@ namespace Fishwing.Town
             Transform root = box.transform; // 아래 것들의 부모
             goldText = HudParts.NewText("Gold", root, HudParts.Middle, new Vector2(0f, 300f), new Vector2(332f, 50f), 36, "", TextAnchor.MiddleRight);
             goldText.color = HudParts.Exp;
-            nameText = HudParts.NewText("Name", root, HudParts.Middle, new Vector2(0f, 215f), new Vector2(332f, 60f), 42, "", TextAnchor.MiddleLeft);
-            aboutText = HudParts.NewText("About", root, HudParts.Middle, new Vector2(0f, 90f), new Vector2(332f, 170f), 27, "", TextAnchor.UpperLeft);
-            changeText = HudParts.NewText("Change", root, HudParts.Middle, new Vector2(0f, -65f), new Vector2(332f, 110f), 32, "", TextAnchor.MiddleLeft);
+            nameText = HudParts.NewText("Name", root, HudParts.Middle, new Vector2(0f, 235f), new Vector2(332f, 56f), 42, "", TextAnchor.MiddleLeft);
+            tierText = HudParts.NewText("TierName", root, HudParts.Middle, new Vector2(0f, 190f), new Vector2(332f, 34f), 27, "", TextAnchor.MiddleLeft);
+            aboutText = HudParts.NewText("About", root, HudParts.Middle, new Vector2(0f, 98f), new Vector2(332f, 130f), 27, "", TextAnchor.UpperLeft);
+            flavorText = HudParts.NewText("Flavor", root, HudParts.Middle, new Vector2(0f, -8f), new Vector2(332f, 70f), 22, "", TextAnchor.MiddleLeft);
+            flavorText.color = FlavorColor;
+            changeText = HudParts.NewText("Change", root, HudParts.Middle, new Vector2(0f, -98f), new Vector2(332f, 96f), 32, "", TextAnchor.MiddleLeft);
             changeText.color = HudParts.Good;
             buyButton = HudParts.NewButton("Buy", root, HudParts.Middle, new Vector2(0f, -195f), new Vector2(332f, 80f), "사기", Buy);
             buyText = buyButton.GetComponentInChildren<Text>();
@@ -241,7 +248,7 @@ namespace Fishwing.Town
             card.Sold = true;
             Select(null);
             int count = ItemBag.CountOf(item); // 이제 가진 개수
-            Refresh(item.DisplayName, $"샀어요! 이제 {count}개를 가졌어요.\n{item.StatName} {item.AmountText(count)}");
+            Refresh(item.DisplayName, $"{item.PickupText}\n이제 {count}개를 가졌어요.\n{item.StatName} {item.AmountText(count)}");
             BookShopMotion.CountGold(goldText, before, Visitor.Wallet.Gold);
             SkillBoardMotion.Punch(card.Panel.transform);
         }
@@ -258,11 +265,14 @@ namespace Fishwing.Town
             aboutText.text = about;
             goldText.text = BookShop.GoldText(gold);
             buyButton.gameObject.SetActive(picked != null);
-            changeText.text = "";
+            changeText.text = tierText.text = flavorText.text = "";
             if (picked != null)
             {
                 ItemData item = picked.Item; // 고른 아이템
                 int count = ItemBag.CountOf(item); // 이미 가진 개수
+                tierText.text = item.TierName;
+                tierText.color = TierColors[(int)item.Tier];
+                flavorText.text = item.FlavorText;
                 changeText.text = $"{item.StatName}\n{item.AmountText(count)}  >  {item.AmountText(count + 1)}"; // 사기 전 > 산 뒤
                 buyText.text = $"{item.Price} 골드로 사기";
                 buyText.color = gold < item.Price ? HudParts.Danger : Color.white; // 못 사면 빨갛게

@@ -13,9 +13,16 @@ MonoBehaviour:
   m_Name: ItemCatalog
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Item.ItemCatalog
   items:
-  - {fileID: 11400000, guid: 2b7e3ded7cd6dba4219e20e76488d44b, type: 2}
-  - {fileID: 11400000, guid: 2f44f1dc2a22d65733772ad5debb7332, type: 2}
-  - {fileID: 11400000, guid: 1a0e5a303b0ee77b19cca50d04fa32c8, type: 2}
-  - {fileID: 11400000, guid: 8b75b9ac67e4f22c34499c9829d1c6af, type: 2}
-  - {fileID: 11400000, guid: 44758d678137efe03cfe758a7e1eb058, type: 2}
-  - {fileID: 11400000, guid: 4ded947939b730a7dd469b63d792416c, type: 2}
+  - {fileID: 11400000, guid: 6f0d7379163949179d571fafeea4dc2c, type: 2}
+  - {fileID: 11400000, guid: 85490cfdd3cc467bb90d827f680eb774, type: 2}
+  - {fileID: 11400000, guid: 011745d9b7df400abdf6e01687a4c14b, type: 2}
+  - {fileID: 11400000, guid: c2664bde3d1f46188dfd2824cfdd1bfb, type: 2}
+  - {fileID: 11400000, guid: 0e930f878bec4c8697e1aa2de6bebdc1, type: 2}
+  - {fileID: 11400000, guid: d78453a527624bfb89c214f96fb79218, type: 2}
+  - {fileID: 11400000, guid: de52968aaf2b4826aee7946c27eec7bd, type: 2}
+  - {fileID: 11400000, guid: 56620ad9eabf4a96955627416015c6c6, type: 2}
+  - {fileID: 11400000, guid: 2293ca07de1e4b8a8126ac0e3517fe57, type: 2}
+  - {fileID: 11400000, guid: a35073ffb7d14c1c95ef8ca648e893d8, type: 2}
+  commonWeight: 70
+  rareWeight: 25
+  legendaryWeight: 5

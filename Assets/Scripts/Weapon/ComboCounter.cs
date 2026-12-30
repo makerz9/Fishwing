@@ -1,4 +1,6 @@
 using Fishwing.Character;
+using Fishwing.Data;
+using Fishwing.Item;
 using Fishwing.Player;
 using Fishwing.UI;
 using UnityEngine;
@@ -89,6 +91,7 @@ namespace Fishwing.Weapon
 
         public int Count { get; private set; } // 지금 콤보. 0이면 끊긴 상태
         public float Heat => Mathf.InverseLerp(1f, heatCount, Count); // 콤보가 높은 정도(0~1). 불꽃, 흔들림, 멈칫함이 이만큼 커진다. WeightHitter가 읽고, 콤보 UI에도 넘긴다
+        private float ComboTime => comboTime + ItemBag.Bonus(ItemStat.Combo); // 콤보가 이어지는 시간(초). 상점에서 산 아이템만큼 길어진다
         private MaceSkill Attack => sinceSkill < SkillMemory ? lastSkill : null; // 지금 하고 있는 공격. null이면 휘두르기
         private int NextCount => Count > 0 && sinceRaise < SameAttackTime ? Count : Count + 1; // 지금 맞히면 몇 콤보가 되는지. 같은 공격이면 오르지 않는다
         public float NextDamageRatio => 1f + Bonus(NextCount, damagePerCombo, maxDamageBonus); // 지금 맞히면 데미지에 곱할 값. WeightHitter가 때리기 직전에 읽는다
@@ -134,7 +137,7 @@ namespace Fishwing.Weapon
             if (Count == 0) return;
             bool paused = fishing != null && fishing.IsFighting; // 낚시 중이라 시간이 멈췄는지
             if (!paused) timeLeft -= Time.deltaTime;
-            if (hud != null) hud.SetTime(timeLeft / comboTime, paused);
+            if (hud != null) hud.SetTime(timeLeft / ComboTime, paused);
             if (timeLeft <= 0f) SetCount(0);
         }
         #endregion
@@ -147,7 +150,7 @@ namespace Fishwing.Weapon
         /// </summary>
         public void Register(int airHits)
         {
-            timeLeft = comboTime;
+            timeLeft = ComboTime;
             int next = NextCount; // 이번 타격까지 센 콤보
             if (next == Count) return;
             bool mixed = Count > 0 && Attack != lastAttack; // 바로 앞과 다른 공격으로 이었는지
