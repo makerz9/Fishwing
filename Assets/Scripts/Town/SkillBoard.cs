@@ -7,13 +7,14 @@ using UnityEngine.UI;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 스킬 할당 화면. 출항 창(StageSelect)의 오른쪽에 있다. 왼쪽 위는 배운 스킬 목록(네모, 스크롤), 그 아래는 설명, 오른쪽은 전투 키 네 칸이다.
+    /// 스킬 할당 화면. 출항 창(StageSelect)과 일시정지 메뉴(PauseMenu)의 오른쪽에 있다. 왼쪽 위는 배운 스킬 목록(네모, 스크롤), 그 아래는 설명, 오른쪽은 전투 키 네 칸이다.
     /// - 넣기: 목록의 네모를 칸으로 끌어다 놓는다.
-    /// - 바꾸기: 칸의 스킬을 다른 칸으로 끌면 서로 자리를 바꾼다.
+    /// - 바꾸기: 칸의 스킬을 다른 칸으로 끌면 서로 자리를 바꾼다. 밀려난 스킬이 새 자리로 날아가는 것이 보인다.
     /// - 빼기: 칸의 스킬을 칸 밖에 놓는다. 목록의 제자리로 날아 돌아간다.
     /// - 고르기: 네모를 누르거나 집으면 외곽선이 하얘지고, 옮겨도 그 스킬을 따라다닌다. 마우스를 올린 네모는 살짝 커진다.
     /// 스킬은 한 번에 한 곳에만 보인다. 집거나 칸에 넣은 스킬의 목록 자리는 빈자리로 남는다. 이유: 두 곳에 같이 보이면 옮긴 것이 아니라 복사한 것처럼 느껴진다.
     /// 스테이지를 누르면 네 칸이 차례로 빛나고 바닷물이 화면을 덮은 뒤 전투 씬이 열린다(Depart).
+    /// 전투 중의 메뉴에서는 보기만 하고 옮길 수 없다(locked).
     /// 마우스 알림은 SkillTile이, 움직임은 SkillBoardMotion이, 배운 스킬과 칸의 내용은 SkillLoadout이 맡는다.
     /// </summary>
     public class SkillBoard : MonoBehaviour
@@ -32,8 +33,17 @@ namespace Fishwing.Town
             public float Size = 1f; // 지금의 크기 배율. 튕긴 뒤 돌아갈 크기이고, 바뀔 때만 움직이려고 기억한다
         }
 
-        public const float Width = 1140f; // 화면의 가로 길이. StageSelect가 자리를 잡을 때 읽는다
-        private const float Height = 720f; // 세로 길이
+        /// <summary>네모에서 떨어져 나와 움직이는 스킬 그림</summary>
+        private class Ghost
+        {
+            public RectTransform Rect; // 움직일 대상
+            public HudPanel Panel; // 바탕
+            public Image Icon; // 스킬 그림
+            public Text Name; // 스킬 이름. 그림이 없을 때 보인다
+        }
+
+        public const float Width = 1140f; // 화면의 가로 길이. StageSelect와 PauseMenu가 자리를 잡을 때 읽는다
+        public const float Height = 720f; // 세로 길이. 메뉴의 아이템 칸(ItemBoard)이 높이를 맞출 때 읽는다
         private const int Columns = 4; // 목록 한 줄의 네모 수
         private const float TileSize = 150f; // 네모 한 변의 길이. 목록과 전투 칸이 같아야 끌어다 놓을 때 자연스럽다
         private const float IconSize = TileSize - 12f; // 네모 안의 스킬 그림. 그림에 바탕이 있어서 테두리 안쪽을 거의 채워야 네모 속의 네모로 보이지 않는다
@@ -48,10 +58,14 @@ namespace Fishwing.Town
         private const float SelectedBorder = 6f; // 고른 스킬의 외곽선 두께. 평소(4)보다 두꺼워야 밝은 스킬 색 사이에서도 하얀색이 눈에 띈다
         private const float SnapTime = 0.08f; // 놓은 스킬이 칸 가운데에 붙는 시간(초). 이미 칸 위라서 짧다
         private const float ReturnTime = 0.18f; // 칸 밖에 놓은 스킬이 목록으로 돌아가는 시간(초). 어디로 가는지 눈으로 따라갈 수 있을 만큼
+        private const float SwapTime = 0.28f; // 밀려난 스킬이 새 자리로 날아가는 시간(초). 짧으면 자리가 바뀐 것이 아니라 그림만 바뀐 것처럼 보인다
         private const float CheckStep = 0.12f; // 출항할 때 칸이 하나씩 빛나는 간격(초)
 
         private const string GuideTitle = "스킬을 끌어서 칸에 놓으세요"; // 평소의 설명 칸 제목
         private const string GuideAbout = "네모에 마우스를 올리면 설명이 나와요. 칸에 있는 스킬을 밖으로 끌면 빠져요."; // 평소의 설명 칸 내용
+
+        private const string LockedTitle = "배운 스킬이에요"; // 옮길 수 없을 때의 설명 칸 제목
+        private const string LockedAbout = "네모에 마우스를 올리면 설명이 나와요."; // 옮길 수 없을 때의 설명 칸 내용
 
         private static readonly Color TileColor = new Color(0.12f, 0.2f, 0.36f, 1f); // 네모 바탕
         private static readonly Color BoxColor = new Color(0.06f, 0.11f, 0.22f, 0.9f); // 설명 칸과 스크롤 막대의 바탕
@@ -64,31 +78,34 @@ namespace Fishwing.Town
         private readonly Tile[] slots = new Tile[SkillLoadout.KeyNames.Length]; // 전투 칸 네 개
         private ScrollRect scroll; // 목록을 위아래로 움직이는 기능
         private Text infoName, infoCost, infoAbout; // 설명 칸의 이름, SP와 재사용 시간, 설명
-        private RectTransform ghost; // 마우스를 따라다니는 스킬. 한 번에 하나뿐이라 돌려 쓴다
-        private HudPanel ghostPanel; // ghost의 바탕
-        private Image ghostIcon; // ghost의 그림
-        private Text ghostName; // ghost의 이름. 그림이 없을 때 보인다
+        private Ghost ghost; // 마우스를 따라다니는 스킬. 한 번에 하나뿐이라 돌려 쓴다
+        private Ghost pushed; // 칸에서 밀려나 새 자리로 날아가는 스킬. 끌던 스킬과 동시에 움직여서 하나가 더 필요하다
         private RectTransform water; // 출항할 때 올라와 화면을 덮는 물
+        private bool locked; // 보기만 하는 화면인지. 켜지면 집을 수 없다
         private SkillTile hovered; // 마우스가 올라간 네모. 없으면 null
         private MaceSkill selected; // 고른 스킬. 없으면 null. 네모가 아니라 스킬을 기억해서, 다른 칸으로 옮겨도 하얀 외곽선이 따라간다
         private SkillTile dragged; // 지금 끌고 있는 네모. 없으면 null
-        private MaceSkill held; // ghost가 보여 주고 있는 스킬. 손을 뗀 뒤 날아가는 동안에도 남아 있어, 도착할 때까지 목록 자리를 비워 둔다
+        private MaceSkill held; // ghost가 보여 주고 있는 스킬. 손을 뗀 뒤 날아가는 동안에도 남아 있어, 도착할 때까지 그 자리를 비워 둔다
+        private MaceSkill moving; // pushed가 보여 주고 있는 스킬. 없으면 null
 
         public bool Departing { get; private set; } // 출항 연출 중인지. 그동안은 아무것도 바꿀 수 없다. StageSelect가 Esc를 막을 때도 읽는다
 
         #region Create - 화면 만들기
         /// <summary>
-        /// place 자리에 화면을 만든다. skills는 게임에 나오는 스킬 전부다. StageSelect.Build가 한 번 호출한다.
+        /// place 자리에 화면을 만든다. skills는 게임에 나오는 스킬 전부, hint는 전투 칸 아래에 적을 안내다. StageSelect.Build와 PauseMenu.Awake가 한 번 호출한다.
+        /// locked를 켜면 보기만 하는 화면이 된다. 이유: 전투는 시작할 때 스킬을 복사해 가서(MaceSkillSlots), 전투 중에 옮기면 화면과 실제 키가 달라진다.
         /// 끌고 있는 스킬(ghost)과 물을 맨 나중에, 창(parent)에 바로 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 무엇에도 가려지지 않는다.
         /// </summary>
-        public static SkillBoard Create(Transform parent, Vector2 place, MaceSkill[] skills)
+        public static SkillBoard Create(Transform parent, Vector2 place, MaceSkill[] skills, string hint, bool locked = false)
         {
             HudPanel box = HudParts.NewPanel("SkillBoard", parent, HudParts.Middle, place, new Vector2(Width, Height), new Color(0.04f, 0.09f, 0.2f, 0.8f), 12f);
             SkillBoard board = box.gameObject.AddComponent<SkillBoard>();
+            board.locked = locked;
             board.BuildList(skills);
             board.BuildInfo();
-            board.BuildSlots();
-            board.BuildGhost(parent);
+            board.BuildSlots(hint);
+            board.pushed = NewGhost(parent); // 먼저 만들어서 끌고 있는 스킬보다 뒤에 그려진다
+            board.ghost = NewGhost(parent);
             board.BuildWater(parent);
             return board;
         }
@@ -96,49 +113,19 @@ namespace Fishwing.Town
 
         #region BuildList - 스크롤되는 스킬 목록
         /// <summary>
-        /// 제목, 네모들, 스크롤 막대를 만든다. Create가 호출한다. 네모의 자리와 목록의 길이는 Refresh가 정한다.
-        /// 구조: List(보이는 창) 안의 Content(긴 판)가 위아래로 움직이고, RectMask2D가 창을 벗어난 부분을 자른다.
+        /// 제목, 스크롤되는 목록(HudParts.NewScroll), 네모들을 만든다. Create가 호출한다. 네모의 자리와 목록의 길이는 Refresh가 정한다.
         /// 스크롤은 휠과 오른쪽 막대로 한다. 네모를 끄는 것은 SkillTile이 먼저 받아서 스크롤과 섞이지 않는다.
         /// </summary>
         private void BuildList(MaceSkill[] skills)
         {
             HudParts.NewText("ListTitle", transform, HudParts.Middle, new Vector2(ListX - 170f, 316f), new Vector2(330f, 56f), 38, "스킬 목록", TextAnchor.MiddleLeft);
-            HudPanel list = HudParts.NewPanel("List", transform, HudParts.Middle, new Vector2(ListX, ListY), new Vector2(ListWidth, ListHeight), Color.clear, 0f);
-            list.raycastTarget = true; // 네모 사이의 빈 곳에서도 휠이 먹게
-            list.gameObject.AddComponent<RectMask2D>();
-            RectTransform content = HudParts.NewRect("Content", list.transform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(ListWidth, ListHeight));
-            content.pivot = new Vector2(0.5f, 1f); // 위쪽이 기준이라야 줄이 늘어도 첫 줄이 제자리에 있다
+            scroll = HudParts.NewScroll(transform, new Vector2(ListX, ListY), new Vector2(ListWidth, ListHeight), BoxColor);
             tiles = new Tile[skills.Length];
             for (int i = 0; i < skills.Length; i++)
             {
-                tiles[i] = NewTile("Skill_" + skills[i].DisplayName, content, new Vector2(0.5f, 1f), Vector2.zero, skills[i], -1);
+                tiles[i] = NewTile("Skill_" + skills[i].DisplayName, scroll.content, new Vector2(0.5f, 1f), Vector2.zero, skills[i], -1);
                 tiles[i].Skill = skills[i];
             }
-
-            scroll = list.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = list.rectTransform;
-            scroll.content = content;
-            scroll.horizontal = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped; // 끝에서 튕기지 않고 멈춘다
-            scroll.scrollSensitivity = 40f; // 휠 한 칸에 움직이는 거리
-            scroll.verticalScrollbar = NewScrollbar();
-        }
-
-        /// <summary>
-        /// 목록 오른쪽에 스크롤 막대를 만든다. BuildList가 호출한다. 손잡이의 길이와 자리는 ScrollRect가 목록 길이에 맞춰 바꾼다.
-        /// </summary>
-        private Scrollbar NewScrollbar()
-        {
-            HudPanel track = HudParts.NewPanel("Scrollbar", transform, HudParts.Middle, new Vector2(ListX + ListWidth * 0.5f + 11f, ListY), new Vector2(12f, ListHeight), BoxColor, 6f);
-            track.raycastTarget = true;
-            HudPanel handle = HudParts.NewPanel("Handle", track.transform, HudParts.Middle, Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.75f), 6f); // 크기가 0인 이유: Scrollbar가 앵커를 늘려 길이를 정한다
-            handle.raycastTarget = true;
-            Scrollbar bar = track.gameObject.AddComponent<Scrollbar>();
-            bar.handleRect = handle.rectTransform;
-            bar.targetGraphic = handle;
-            bar.direction = Scrollbar.Direction.BottomToTop; // 위로 올리면 목록의 처음
-            bar.navigation = new Navigation { mode = Navigation.Mode.None }; // 키보드로 선택되어 움직이지 않게
-            return bar;
         }
         #endregion
 
@@ -162,7 +149,7 @@ namespace Fishwing.Town
         /// 오른쪽에 네 칸을 전투 화면(GameHud)과 같은 2x2 순서로 만든다. Create가 호출한다.
         /// 퍼지는 테두리(Ring)를 네 칸보다 먼저 만드는 이유: 칸 뒤에 그려져야 옆 칸의 글자를 덮지 않는다.
         /// </summary>
-        private void BuildSlots()
+        private void BuildSlots(string hint)
         {
             HudParts.NewText("SlotTitle", transform, HudParts.Middle, new Vector2(SlotX, 316f), new Vector2(330f, 44f), 28, "전투에서 쓸 스킬");
             var rings = new HudPanel[slots.Length]; // 칸마다 하나씩 나눠 줄 테두리
@@ -177,7 +164,7 @@ namespace Fishwing.Town
                 slots[i].Ring = rings[i];
                 slots[i].Key.text = SkillLoadout.KeyNames[i];
             }
-            HudParts.NewText("SlotHint", transform, HudParts.Middle, new Vector2(SlotX, -220f), new Vector2(330f, 150f), 22, "전투가 시작되면 바꿀 수 없어요.\n정했으면 왼쪽에서 갈 곳을 골라 주세요.");
+            HudParts.NewText("SlotHint", transform, HudParts.Middle, new Vector2(SlotX, -220f), new Vector2(330f, 150f), 22, hint);
         }
 
         /// <summary>index번 칸의 가운데 자리. 0, 1은 윗줄이고 2, 3은 아랫줄이다. BuildSlots가 쓴다</summary>
@@ -203,18 +190,40 @@ namespace Fishwing.Town
         }
         #endregion
 
-        #region BuildGhost / BuildWater - 끌고 있는 스킬과 바닷물
+        #region NewGhost / BuildWater - 움직이는 스킬과 바닷물
         /// <summary>
-        /// 마우스를 따라다닐 네모를 하나 만들고 숨긴다. Create가 호출한다.
+        /// 네모 밖에서 움직일 스킬 그림을 하나 만들고 숨긴다. Create가 끄는 것(ghost)과 밀려나는 것(pushed)을 하나씩 만든다.
         /// raycastTarget을 켜지 않는 이유: 마우스 바로 아래에 있어서, 마우스를 받으면 그 밑의 칸에 놓을 수 없다.
         /// </summary>
-        private void BuildGhost(Transform parent)
+        private static Ghost NewGhost(Transform parent)
         {
-            ghostPanel = HudParts.NewPanel("Ghost", parent, HudParts.Middle, Vector2.zero, Vector2.one * TileSize, TileColor, 12f);
-            ghost = ghostPanel.rectTransform;
-            ghostIcon = HudParts.NewImage("Icon", ghost, Vector2.one * IconSize);
-            ghostName = HudParts.NewText("Name", ghost, HudParts.Middle, new Vector2(0f, -6f), new Vector2(TileSize - 20f, 44f), 28, "");
-            ghost.gameObject.SetActive(false);
+            var made = new Ghost();
+            made.Panel = HudParts.NewPanel("Ghost", parent, HudParts.Middle, Vector2.zero, Vector2.one * TileSize, TileColor, 12f);
+            made.Rect = made.Panel.rectTransform;
+            made.Icon = HudParts.NewImage("Icon", made.Rect, Vector2.one * IconSize);
+            made.Name = HudParts.NewText("Name", made.Rect, HudParts.Middle, new Vector2(0f, -6f), new Vector2(TileSize - 20f, 44f), 28, "");
+            made.Rect.gameObject.SetActive(false);
+            return made;
+        }
+
+        /// <summary>
+        /// 움직일 그림에 skill을 그리고 place(화면 픽셀)에 띄운다. 집을 때(StartDrag)와 밀려날 때(Push) 호출한다.
+        /// </summary>
+        private static void Lift(Ghost target, MaceSkill skill, Vector3 place, Color line, float border)
+        {
+            target.Rect.position = place;
+            target.Panel.SetStyle(TileColor, line, border, 12f);
+            target.Name.text = HudParts.SetSprite(target.Icon, skill.Icon) ? "" : skill.DisplayName;
+            target.Rect.gameObject.SetActive(true);
+        }
+
+        /// <summary>
+        /// 날아가던 스킬을 모두 바로 도착시킨다. 새로 집거나(StartDrag), 출항하거나(Depart), 창을 다시 열 때(Show) 호출한다.
+        /// </summary>
+        private void FinishFlights()
+        {
+            SkillBoardMotion.Finish(ghost.Rect);
+            SkillBoardMotion.Finish(pushed.Rect);
         }
 
         /// <summary>
@@ -233,15 +242,17 @@ namespace Fishwing.Town
 
         #region Show - 열 때 새로 보여 주기
         /// <summary>
-        /// 지금 상태로 그리고, 목록과 칸이 하나씩 튀어나오게 한다. 서점에서 새로 배운 스킬도 이때 나타난다. 창이 열릴 때마다 StageSelect가 호출한다.
+        /// 지금 상태로 그리고, 목록과 칸이 하나씩 튀어나오게 한다. 서점에서 새로 배운 스킬도 이때 나타난다. 창이 열릴 때마다 StageSelect와 PauseMenu가 호출한다.
         /// 끌던 것을 지우는 이유: 끄는 도중에 Esc로 창을 닫으면 손을 뗐다는 알림이 오지 않아, 다시 열었을 때 그대로 떠 있다.
         /// </summary>
         public void Show()
         {
-            SkillBoardMotion.Finish(ghost);
-            ghost.gameObject.SetActive(false);
+            FinishFlights();
+            ghost.Rect.gameObject.SetActive(false);
+            pushed.Rect.gameObject.SetActive(false);
             dragged = null;
             held = null;
+            moving = null;
             hovered = null;
             selected = null;
             Describe(null);
@@ -262,9 +273,9 @@ namespace Fishwing.Town
         private void Describe(MaceSkill skill)
         {
             if (dragged != null) return;
-            infoName.text = skill != null ? skill.DisplayName : GuideTitle;
+            infoName.text = skill != null ? skill.DisplayName : locked ? LockedTitle : GuideTitle;
             infoCost.text = skill != null ? skill.CostText : "";
-            infoAbout.text = skill != null ? skill.Description : GuideAbout;
+            infoAbout.text = skill != null ? skill.Description : locked ? LockedAbout : GuideAbout;
         }
         #endregion
 
@@ -329,23 +340,20 @@ namespace Fishwing.Town
 
         #region StartDrag / Drag - 집어서 끌기
         /// <summary>
-        /// 네모의 스킬을 집는다. 빈 칸과, 이미 칸에 넣어 비어 있는 목록 자리는 집을 것이 없어 무시한다. 끌기 시작할 때 SkillTile이 호출한다. mouse는 화면 픽셀이다.
-        /// 먼저 Finish를 부르는 이유: ghost는 하나뿐이라, 앞의 스킬이 아직 움직이는 중이면 그것부터 끝내야 한다.
+        /// 네모의 스킬을 집는다. 보기만 하는 화면(locked)이면 아무 일도 하지 않는다. 여기서만 막아도 되는 이유: 집지 않으면 놓기(Drop, EndDrag)도 일어나지 않는다. 빈 칸과, 이미 칸에 넣어 비어 있는 목록 자리는 집을 것이 없어 무시한다. 끌기 시작할 때 SkillTile이 호출한다. mouse는 화면 픽셀이다.
+        /// 먼저 FinishFlights를 부르는 이유: ghost는 하나뿐이라, 앞의 스킬이 아직 움직이는 중이면 그것부터 끝내야 한다.
         /// </summary>
         public void StartDrag(SkillTile tile, Vector2 mouse)
         {
-            if (Departing) return;
-            SkillBoardMotion.Finish(ghost);
+            if (Departing || locked) return;
+            FinishFlights();
             if (tile.Skill == null || tile.Slot < 0 && SkillLoadout.SlotOf(tile.Skill) >= 0) return;
             MaceSkill skill = tile.Skill; // 집은 스킬
             Describe(skill);
             dragged = tile;
             held = skill;
             selected = skill; // 집은 것도 고른 것으로 본다. 놓은 뒤에도 어디에 넣었는지 하얗게 보인다
-            ghost.position = mouse;
-            ghostPanel.SetStyle(TileColor, Color.white, SelectedBorder, 12f);
-            ghostName.text = HudParts.SetSprite(ghostIcon, skill.Icon) ? "" : skill.DisplayName;
-            ghost.gameObject.SetActive(true);
+            Lift(ghost, skill, mouse, Color.white, SelectedBorder);
             Refresh();
         }
 
@@ -355,29 +363,48 @@ namespace Fishwing.Town
         /// </summary>
         public void Drag(Vector2 mouse)
         {
-            if (dragged != null) ghost.position = mouse;
+            if (dragged != null) ghost.Rect.position = mouse;
         }
         #endregion
 
-        #region Drop / EndDrag - 놓기
+        #region Drop / Push / EndDrag - 놓기
         /// <summary>
-        /// 집은 스킬을 slot번 칸에 넣고, 칸 가운데로 빨려 들어가 꽂히는 모습을 보여 준다. 칸 위에서 손을 떼면 그 칸의 SkillTile이 호출한다.
-        /// 값은 바로 바꾸고 칸의 그림만 도착한 뒤에 바꾸는 이유: 움직이는 중에 출항하거나 창을 닫아도 넣은 스킬이 빠지지 않는다.
+        /// 집은 스킬을 slot번 칸에 넣고, 칸 가운데로 빨려 들어가 꽂히는 모습을 보여 준다. 그 칸에 다른 스킬이 있었으면 Push가 새 자리로 날려 보낸다. 칸 위에서 손을 떼면 그 칸의 SkillTile이 호출한다.
+        /// 값은 바로 바꾸고 그림만 도착한 뒤에 바꾸는 이유: 움직이는 중에 출항하거나 창을 닫아도 넣은 스킬이 빠지지 않는다.
         /// </summary>
         public void Drop(int slot)
         {
             if (dragged == null) return;
             MaceSkill skill = dragged.Skill; // 넣을 스킬
-            int from = SkillLoadout.SlotOf(skill); // 원래 있던 칸. 자리를 맞바꾸면 그 칸도 같이 튕긴다
-            MaceSkill before = SkillLoadout.SkillAt(slot); // 이 칸에 있던 스킬. 밀려나면 목록으로 돌아간다
+            int from = SkillLoadout.SlotOf(skill); // 원래 있던 칸. 목록에서 왔으면 -1. 밀려난 스킬이 이리로 온다
+            MaceSkill before = SkillLoadout.SkillAt(slot); // 이 칸에 있던 스킬. 없으면 null
             dragged = null; // 뒤따라오는 EndDrag가 "밖에 놓았다"고 여기지 않게 먼저 비운다
             SkillLoadout.Assign(slot, skill);
-            SkillBoardMotion.Fly(ghost, slots[slot].Panel.transform.position, SnapTime, () =>
+            if (before != null && before != skill) Push(before, slot, from);
+            Refresh();
+            SkillBoardMotion.Fly(ghost.Rect, slots[slot].Panel.transform.position, SnapTime, () =>
             {
                 Land();
                 Hit(slot, 0f);
-                if (from >= 0 && from != slot && SkillLoadout.SkillAt(from) != null) Hit(from, 0f);
-                if (before != null && SkillLoadout.SlotOf(before) < 0) Punch(Listed(before)); // 밀려난 스킬이 어디로 갔는지 보이게
+            });
+        }
+
+        /// <summary>
+        /// slot번 칸에서 밀려난 스킬을 새 자리로 날려 보낸다. 칸끼리 바꿨으면 상대가 있던 칸(to)으로, 목록에서 온 스킬에 밀렸으면(to가 -1) 목록의 제자리로 간다. Drop이 호출한다.
+        /// 날아가는 동안 도착할 자리를 비워 두는(moving) 이유: 미리 보이면 같은 스킬이 두 곳에 있는 것처럼 보인다.
+        /// </summary>
+        private void Push(MaceSkill skill, int slot, int to)
+        {
+            Tile goal = to >= 0 ? slots[to] : Listed(skill); // 도착할 네모
+            moving = skill;
+            Lift(pushed, skill, slots[slot].Panel.transform.position, skill.TrailColor, 4f);
+            SkillBoardMotion.Fly(pushed.Rect, goal.Panel.transform.position, SwapTime, () =>
+            {
+                pushed.Rect.gameObject.SetActive(false);
+                moving = null;
+                Refresh();
+                if (to >= 0) Hit(to, 0f);
+                else Punch(goal);
             });
         }
 
@@ -392,7 +419,7 @@ namespace Fishwing.Town
             dragged = null;
             Refresh();
             Tile home = Listed(held); // 돌아갈 목록 자리
-            SkillBoardMotion.Fly(ghost, home.Panel.transform.position, ReturnTime, () =>
+            SkillBoardMotion.Fly(ghost.Rect, home.Panel.transform.position, ReturnTime, () =>
             {
                 Land();
                 Punch(home);
@@ -404,7 +431,7 @@ namespace Fishwing.Town
         /// </summary>
         private void Land()
         {
-            ghost.gameObject.SetActive(false);
+            ghost.Rect.gameObject.SetActive(false);
             held = null;
             Refresh();
         }
@@ -436,7 +463,7 @@ namespace Fishwing.Town
         public void Depart(Action done)
         {
             if (Departing) return;
-            SkillBoardMotion.Finish(ghost); // 꽂히던 스킬은 바로 꽂는다
+            FinishFlights(); // 꽂히던 스킬은 바로 꽂는다
             Departing = true;
             float delay = 0f; // 다음 칸이 빛날 때까지의 시간. 빈 칸은 건너뛰어 기다리지 않는다
             for (int i = 0; i < slots.Length; i++)
@@ -467,7 +494,7 @@ namespace Fishwing.Town
                 float x = (count % Columns - (Columns - 1) * 0.5f) * TileStep; // 가로 자리. 네 개가 가운데로 모인다
                 tile.Panel.rectTransform.anchoredPosition = new Vector2(x, -TileStep * (count / Columns + 0.5f));
                 count++;
-                bool away = tile.Skill == held || SkillLoadout.SlotOf(tile.Skill) >= 0; // 들고 있거나 칸에 넣어서 여기 없는지
+                bool away = IsFlying(tile.Skill) || SkillLoadout.SlotOf(tile.Skill) >= 0; // 들고 있거나 칸에 넣어서 여기 없는지
                 Paint(tile, away ? null : tile.Skill, "", away ? HoleLine : tile.Skill.TrailColor, away ? HoleColor : TileColor);
             }
             int rows = (count + Columns - 1) / Columns; // 줄 수. 나머지가 있으면 한 줄 더
@@ -475,13 +502,17 @@ namespace Fishwing.Town
 
             for (int i = 0; i < slots.Length; i++)
             {
-                bool taken = dragged != null && dragged.Slot == i; // 지금 꺼내서 끌고 있는 칸. 비어 보여야 한다
-                MaceSkill skill = taken ? null : SkillLoadout.SkillAt(i); // 이 칸에 보일 스킬
+                MaceSkill skill = SkillLoadout.SkillAt(i); // 이 칸에 보일 스킬
+                bool coming = dragged == null && IsFlying(skill); // 곧 스킬이 도착할 칸. "빈 칸"이라고 잠깐 떴다 사라지지 않게 한다
+                if (IsFlying(skill)) skill = null; // 꺼내서 끌고 있거나 날아오는 중이면 비어 보여야 한다
                 Color line = dragged != null ? HudParts.Exp : skill != null ? skill.TrailColor : Faint; // 끄는 중에는 놓을 수 있는 네 칸이 모두 노랗게
-                Paint(slots[i], skill, "빈 칸", line, TileColor);
+                Paint(slots[i], skill, coming ? "" : "빈 칸", line, TileColor);
             }
             Resize(); // 스킬이 들어오거나 빠지면 커질 수 있는 네모도 바뀐다
         }
+
+        /// <summary>이 스킬이 네모를 떠나 움직이는 중인지. 끌고 있거나, 날아가고 있거나, 밀려나고 있을 때다. Refresh가 그 자리를 비워 그릴 때 호출한다</summary>
+        private bool IsFlying(MaceSkill skill) => skill != null && (skill == held || skill == moving);
 
         /// <summary>
         /// 네모 하나의 그림, 글자, 테두리, 바탕을 바꾼다. 스킬이 없으면 empty를 흐리게 쓰고, 고른 스킬이면 테두리를 하얗게 한다. Refresh가 네모마다 호출한다.

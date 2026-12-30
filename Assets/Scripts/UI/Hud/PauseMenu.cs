@@ -1,6 +1,8 @@
 using Fishwing.Character;
 using Fishwing.Core;
 using Fishwing.Player;
+using Fishwing.Town;
+using Fishwing.Weapon;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -11,7 +13,8 @@ using UnityEngine.UI;
 namespace Fishwing.UI
 {
     /// <summary>
-    /// 오른쪽 위의 메뉴 버튼과, 누르면 게임을 멈추고 뜨는 메뉴 창(계속하기, 다시 시작, 마을로, 게임 종료). Esc로도 열고 닫는다.
+    /// 오른쪽 위의 메뉴 버튼과, 누르면 게임을 멈추고 뜨는 메뉴 창. Esc로도 열고 닫는다.
+    /// 창에는 가진 아이템(ItemBoard), 배운 스킬(SkillBoard), 버튼 세 개(계속하기, 다시 시작, 타이틀로)가 있다. 스킬은 마을에서만 옮길 수 있고 전투 중에는 보기만 한다.
     /// GameHud.Open이 같이 연다. 시간은 GamePause에 부탁해 멈추고, 그동안 플레이어 입력(PlayerInputReader)은 끈다.
     /// GameHud와 캔버스를 나눈 이유: 메뉴 창은 콤보 UI(10)보다 앞에 떠야 하고, GameHud는 콤보보다 뒤에 있어야 한다.
     /// </summary>
@@ -19,10 +22,16 @@ namespace Fishwing.UI
     public class PauseMenu : MonoBehaviour
     {
         public const string TownScene = "Town"; // 마을 씬의 이름. 게임오버 화면(GameOverScreen)도 읽는다
+        private const string CatalogName = "SkillCatalog"; // 스킬 목록 에셋의 이름(Assets/02.Data/ScriptableData/Skill/Resources)
+        private const float Gap = 20f; // 아이템 화면과 스킬 화면 사이의 거리
+        private const float BoardY = 30f; // 두 화면의 가운데 높이. 위에는 제목, 아래에는 버튼이 들어간다
+        private const float ButtonStep = 380f; // 버튼 사이의 거리
         private const int Sorting = 20; // 그리는 순서. 콤보 UI(10)보다 앞
 
         private PlayerInputReader input; // 메뉴가 열린 동안 끌 플레이어 입력
         private GameObject window; // 메뉴 창. 닫혀 있으면 꺼 둔다
+        private ItemBoard items; // 가진 아이템 화면
+        private SkillBoard skills; // 배운 스킬 화면. 스킬 목록 에셋을 찾지 못하면 null
         private bool resuming; // 닫는 중인지. 다음 프레임에 시간을 푼다
 
         private bool IsOpen => window.activeSelf; // 메뉴가 열려 있는지
@@ -43,6 +52,7 @@ namespace Fishwing.UI
         /// <summary>
         /// 메뉴 버튼과 메뉴 창을 만들고 창은 꺼 둔다. Unity가 시작할 때 한 번 호출한다.
         /// 어두운 막(Dim)이 클릭을 받게(raycastTarget) 하는 이유: 창 밖을 눌러도 뒤의 메뉴 버튼이 또 눌리지 않는다.
+        /// 스킬 화면을 마지막에 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 끌고 있는 스킬이 아이템 화면과 버튼에 가려지지 않는다.
         /// </summary>
         private void Awake()
         {
@@ -56,16 +66,20 @@ namespace Fishwing.UI
             dim.raycastTarget = true;
             window = dim.gameObject;
 
-            bool canGoTown = SceneManager.GetActiveScene().name != TownScene && Application.CanStreamedLevelBeLoaded(TownScene); // 마을에서는 필요 없고, 빌드 목록에 없으면 열 수 없다
-            float extra = canGoTown ? 110f : 0f; // 마을 버튼이 들어가며 늘어나는 높이
-            HudPanel box = HudParts.NewPanel("Box", dim.transform, HudParts.Middle, new Vector2(0f, -extra * 0.5f), new Vector2(460f, 500f + extra), HudParts.Back, 12f);
-            float top = extra * 0.5f; // 상자가 커진 만큼 위의 것들을 올린다
-            Vector2 size = new Vector2(340f, 84f); // 버튼 크기
-            HudParts.NewText("Title", box.transform, HudParts.Middle, new Vector2(0f, top + 180f), new Vector2(380f, 70f), 54, "일시정지");
-            HudParts.NewButton("Resume", box.transform, HudParts.Middle, new Vector2(0f, top + 70f), size, "계속하기", Hide);
-            HudParts.NewButton("Restart", box.transform, HudParts.Middle, new Vector2(0f, top - 40f), size, "다시 시작", Restart);
-            if (canGoTown) HudParts.NewButton("Town", box.transform, HudParts.Middle, new Vector2(0f, top - 150f), size, "마을로", () => SceneManager.LoadScene(TownScene));
-            HudParts.NewButton("Quit", box.transform, HudParts.Middle, new Vector2(0f, top - 150f - extra), size, "게임 종료", Application.Quit); // 에디터에서는 아무 일도 하지 않는다
+            HudParts.NewText("Title", dim.transform, HudParts.Middle, new Vector2(0f, 455f), new Vector2(380f, 80f), 60, "메뉴");
+            Vector2 size = new Vector2(350f, 84f); // 버튼 크기
+            HudParts.NewButton("Resume", dim.transform, HudParts.Middle, new Vector2(-ButtonStep, -410f), size, "계속하기", Hide);
+            HudParts.NewButton("Restart", dim.transform, HudParts.Middle, new Vector2(0f, -410f), size, "다시 시작", Restart);
+            HudParts.NewButton("ToTitle", dim.transform, HudParts.Middle, new Vector2(ButtonStep, -410f), size, "타이틀로", GoToTitle);
+
+            items = ItemBoard.Create(dim.transform, new Vector2(-(SkillBoard.Width + Gap) * 0.5f, BoardY));
+            var catalog = Resources.Load<SkillCatalog>(CatalogName); // 이 메뉴는 코드로 만들어져 Inspector에서 넣을 수 없으므로 이름으로 찾는다
+            if (catalog != null)
+            {
+                bool inTown = SceneManager.GetActiveScene().name == TownScene; // 마을인지. 마을에서만 스킬을 옮길 수 있다
+                string hint = inTown ? "전투가 시작되면 바꿀 수 없어요." : "전투 중에는 바꿀 수 없어요.\n마을에서 바꿔 주세요."; // 전투 칸 아래의 안내
+                skills = SkillBoard.Create(dim.transform, new Vector2((ItemBoard.Width + Gap) * 0.5f, BoardY), catalog.Skills, hint, !inTown);
+            }
             window.SetActive(false);
         }
         #endregion
@@ -104,13 +118,15 @@ namespace Fishwing.UI
 
         #region Show / Hide - 메뉴 열고 닫기
         /// <summary>
-        /// 게임을 멈추고 메뉴 창을 연다. 메뉴 버튼과 Esc가 호출한다.
+        /// 게임을 멈추고 메뉴 창을 연다. 두 화면은 그사이 얻은 아이템과 스킬이 나오게 새로 그린다. 메뉴 버튼과 Esc가 호출한다.
         /// 플레이어 입력이 이미 꺼져 있으면 열지 않는다. 이유: 첫 획득 화면이 떠 있거나 쓰러진 뒤라서, 닫을 때 입력을 켜 버리면 그 화면이 망가진다.
         /// </summary>
         private void Show()
         {
             if (IsOpen || input == null || !input.enabled) return;
             resuming = false;
+            items.Show();
+            if (skills != null) skills.Show();
             window.SetActive(true);
             GamePause.Request(this);
             input.enabled = false;
@@ -132,6 +148,14 @@ namespace Fishwing.UI
         /// 지금 씬을 처음부터 다시 연다. 다시 시작 버튼이 호출한다. 멈춘 시간은 씬이 닫힐 때 OnDisable이 푼다.
         /// </summary>
         private void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        #endregion
+
+        #region GoToTitle - 타이틀로
+        /// <summary>
+        /// 빌드 목록(Scenes In Build)의 맨 위 씬을 연다. 타이틀로 버튼이 호출한다. 멈춘 시간은 OnDisable이 푼다.
+        /// 이름 대신 번호 0을 쓰는 이유: 타이틀 씬이 아직 없어서 지금은 맨 위의 마을이 열리고, 타이틀 씬을 만들어 맨 위에 두면 코드를 고치지 않아도 그 씬이 열린다.
+        /// </summary>
+        private void GoToTitle() => SceneManager.LoadScene(0);
         #endregion
 
         #region OnDisable - 정리
