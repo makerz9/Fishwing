@@ -44,7 +44,7 @@ namespace Fishwing.Combat
         /// bonusDamage는 능력이 무기 데미지에 더하는 값이다(부푼 복어). 표의 값은 여러 마리가 같이 써서 고칠 수 없으므로 따로 받는다.
         /// multiplier는 속도 배율에 콤보 배율(ComboCounter)을 곱한 값이다. 찌 속도와 줄 길이로 정해지므로 찌를 아는 WeightHitter가 구해서 넘긴다.
         /// flatDamage는 공중콤보의 고정 데미지다. 맨 마지막에 더하는 이유: 배율이나 치명타가 곱해지지 않아야 "5씩 증가"가 언제나 정확히 5다.
-        /// bonusCritical은 상점에서 산 패시브가 더해 주는 치명타 확률(%)이다. 적(Touch)에는 없으므로 Swing만 받는다.
+        /// bonusCritical은 상점에서 산 아이템이 더해 주는 치명타 확률(%)이다. 적(Touch)에는 없으므로 Swing만 받는다.
         /// 공격력을 배율보다 먼저 더하는 이유: 배율 뒤에 더하면 빠르게 휘두를수록 공격력의 몫이 작아져서 캐릭터 차이가 사라진다.
         /// </summary>
         public static DamageResult Swing(IAttackable attacker, FishWeaponData weapon, float bareDamage, float multiplier, float bonusDamage = 0f, float flatDamage = 0f, float bonusCritical = 0f)

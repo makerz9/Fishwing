@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: DeepBreath
-  m_EditorClassIdentifier: 
-  displayName: "\uae4a\uc740 \uc228"
+  m_Name: 5002_KelpJelly
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
+  id: 5002
+  displayName: "\ub2e4\uc2dc\ub9c8 \uc824\ub9ac"
   icon: {fileID: 0}
-  description: "\uc228\uc744 \uae4a\uc774 \ub4e4\uc774\ub9c8\uc154\uc694. \ub354 \uc624\ub798 \ub2ec\ub9ac\uace0 \uc2a4\ud0ac\uc744 \ub354 \uc4f8 \uc218 \uc788\uc5b4\uc694."
-  stat: 1
-  amount: 15
-  maxLevel: 3
-  price: 20
+  stat: 2
+  amount: 2
+  price: 25
+  description: "\ubbf8\ub04c\ubbf8\ub04c\ud558\uc9c0\ub9cc \uae30\uc6b4\uc774 \ub0a9\ub2c8\ub2e4. SP\uac00 \ub354 \ube68\ub9ac \ucc28\uc624\ub985\ub2c8\ub2e4."

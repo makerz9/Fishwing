@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: QuickFeet
-  m_EditorClassIdentifier: 
-  displayName: "\uc7ac\ube60\ub978 \ubc1c"
+  m_Name: 5003_LeadSinker
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
+  id: 5003
+  displayName: "\ubb35\uc9c1\ud55c \ub0a9\ucd94"
   icon: {fileID: 0}
-  description: "\ubc1c\ub180\ub9bc\uc774 \uac00\ubcbc\uc6cc\uc838\uc694. \uac77\uae30\uc640 \ub2ec\ub9ac\uae30\uac00 \ube68\ub77c\uc838\uc694."
-  stat: 5
-  amount: 5
-  maxLevel: 3
-  price: 25
+  stat: 3
+  amount: 2
+  price: 30
+  description: "\ub09a\uc2ef\uc904\uc5d0 \ub2e4\ub294 \ubb34\uac70\uc6b4 \ucd94\uc785\ub2c8\ub2e4. \ubaa8\ub4e0 \uacf5\uaca9\uc774 \ub354 \uc544\ud30c\uc9d1\ub2c8\ub2e4."

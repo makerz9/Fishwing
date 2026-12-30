@@ -1,6 +1,6 @@
 using Fishwing.Combat;
 using Fishwing.Data;
-using Fishwing.Player;
+using Fishwing.Item;
 using UnityEngine;
 
 namespace Fishwing.Weapon
@@ -319,7 +319,7 @@ namespace Fishwing.Weapon
             launch = combo.Launch(launch); // 세 번째 콤보부터 높이 띄운다
             float comboRatio = combo.NextDamageRatio; // 이번 타격의 콤보 배율
             int airHits = target.LaunchHits; // 이번이 몇 번째 공중콤보인지. 0이면 공중콤보가 아니다
-            DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier * comboRatio, BonusDamage, combo.AirDamage(airHits), PassiveLoadout.Bonus(PassiveStat.CriticalChance)); // 이번에 줄 데미지와 치명타 여부
+            DamageResult damage = DamageCalculator.Swing(attacker, weapon, baseDamage, multiplier * comboRatio, BonusDamage, combo.AirDamage(airHits), ItemBag.Bonus(ItemStat.CriticalChance)); // 이번에 줄 데미지와 치명타 여부
             if (!target.TryHit(launch, damage.Amount)) return false;
             combo.Register(airHits);
             DamageNumbers.Show(other.bounds.center, damage.Amount, multiplier, Mathf.InverseLerp(1f, fastDamageMultiplier, multiplier), damage.IsCritical, comboRatio, airHits);

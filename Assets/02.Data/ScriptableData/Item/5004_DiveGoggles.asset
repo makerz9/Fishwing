@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: StrongGrip
-  m_EditorClassIdentifier: 
-  displayName: "\ubb35\uc9c1\ud55c \uc190\ub9db"
+  m_Name: 5004_DiveGoggles
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
+  id: 5004
+  displayName: "\uc7a0\uc218 \ubb3c\uc548\uacbd"
   icon: {fileID: 0}
-  description: "\ub09a\uc2ef\ub300\ub97c \uc950\ub294 \ud798\uc774 \uc138\uc838\uc694. \ubaa8\ub4e0 \uacf5\uaca9\uc774 \ub354 \uc544\ud30c\uc694."
-  stat: 3
-  amount: 2
-  maxLevel: 3
+  stat: 4
+  amount: 5
   price: 30
+  description: "\ubb3c\uace0\uae30\uc758 \uc57d\ud55c \uacf3\uc774 \ub610\ub837\ud558\uac8c \ubcf4\uc785\ub2c8\ub2e4. \uce58\uba85\ud0c0\uac00 \ub354 \uc790\uc8fc \ub0a9\ub2c8\ub2e4."

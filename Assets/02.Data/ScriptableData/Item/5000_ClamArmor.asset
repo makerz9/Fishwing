@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: ToughBody
-  m_EditorClassIdentifier: 
-  displayName: "\ud2bc\ud2bc\ud55c \ubab8"
+  m_Name: 5000_ClamArmor
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
+  id: 5000
+  displayName: "\uc870\uac1c \uac11\uc637"
   icon: {fileID: 0}
-  description: "\uac70\uce5c \ud30c\ub3c4\uc5d0 \ub2e8\ub828\ub41c \ubab8\uc774\uc5d0\uc694. \ub354 \uc624\ub798 \ubc84\ud2f8 \uc218 \uc788\uc5b4\uc694."
   stat: 0
   amount: 15
-  maxLevel: 3
   price: 20
+  description: "\ub2e8\ub2e8\ud55c \uc870\uac1c\uaecd\ub370\uae30\ub85c \ub9cc\ub4e0 \uac11\uc637\uc785\ub2c8\ub2e4. \ub354 \uc624\ub798 \ubc84\ud2f8 \uc218 \uc788\uc2b5\ub2c8\ub2e4."

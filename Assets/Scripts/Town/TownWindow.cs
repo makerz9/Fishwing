@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 마을에서 F로 여는 창의 공용 부모. 스테이지 선택(StageSelect), 서점(BookShop), 상점(PassiveShop)이 상속받는다.
+    /// 마을에서 F로 여는 창의 공용 부모. 스테이지 선택(StageSelect), 서점(BookShop), 상점(ItemShop)이 상속받는다.
     /// 열고 닫기, 시간 멈춤(GamePause), 플레이어 입력 끄기, Esc를 여기서 맡고, 자식은 창에 들어갈 내용만 만든다.
     /// 이유: 여닫는 순서가 한 프레임만 어긋나도 메뉴가 겹쳐 열리거나 시간이 멈춘 채 남아서, 창마다 따로 만들지 않고 한 번만 맞춘다. 숙소도 이것을 상속하면 된다.
     /// </summary>

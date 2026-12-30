@@ -1283,8 +1283,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 76f7f10166b04ae8a1c72e30fcbc3492, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.PassiveShop
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.ItemShop
   catalog: {fileID: 11400000, guid: f8a17e3e36c872e375ab9e4985eb58b0, type: 2}
+  npcImage: {fileID: 0}
   dropTime: 0.45
   overshoot: 0.9
 --- !u!114 &1999999998

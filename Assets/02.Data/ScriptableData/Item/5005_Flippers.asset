@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
-  m_Name: SecondWind
-  m_EditorClassIdentifier: 
-  displayName: "\uc228 \uace0\ub974\uae30"
+  m_Name: 5005_Flippers
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
+  id: 5005
+  displayName: "\uc624\ub9ac\ubc1c"
   icon: {fileID: 0}
-  description: "\uc9c0\uce5c \uc228\uc744 \ube68\ub9ac \uac00\ub2e4\ub4ec\uc5b4\uc694. SP\uac00 \ub354 \ube68\ub9ac \ucc28\uc62c\ub77c\uc694."
-  stat: 2
-  amount: 2
-  maxLevel: 3
+  stat: 5
+  amount: 5
   price: 25
+  description: "\uc2e0\uc73c\uba74 \ubc1c\ub180\ub9bc\uc774 \uac00\ubcbc\uc6cc\uc9d1\ub2c8\ub2e4. \ub354 \ube60\ub974\uac8c \uc6c0\uc9c1\uc785\ub2c8\ub2e4."
