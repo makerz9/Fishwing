@@ -64,8 +64,7 @@ namespace Fishwing.Town
             {
                 Image sea = HudParts.NewImage("Sea", box.transform, new Vector2(400f, 225f)); // 지도를 누르기 전에 무엇이 나올지 보여 주는 작은 그림
                 sea.rectTransform.anchoredPosition = new Vector2(0f, 125f);
-                HudParts.SetSprite(sea, chart.Background);
-                HudParts.SetSprite(HudParts.NewImage("Town", sea.transform, new Vector2(250f, 182f)), chart.Town);
+                HudParts.SetSprite(sea, chart.Preview);
                 HudParts.NewText("SeaName", box.transform, HudParts.Middle, new Vector2(0f, -25f), new Vector2(400f, 50f), 34, chart.Title);
             }
             HudParts.NewButton("OpenMap", box.transform, HudParts.Middle, new Vector2(0f, -140f), new Vector2(400f, 100f), "지도 보기", OpenMap);
@@ -82,7 +81,7 @@ namespace Fishwing.Town
             onMap = false;
             if (map != null)
             {
-                SeaMapMotion.Apply(ready, map.Group, clouds, 0f);
+                SeaMapMotion.Apply(ready, map, clouds, 0f);
                 map.gameObject.SetActive(false);
             }
             ready.blocksRaycasts = true;
@@ -120,7 +119,7 @@ namespace Fishwing.Town
             zooming = true;
             ready.blocksRaycasts = false;
             map.Group.blocksRaycasts = false;
-            SeaMapMotion.Zoom(ready, map.Group, clouds, outward, () =>
+            SeaMapMotion.Zoom(ready, map, clouds, outward, () =>
             {
                 zooming = false;
                 onMap = outward;
