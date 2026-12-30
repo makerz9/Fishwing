@@ -21,8 +21,3 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 4930cc2b872b400ca8394e3cc2b3f5c5, type: 2}
   - {fileID: 11400000, guid: 324f863bf85240fea970193648e44fc3, type: 2}
   - {fileID: 11400000, guid: 885ea3d838c444afabd21d34d2754f53, type: 2}
-  startSlots:
-  - {fileID: 11400000, guid: 1f42a8ac504c41c89c0e79b7d2bd15c8, type: 2}
-  - {fileID: 11400000, guid: 377b4d863cd64540bf1a89e1aa6b34de, type: 2}
-  - {fileID: 0}
-  - {fileID: 0}

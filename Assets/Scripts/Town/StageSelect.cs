@@ -57,7 +57,6 @@ namespace Fishwing.Town
             HudParts.NewButton("Close", box.transform, HudParts.Middle, new Vector2(0f, y), size, "마을에 남기", Back);
 
             if (catalog == null) return;
-            SkillLoadout.Begin(catalog.StartSlots);
             board = SkillBoard.Create(parent, new Vector2((BoxWidth + Gap) * 0.5f, 0f), catalog.Skills);
         }
         #endregion

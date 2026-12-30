@@ -202,7 +202,8 @@ namespace Fishwing.UI
         #region ShowSkill - 스킬 칸 채우기
         /// <summary>
         /// index번 칸(SkillLoadout.KeyNames 순서)의 스킬을 보여 준다. 비어 있으면 "빈 칸"이라고 흐리게 쓴다. Update가 호출한다.
-        /// 마을에는 찌가 없어서(skills가 null) 넣어 둔 스킬(SkillLoadout)을 보여 준다. 그때 쓸 수 있는 것은 달리기(IsHeld)뿐이라 나머지는 흐리다.
+        /// 마을에는 찌가 없어서(skills가 null) 넣어 둔 스킬(SkillLoadout)을 흐리게 보여 준다. 마을에서는 어떤 스킬도 쓸 수 없다.
+        /// 달리기(IsHeld)는 낚시 힘겨루기 중에도 되어서 흐리게 하지 않는다.
         /// 스킬이 꺼져 있으면(낚시 힘겨루기) 재사용 시간을 0으로 보여 준다. 이유: 꺼진 동안에는 남은 시간이 줄지 않아서 가림막이 그대로 멈춰 있게 된다.
         /// SP가 모자라도 흐리게 한다. 이유: 눌러도 안 나가는 까닭을 화면에서 알 수 있다.
         /// </summary>
@@ -215,7 +216,8 @@ namespace Fishwing.UI
                 return;
             }
             bool ready = skills != null && skills.enabled; // 찌로 쓰는 스킬이 나갈 수 있는 때인지
-            slot.Show(skill.Icon, skill.DisplayName, skill.SpCost, ready ? skills.CooldownRatio(index) : 0f, (ready || skill.IsHeld) && skill.CanAfford(player.CurrentSP));
+            bool usable = ready || (skills != null && skill.IsHeld); // 이 칸의 스킬을 지금 쓸 수 있는지
+            slot.Show(skill.Icon, skill.DisplayName, skill.SpCost, ready ? skills.CooldownRatio(index) : 0f, usable && skill.CanAfford(player.CurrentSP));
         }
         #endregion
 

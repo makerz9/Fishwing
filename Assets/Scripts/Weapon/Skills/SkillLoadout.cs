@@ -6,7 +6,7 @@ namespace Fishwing.Weapon
     /// <summary>
     /// 배운 액티브 스킬과, 네 칸(좌클릭, 우클릭, Shift, R)에 넣은 스킬을 기억하는 곳.
     /// - 적는 곳: 마을의 서점(BookShop)이 배운 스킬을, 출항 창(StageSelect)의 SkillBoard가 칸을 바꾼다.
-    /// - 읽는 곳: 전투 씬의 MaceSkillSlots가 시작할 때 한 번 복사해 간다. 그래서 전투 중에는 바뀌지 않는다. PlayerCharacter는 달리기를 넣은 칸을 찾을 때 읽는다.
+    /// - 읽는 곳: 전투 씬의 MaceSkillSlots가 시작할 때 한 번 복사해 간다. 그래서 전투 중에는 바뀌지 않는다.
     /// static인 이유: 씬이 바뀌면 씬 안의 오브젝트는 모두 사라지지만 static 값은 남아서, 마을에서 고른 것을 전투로 넘길 수 있다(RunRecord와 같은 방식).
     /// 게임을 끄면 처음으로 돌아간다. 저장 기능이 생기면 여기에 붙인다.
     /// </summary>
@@ -34,15 +34,18 @@ namespace Fishwing.Weapon
 
         #region Begin - 처음 가진 스킬 넣기
         /// <summary>
-        /// 아직 아무것도 정해지지 않았으면 처음 스킬을 칸에 넣는다. 두 번째부터는 아무 일도 하지 않는다.
-        /// 마을 창(SkillCatalog의 Start Slots)과 전투 씬(MaceSkillSlots의 Inspector 칸)이 모두 부른다.
-        /// 이유: 마을에서 시작하든 전투 씬만 바로 플레이하든 먼저 열린 쪽의 값으로 시작할 수 있다.
+        /// 아직 아무것도 정해지지 않았으면 처음 스킬을 칸에 넣는다. 한 번 넣은 뒤에는 아무 일도 하지 않는다.
+        /// 캐릭터의 기본 스킬(PlayerData의 Start Skills)을 PlayerCharacter.Awake가 먼저 넣는다. 캐릭터 데이터가 없는 씬이면 MaceSkillSlots.Start가 Inspector의 칸을 넣는다.
+        /// 모두 빈 칸이면 넣은 것으로 치지 않는 이유: 기본 스킬을 아직 안 정한 캐릭터도 MaceSkillSlots의 칸으로 싸울 수 있다.
         /// </summary>
         public static void Begin(IReadOnlyList<MaceSkill> first)
         {
             if (started) return;
-            started = true;
-            for (int i = 0; i < slots.Length && i < first.Count; i++) slots[i] = first[i];
+            for (int i = 0; i < slots.Length && i < first.Count; i++)
+            {
+                slots[i] = first[i];
+                if (first[i] != null) started = true;
+            }
         }
         #endregion
 

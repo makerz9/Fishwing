@@ -11,7 +11,8 @@ namespace Fishwing.Weapon
     /// - 대쉬처럼 누르는 순간 끝나는 스킬(IsInstant)은 자세가 없어서, 다른 스킬을 쓰는 중에도 바로 쓴다(TryInstant).
     /// - 시작할 때 스킬의 SpCost만큼 SP를 쓴다(PlayerCharacter.TrySpendSP). 모자라면 시작하지 않는다. 플레이어에 캐릭터가 없으면 공짜다.
     /// - 물고기를 들었든 빈 찌든 같은 스킬이 똑같이 나간다. 빈 찌는 WeightHitter가 꺼져 있어 데미지가 없을 뿐이다. 낚시 힘겨루기 동안에만 FishingCatch가 이 컴포넌트를 끈다.
-    /// - 달리기(IsHeld)는 여기서 쓰지 않는다. 마을에서도 달려야 해서 PlayerCharacter가 맡는다.
+    /// - 달리기(IsHeld)는 찌가 아니라 몸이 움직이므로 PlayerCharacter가 맡는다. 어느 칸에 들었는지는 이 컴포넌트에서 읽어 간다.
+    /// - 마을에는 찌가 없어서 이 컴포넌트도 없다. 그래서 마을에서는 달리기와 대쉬를 포함해 어떤 스킬도 나가지 않는다.
     /// - 빈 칸의 버튼은 아무 일도 하지 않는다.
     /// 플레이어가 아니라 찌에 붙인다. 나중에 물고기마다 다른 스킬을 가질 수 있게 하기 위해서다.
     /// </summary>
@@ -19,8 +20,8 @@ namespace Fishwing.Weapon
     [DefaultExecutionOrder(1050)] // 카메라(1000)가 움직인 뒤, 팔(1100)과 찌(1200)가 계산하기 전에 자세를 정하려고
     public class MaceSkillSlots : MonoBehaviour
     {
-        [Header("스킬 칸 (마을을 거치지 않고 이 씬만 플레이할 때)")]
-        [Tooltip("1번 스킬(좌클릭). 비우면 좌클릭은 아무 일도 하지 않는다. 마을에서 고른 스킬이 있으면 그쪽을 쓴다")]
+        [Header("스킬 칸 (캐릭터에 기본 스킬이 없을 때만)")]
+        [Tooltip("1번 스킬(좌클릭). 비우면 좌클릭은 아무 일도 하지 않는다. 마을에서 고른 스킬이나 캐릭터의 기본 스킬(PlayerData의 Start Skills)이 있으면 그쪽을 쓴다")]
         [SerializeField] private MaceSkill leftSkill; // 좌클릭으로 쓸 스킬
         [Tooltip("2번 스킬(우클릭)")]
         [SerializeField] private MaceSkill rightSkill; // 우클릭으로 쓸 스킬
@@ -75,25 +76,26 @@ namespace Fishwing.Weapon
 
         #region Awake - 컴포넌트와 스킬 준비
         /// <summary>
-        /// 같은 찌에 붙은 FishingLine과 WeightHitter를 찾고, 마을에서 고른 스킬을 네 칸에 복사한다. 마을을 거치지 않았으면 Inspector의 칸으로 시작한다. Unity가 시작할 때 한 번 호출한다.
+        /// 같은 찌에 붙은 FishingLine과 WeightHitter를 찾는다. Unity가 시작할 때 한 번 호출한다.
         /// 이유: 팔과 입력은 FishingLine의 Awake가 끝나야 알 수 있어서 Start에서 따로 찾는다.
         /// </summary>
         private void Awake()
         {
             line = GetComponent<FishingLine>();
             hitter = GetComponent<WeightHitter>();
-            SkillLoadout.Begin(new[] { leftSkill, rightSkill, shiftSkill, rSkill });
-            for (int i = 0; i < skills.Length; i++) skills[i] = SkillLoadout.SkillAt(i);
         }
         #endregion
 
-        #region Start - 팔과 입력 연결
+        #region Start - 스킬 복사, 팔과 입력 연결
         /// <summary>
-        /// FishingLine이 찾은 팔에서 입력을 가져오고 알림을 구독한다. Unity가 첫 프레임 전에 호출한다.
+        /// 정해진 스킬(SkillLoadout)을 네 칸에 복사하고, FishingLine이 찾은 팔에서 입력을 가져와 알림을 구독한다. 달리기를 맡은 캐릭터에게는 이 스킬 칸을 알려 준다. Unity가 첫 프레임 전에 호출한다.
+        /// 스킬을 Awake가 아니라 여기서 복사하는 이유: 캐릭터의 기본 스킬은 PlayerCharacter의 Awake가 넣는데, 어느 Awake가 먼저인지에 기대지 않게 한다.
         /// 이유: 줄이 이미 플레이어를 알고 있으므로 Inspector에서 플레이어를 또 연결하지 않아도 된다.
         /// </summary>
         private void Start()
         {
+            SkillLoadout.Begin(new[] { leftSkill, rightSkill, shiftSkill, rSkill });
+            for (int i = 0; i < skills.Length; i++) skills[i] = SkillLoadout.SkillAt(i);
             arm = line.Arm;
             if (arm == null)
             {
@@ -101,6 +103,7 @@ namespace Fishwing.Weapon
                 return;
             }
             character = arm.GetComponent<PlayerCharacter>();
+            if (character != null) character.UseSkills(this);
             player = arm.GetComponent<PlayerController2D>();
             input = arm.GetComponent<PlayerInputReader>();
             input.SkillPressed += SwapSkill;

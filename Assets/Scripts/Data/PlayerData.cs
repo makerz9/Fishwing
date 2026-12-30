@@ -1,3 +1,4 @@
+using Fishwing.Weapon;
 using UnityEngine;
 
 namespace Fishwing.Data
@@ -18,6 +19,10 @@ namespace Fishwing.Data
         [Header("그림")]
         [Tooltip("화면 왼쪽 아래에 나오는 초상화. CSV에는 없으므로 여기에 직접 끌어다 넣는다. 비우면 이름이 나온다")]
         [SerializeField] private Sprite portrait; // 표에는 글자만 적을 수 있어서 Apply가 건드리지 않는다
+
+        [Header("기본 스킬")]
+        [Tooltip("처음에 넣어 둘 스킬. 좌클릭, 우클릭, Shift, R 순서. 비운 칸은 빈 칸으로 시작한다. CSV에는 없으므로 여기에 직접 끌어다 넣는다")]
+        [SerializeField] private MaceSkill[] startSkills = new MaceSkill[SkillLoadout.KeyNames.Length]; // 캐릭터마다 다른 스킬로 시작할 수 있게. 표에는 글자만 적을 수 있어서 Apply가 건드리지 않는다
 
         [Header("체력과 스테미나")]
         [SerializeField] private float maxHP = 100f; // 최대 체력
@@ -46,6 +51,7 @@ namespace Fishwing.Data
         public int Id => id;
         public string DisplayName => displayName;
         public Sprite Portrait => portrait;
+        public MaceSkill[] StartSkills => startSkills; // PlayerCharacter.Awake가 SkillLoadout.Begin에 넘긴다
         public string FlavorText => flavorText;
         public float MaxHP => maxHP;
         public float MaxSP => maxSP;

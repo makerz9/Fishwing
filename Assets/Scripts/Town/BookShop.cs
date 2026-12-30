@@ -80,7 +80,6 @@ namespace Fishwing.Town
         /// </summary>
         protected override void Build(Transform parent)
         {
-            SkillLoadout.Begin(catalog.StartSlots);
             shelf = HudParts.NewRect("Shelf", parent, HudParts.Middle, new Vector2(0f, HiddenY), ShelfSize);
             shelf.localScale = Vector3.one * ShelfScale;
             HudParts.SetSprite(HudParts.NewImage("Bookshelf", shelf, ShelfSize), shelfImage);
