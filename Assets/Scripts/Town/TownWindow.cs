@@ -53,7 +53,7 @@ namespace Fishwing.Town
         /// <summary>Esc를 눌렀을 때 할 일. 보통은 창을 닫는다. StageSelect가 출항 연출 중에 막으려고 바꿔 쓴다</summary>
         protected virtual void Back() => Close();
 
-        /// <summary>스페이스바를 눌렀을 때 할 일. 보통은 아무 일도 하지 않는다. 상점(ItemShop)이 고른 아이템을 사려고 바꿔 쓴다</summary>
+        /// <summary>스페이스바를 눌렀을 때 할 일. 보통은 아무 일도 하지 않는다. 상점(ItemShop)과 서점(BookShop)이 고른 것을 사려고 바꿔 쓴다</summary>
         protected virtual void Confirm() { }
 
         /// <summary>닫는 연출을 내고 끝나면 done을 부른다. 연출이 없는 창은 바로 닫힌다. 서점이 매대를 내릴 때 바꿔 쓴다</summary>

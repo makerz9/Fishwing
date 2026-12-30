@@ -255,9 +255,17 @@ namespace Fishwing.Town
         }
         #endregion
 
+        #region Confirm - 스페이스바로 사기
+        /// <summary>
+        /// 스페이스바를 누르면 사기 버튼을 누른 것과 똑같이 고른 책을 산다. TownWindow.Update가 호출한다. 상점(ItemShop)과 조작을 맞췄다.
+        /// Buy를 그대로 부르는 이유: 고른 책이 없거나 이미 배운 스킬일 때, 골드가 모자랄 때의 처리가 버튼과 같아진다.
+        /// </summary>
+        protected override void Confirm() => Buy();
+        #endregion
+
         #region Buy - 고른 책 사기
         /// <summary>
-        /// 고른 책의 값을 내고 스킬을 배운 뒤, 책을 꺼내는 연출을 낸다. 사기 버튼이 호출한다. 골드가 모자라면 책과 가격표를 흔들어 알려 준다.
+        /// 고른 책의 값을 내고 스킬을 배운 뒤, 책을 꺼내는 연출을 낸다. 사기 버튼과 스페이스바(Confirm)가 호출한다. 골드가 모자라면 책과 가격표를 흔들어 알려 준다.
         /// 연출보다 먼저 배우는 이유: 연출 도중에 Esc로 나가도 골드만 내고 스킬을 못 받는 일이 없다.
         /// </summary>
         private void Buy()
