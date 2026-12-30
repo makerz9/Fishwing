@@ -146,13 +146,16 @@ namespace Fishwing.Town
         #region BuildInfo - 위쪽 설명 판
         /// <summary>
         /// 화면 위에 고른 책의 이름과 설명, 가진 골드, 사기와 나가기 버튼을 만든다. Build가 호출한다.
+        /// 출항 안내(Hint)를 설명과 따로 두는 이유: 책을 고르면 설명은 바뀌지만, 배운 스킬을 어디서 넣는지는 언제 봐도 있어야 한다.
         /// </summary>
         private void BuildInfo(Transform parent)
         {
-            HudPanel box = HudParts.NewPanel("Info", parent, HudParts.Middle, new Vector2(0f, 400f), new Vector2(1240f, 210f), HudParts.Back, 12f);
+            HudPanel box = HudParts.NewPanel("Info", parent, HudParts.Middle, new Vector2(0f, 412f), new Vector2(1240f, 240f), HudParts.Back, 12f);
             Transform root = box.transform; // 아래 것들의 부모
-            nameText = HudParts.NewText("Name", root, HudParts.Middle, new Vector2(-190f, 58f), new Vector2(780f, 56f), 42, "", TextAnchor.MiddleLeft);
-            aboutText = HudParts.NewText("About", root, HudParts.Middle, new Vector2(-190f, -28f), new Vector2(780f, 100f), 26, "", TextAnchor.MiddleLeft);
+            nameText = HudParts.NewText("Name", root, HudParts.Middle, new Vector2(-190f, 78f), new Vector2(780f, 52f), 42, "", TextAnchor.MiddleLeft);
+            aboutText = HudParts.NewText("About", root, HudParts.Middle, new Vector2(-190f, 0f), new Vector2(780f, 100f), 26, "", TextAnchor.MiddleLeft);
+            Text hint = HudParts.NewText("Hint", root, HudParts.Middle, new Vector2(-190f, -84f), new Vector2(780f, 36f), 24, "스킬은 출항 전에 설정할 수 있습니다.", TextAnchor.MiddleLeft); // 책을 골라도 바뀌지 않는 안내
+            hint.color = new Color(0.7f, 0.85f, 1f); // 설명과 구분되는 옅은 하늘색
             goldText = HudParts.NewText("Gold", root, HudParts.Middle, new Vector2(420f, 68f), new Vector2(320f, 44f), 32, "", TextAnchor.MiddleRight);
             goldText.color = HudParts.Exp;
             buyButton = HudParts.NewButton("Buy", root, HudParts.Middle, new Vector2(420f, 2f), new Vector2(320f, 64f), "사기", Buy);
@@ -176,7 +179,7 @@ namespace Fishwing.Town
                 book.Cover.gameObject.SetActive(!IsSold(book.Skill));
                 Lift(book, 0f, true);
             }
-            Refresh("스킬북을 골라 주세요", "액티브 스킬을 배울 수 있어요. 배운 스킬은 부두에서 출항하기 전에 칸에 넣어요.");
+            Refresh("스킬북을 골라 주세요", "액티브 스킬을 배울 수 있어요. 책을 누르면 설명이 나와요.");
 #if DOTWEEN
             shelf.DOKill();
             shelf.anchoredPosition = new Vector2(0f, HiddenY);
