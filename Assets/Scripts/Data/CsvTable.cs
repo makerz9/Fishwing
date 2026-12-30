@@ -166,7 +166,7 @@ namespace Fishwing.Data
         }
         #endregion
 
-        #region TryGetFilled, Report - 빈칸 확인과 문제 적기
+        #region TryGetFilled, Warn, Report - 빈칸 확인과 문제 적기
         /// <summary>
         /// 칸에 글자가 있으면 true. 열이 없거나 비었으면 문제로 적고 false. 위의 Get 함수들이 먼저 호출한다.
         /// </summary>
@@ -177,6 +177,9 @@ namespace Fishwing.Data
             Report(column, values.ContainsKey(CsvTable.Normalize(column)) ? "칸이 비어 있습니다" : "열이 표에 없습니다");
             return false;
         }
+
+        /// <summary>값은 그대로 쓰지만 잘못 적은 것 같을 때 문제로 적는다. MaceSkill.Apply가 % 칸에 1을 적었는지 확인하고 호출한다.</summary>
+        public void Warn(string column, string reason) => problems.Add($"{lineNumber}번째 줄 {column}: {reason}.");
 
         /// <summary>몇 번째 줄 어느 열이 왜 문제인지 적는다. 바로 멈추지 않는 이유: 잘못된 칸을 한 번에 다 보고 고치게.</summary>
         private void Report(string column, string reason) => problems.Add($"{lineNumber}번째 줄 {column}: {reason}. 원래 값을 그대로 둡니다.");

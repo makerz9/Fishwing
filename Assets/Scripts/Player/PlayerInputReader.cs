@@ -7,7 +7,7 @@ namespace Fishwing.Player
 {
     /// <summary>
     /// Input System 액션(FishwingControls)을 읽어서 다른 플레이어 컴포넌트에 넘겨준다.
-    /// A/D 이동, 왼쪽 Shift 달리기, Space 점프, F 상호작용, Tab 쟁여두기, C 판매(꾹 누르기), Z/X 스킬 시험, R 스킬, 마우스 위치(조준), 우클릭(빠른 스윙), 좌클릭(순간 가속), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
+    /// A/D 이동, Space 점프, F 상호작용, Tab 쟁여두기, C 판매(꾹 누르기), Z/X 스킬 시험, 스킬 네 칸(좌클릭, 우클릭, 왼쪽 Shift, R), 마우스 위치(조준), 마우스 스크롤(줄 길이), 낚시 QTE의 A/D 연타(ReelLeft/ReelRight), 스페이스바 연타와 노트(ReelMash).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
@@ -16,7 +16,7 @@ namespace Fishwing.Player
 
         private InputActionMap map; // 플레이어 액션 묶음. 한꺼번에 켜고 끄려고 보관한다
         private InputAction move; // 좌우 이동(A/D). MoveX가 읽는다
-        private InputAction run; // 달리기(왼쪽 Shift). RunHeld가 읽는다
+        private InputAction shift; // 왼쪽 Shift 스킬. SkillHeld가 읽는다
         private InputAction jump; // 점프(Space). JumpHeld와 JumpPressed에 쓴다
         private InputAction interact; // 상호작용(F)
         private InputAction stash; // 쟁여두기(Tab)
@@ -24,8 +24,8 @@ namespace Fishwing.Player
         private InputAction[] skills; // 스킬 2개(Z/X). 배열 순서가 스킬 번호가 된다
         private InputAction skillR; // R 스킬. SkillHeld가 읽는다
         private InputAction aim; // 마우스 화면 좌표. PlayerArmAim이 팔을 돌릴 방향을 정할 때 읽는다
-        private InputAction powerSwing; // 우클릭. 누르고 있는 동안 빠른 스윙 상태
-        private InputAction swingBurst; // 좌클릭. 누르면 휘두르기가 잠깐 빨라지고, 꾹 누르면 반복된다
+        private InputAction rightClick; // 우클릭 스킬. SkillHeld가 읽는다
+        private InputAction leftClick; // 좌클릭 스킬. SkillHeld가 읽는다
         private InputAction lineLength; // 마우스 스크롤. 줄을 풀고 감는다
         private InputAction reelLeft; // 낚시 중 A(왼쪽 화살표). 이동과 따로 두어야 이동을 막아도 연타를 읽을 수 있다
         private InputAction reelRight; // 낚시 중 D(오른쪽 화살표)
@@ -36,9 +36,6 @@ namespace Fishwing.Player
         /// <summary>-1(왼쪽) ~ 1(오른쪽)</summary>
         public float MoveX => move != null && !MoveLocked ? move.ReadValue<float>() : 0f; // 좌우 입력값. PlayerController2D가 이동 속도를 정할 때 읽는다
 
-        /// <summary>달리기 키(왼쪽 Shift)를 누르고 있는 중인지</summary>
-        public bool RunHeld => run != null && !MoveLocked && run.IsPressed(); // PlayerCharacter가 SP를 쓰며 달릴지 정할 때 읽는다
-
         /// <summary>판매 키(C)를 누르고 있는 중인지</summary>
         public bool SellHeld => sell != null && sell.IsPressed(); // FishSeller가 테두리를 채울 때 읽는다. 얼마나 눌렀는지는 그쪽에서 센다
 
@@ -48,21 +45,12 @@ namespace Fishwing.Player
         /// <summary>마우스가 메뉴 버튼처럼 클릭을 받는 UI 위에 있는지</summary>
         private static bool OnButton => EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(); // 메뉴를 누르는 클릭으로 스킬이 나가지 않게
 
-        /// <summary>빠른 스윙 버튼(우클릭)을 누르고 있는지</summary>
-        public bool PowerSwingHeld => powerSwing != null && !OnButton && powerSwing.IsPressed(); // PlayerArmAim이 팔/추 속도를 올릴지 정할 때 읽는다
-
-        /// <summary>순간 가속 버튼(좌클릭)을 이번 프레임에 눌렀는지</summary>
-        public bool SwingBurstPressed => swingBurst != null && !OnButton && swingBurst.WasPressedThisFrame(); // PlayerArmAim이 순간 가속을 시작할 때 읽는다
-
-        /// <summary>순간 가속 버튼(좌클릭)을 누르고 있는지</summary>
-        public bool SwingBurstHeld => swingBurst != null && !OnButton && swingBurst.IsPressed(); // 꾹 누르면 반복해서 터지게 PlayerArmAim이 읽는다
-
         /// <summary>slot번 스킬 칸의 키를 누르고 있는지. 0 = 좌클릭, 1 = 우클릭, 2 = Shift, 3 = R (SkillLoadout.KeyNames와 같은 순서)</summary>
-        public bool SkillHeld(int slot) => slot switch // MaceSkillSlots가 칸마다 읽는다. 키가 바뀌어도 그쪽은 고치지 않아도 되게 여기서 고른다
+        public bool SkillHeld(int slot) => slot switch // MaceSkillSlots가 칸마다, PlayerCharacter가 달리기를 넣은 칸만 읽는다. 키가 바뀌어도 그쪽은 고치지 않아도 되게 여기서 고른다
         {
-            0 => SwingBurstHeld,
-            1 => PowerSwingHeld,
-            2 => RunHeld,
+            0 => leftClick != null && !OnButton && leftClick.IsPressed(),
+            1 => rightClick != null && !OnButton && rightClick.IsPressed(),
+            2 => shift != null && shift.IsPressed(),
             _ => skillR != null && skillR.IsPressed(),
         };
 
@@ -104,15 +92,15 @@ namespace Fishwing.Player
 
             map = actions.FindActionMap(actionMapName, true);
             move = map.FindAction("Move", true);
-            run = map.FindAction("Run", true);
+            shift = map.FindAction("Run", true); // 입력 에셋의 이름은 예전 기능(달리기, 빠른 스윙, 순간 가속) 그대로다. 키만 빌려 쓴다
             jump = map.FindAction("Jump", true);
             interact = map.FindAction("Interact", true);
             stash = map.FindAction("StashFish", true);
             sell = map.FindAction("SellFish", true);
             skillR = map.FindAction("SkillR", true);
             aim = map.FindAction("Aim", true);
-            powerSwing = map.FindAction("PowerSwing", true);
-            swingBurst = map.FindAction("SwingBurst", true);
+            rightClick = map.FindAction("PowerSwing", true);
+            leftClick = map.FindAction("SwingBurst", true);
             lineLength = map.FindAction("LineLength", true);
             reelLeft = map.FindAction("ReelLeft", true);
             reelRight = map.FindAction("ReelRight", true);

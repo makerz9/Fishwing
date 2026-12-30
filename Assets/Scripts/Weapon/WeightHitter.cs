@@ -47,7 +47,7 @@ namespace Fishwing.Weapon
         [Tooltip("찌가 이 속도(유닛/초)보다 느리면 때리지 않는다")]
         [SerializeField] private float minHitSpeed = 14f; // 걷거나(9.6) 찌를 끌고 다니다 스친 것은 공격이 아니다
         [Tooltip("이 속도(유닛/초)에서 가장 세게 날린다")]
-        [SerializeField] private float fullHitSpeed = 65f; // 순간 가속한 찌의 속도. 빠르게 휘두를수록 보상이 있게
+        [SerializeField] private float fullHitSpeed = 65f; // 스킬로 휘두른 찌가 내는 속도. 빠르게 휘두를수록 보상이 있게
         [Tooltip("약하게 맞았을 때와 세게 맞았을 때 날아가는 속도(유닛/초)")]
         [SerializeField] private Vector2 launchSpeed = new Vector2(6f, 18f); // x = 약, y = 강
         [Tooltip("그림보다 판정을 넓히는 거리(유닛)")]
@@ -108,6 +108,8 @@ namespace Fishwing.Weapon
         private float lastSpeed; // 지난 프레임 찌 속도(유닛/초). 바닥에 박히면 속도가 0이 되므로 충격파는 박히기 직전 속도를 쓴다
 
         public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾸고, 준비 동작에는 0(때리지 않음)으로 둔다
+
+        public float SkillDamage { get; set; } = 1f; // 지금 쓰는 스킬의 데미지 배율. MaceSkillSlots가 스킬 동안만 바꾼다. DamageRatio는 복어가 쓰고 있어서, 서로 덮어쓰지 않게 따로 둔다
 
         public float MinHitSpeed => minHitSpeed; // 공격으로 치는 가장 느린 속도. FishTraits가 귀상어가 지형에 부딪쳤는지 볼 때 같은 기준을 쓴다
         public float BonusDamage { get; set; } // 무기 데미지에 더하는 값. 부푼 복어의 데미지를 FishTraits가 넣는다
@@ -198,7 +200,7 @@ namespace Fishwing.Weapon
             Vector2 dir = line.WeightVelocity / speed; // 찌가 날아가는 방향
             dir.y = Mathf.Max(dir.y, MinLift);
             Vector2 launch = dir.normalized * (Mathf.Lerp(launchSpeed.x, launchSpeed.y, strength) * Power);
-            float multiplier = SpeedMultiplier(speed) * DamageRatio; // 이번 프레임의 데미지 배율
+            float multiplier = SpeedMultiplier(speed) * DamageRatio * SkillDamage; // 이번 프레임의 데미지 배율
             if (line.IsDragged) multiplier *= dragMultiplier; // 충격파(Shockwave)는 이 줄을 거치지 않아 내려찍기는 줄지 않는다
             float feel = strength * Mathf.Max(1f, Power); // 맞는 연출의 세기
             Sweep(from, transform.position, BobberRadius, launch, feel, multiplier);
@@ -263,7 +265,7 @@ namespace Fishwing.Weapon
         /// </summary>
         public void Shockwave(Vector2 center, float radius, Color color)
         {
-            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio; // 한가운데의 배율
+            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio * SkillDamage; // 한가운데의 배율
             ShockAt(center, radius, multiplier, 0.5f, color);
         }
         #endregion
@@ -283,12 +285,14 @@ namespace Fishwing.Weapon
         /// <summary>
         /// center에서 radius 안의 대상을 모두 때리고 튕겨 올린다. 하나라도 맞았으면 true. ShockAt과 FishTraits(둔기 충격파, 복어 폭발)가 호출한다.
         /// edgeDamage는 가장자리에서 남는 데미지 비율이다(1 = 어디서 맞아도 같음). 날아가는 힘은 언제나 끝에서 절반이 된다.
+        /// 이 컴포넌트가 꺼져 있으면(빈 찌) 연출만 낸다. 이유: Unity는 꺼진 컴포넌트의 LateUpdate만 멈추고, 밖에서 부른 함수는 그대로 실행한다.
         /// Struck을 알리지 않는 이유: 충격파가 또 충격파를 부르거나 무기가 두 번 닳는 것을 막는다. 알릴지는 부르는 쪽이 정한다.
         /// 방금 직접 맞은 대상은 hitGap 때문에 저절로 빠지므로 같은 공격에 두 번 맞지 않는다.
         /// </summary>
         public bool Burst(Vector2 center, float radius, float multiplier, float edgeDamage, Color color)
         {
             if (HitFeedback.Instance != null) HitFeedback.Instance.Play(center, 1.2f, radius, color, lineRenderer.sharedMaterial);
+            if (!isActiveAndEnabled) return false; // 빈 찌로 내려찍었을 때. 바닥을 친 연출만 내고 아무도 때리지 않는다
             int count = Physics2D.OverlapCircle(center, radius, filter, near);
             bool struck = false; // 여기에 하나라도 맞았는지
             for (int i = 0; i < count; i++)

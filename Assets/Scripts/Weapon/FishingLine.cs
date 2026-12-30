@@ -10,8 +10,8 @@ namespace Fishwing.Weapon
     ///   이 힘이 없으면 찌가 축 처져 끌려오기만 한다. 목표 속도가 낚싯대가 도는 속도에 맞춰져 있고 힘에도 한계가 있어서,
     ///   살짝 움직이거나 걸을 때는 켜지지 않고, 켜져도 휘두른 것보다 빠르게 튀어 나가지 않는다.
     /// - 줄 길이(UpdateLength): 마우스 스크롤로 minLength~maxLength 사이에서 바꾼다. 스킬을 쓰는 동안에는 멈췄다가 끝나면 이어서 바뀐다.
-    /// - 스킬(DriveWeight): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 자리로 찌를 끌고 간다. 이때 휘두르기와 순간 가속은 쉰다.
-    /// - 휘둘러 날아가는 중(IsSwungFast, UpdateSwungFast): 휘두른 찌가 trailMinSpeed보다 빠른 동안이다. 빈 찌는 이때만 잔상이 나오고, FishingCatch가 이 값을 읽어 이때만 물고기를 낚는다.
+    /// - 스킬(DriveWeight): 스킬을 쓰는 동안에는 MaceSkillSlots가 정한 자리로 찌를 끌고 간다. 이때 휘두르기는 쉰다.
+    /// - 휘둘러 날아가는 중(IsSwungFast, UpdateSwungFast): 휘두르거나 스킬을 쓴 찌가 trailMinSpeed보다 빠른 동안이다. 빈 찌는 이때만 잔상이 나오고, FishingCatch가 이 값을 읽어 이때만 물고기를 낚는다.
     /// - 낚시(Pin): 낚시 힘겨루기 동안 FishingCatch가 찌를 물고기 자리에 붙잡아 둔다. 줄은 팽팽하게 떨린다.
     /// - 방향(FaceDirection): 빈 찌는 움직이는 방향이나 매달린 방향을 본다. 든 물고기(SetHeldFish)는 평소에 아래로 매달려 흔들리고, 칼 계열은 휘두르거나 스킬을 쓸 때 플레이어 바깥쪽을 본다.
     /// - 잔상: 빈 찌는 찌에서 가늘게 나온다(trail). 물고기를 들면 찌 대신 물고기 몸 가운데에서 그 물고기 크기만큼 넓게 나온다(fishTrail, UpdateTrails).
@@ -37,7 +37,7 @@ namespace Fishwing.Weapon
         [Tooltip("물고기를 들었을 때 잔상 크기. 1 = 물고기가 쓸고 지나간 폭과 똑같음, 0.5 = 절반")]
         [SerializeField, Range(0f, 2f)] private float fishTrailRatio = 1f; // 폭은 물고기마다 저절로 정해지고, 이 값은 전체를 한꺼번에 키우거나 줄일 때 쓴다
         [SerializeField] private Color trailColor = new Color(1f, 1f, 1f, 0.6f); // 잔상 색. 끝으로 갈수록 투명
-        [Tooltip("추가 이 속도(유닛/초)보다 빠를 때만 잔상을 남긴다. 빈 찌는 휘둘러서 잔상이 나올 때만 물고기를 낚으므로, 올리면 더 세게 휘둘러야 낚인다")]
+        [Tooltip("추가 이 속도(유닛/초)보다 빠를 때만 잔상을 남긴다. 빈 찌는 휘두르거나 스킬을 써서 잔상이 나올 때만 물고기를 낚으므로, 올리면 더 세게 휘둘러야 낚인다")]
         [SerializeField] private float trailMinSpeed = 12f; // 가만히 흔들릴 때는 잔상을 안 남기려고
 
         [Header("방향")]
@@ -70,7 +70,7 @@ namespace Fishwing.Weapon
 
         [Header("무게와 움직임")]
         [SerializeField] private float gravity = 30f; // 중력 가속도(유닛/초^2). 클수록 찌가 빨리 떨어진다
-        [Tooltip("우클릭 중 찌의 최고 속도(유닛/초). 평소에는 PlayerArmAim의 Normal Swing Ratio배")]
+        [Tooltip("휘두를 때 찌의 최고 속도(유닛/초). 실제로는 여기에 PlayerArmAim의 Normal Swing Ratio를 곱한다. 스킬은 스킬 에셋의 값을 쓴다")]
         [SerializeField] private float attackMaxWeightSpeed = 65f; // 눈으로 따라갈 수 없을 만큼 빨라지는 것을 막는다
         [Tooltip("찌의 공기 저항(1/초). 클수록 흔들림이 빨리 멈춘다")]
         [SerializeField] private float swingDrag = 1.2f; // 진자처럼 오래 흔들리지 않고 묵직하게 가라앉게
@@ -100,18 +100,11 @@ namespace Fishwing.Weapon
         [Tooltip("휘두르기를 멈춘 뒤 펴 주는 힘이 사라지는 시간(초)")]
         [SerializeField] private float swingFadeTime = 0.12f; // 휘두른 끝에서 찌가 뚝 떨어지지 않고 마저 날아가게
 
-        [Header("순간 가속 (좌클릭)")]
-        [Tooltip("좌클릭한 순간 찌가 도달하는 속도(유닛/초). 무거우면 조금 느려진다. 이미 더 빠르면 그대로 둔다")]
-        [SerializeField] private float burstWeightSpeed = 65f; // 세게 휘두를 때(약 47)보다 확실히 빨라야 눌렀다는 티가 난다
-        [Tooltip("위 속도까지 올리는 힘(유닛/초^2). 클수록 누르자마자 튀어 나간다")]
-        [SerializeField] private float burstPush = 1500f; // 0.05초 안에 최고 속도가 되게. 350일 때는 스윙이 끝날 때까지도 다 빨라지지 못했다
-        [SerializeField] private Color burstTrailColor = new Color(1f, 0.85f, 0.2f, 0.95f); // 순간 가속 동안의 잔상 색. 터진 순간이 눈에 보이게
-
         private const float TeleportDistance = 2f; // 어깨가 한 프레임에 이보다 멀리 가면(유닛) 리스폰으로 보고 줄을 다시 늘어뜨린다. 줄 길이로 재면 줄이 짧을 때 잘못 걸린다
         private const float DriveFollow = 30f; // 스킬이 정한 자리로 찌가 다가가는 빠르기(1/초)
         private const float SwingFollow = 14f; // 찌가 펴진 위치로 다가가는 빠르기(1/초)
         private const float TurnSmoothTime = 0.03f; // 낚싯대가 도는 속도를 평균 내는 시간(초). 프레임이 높으면 한 프레임만 느려져도 휘두르기가 끊겨 보이는 것을 막는다
-        private const float BurstTrailWidth = 2.5f; // 순간 가속 동안 잔상이 굵어지는 배율
+        private const float SkillTrailWidth = 2.5f; // 스킬 동안 빈 찌의 잔상이 굵어지는 배율
         private const float StepTime = 1f / 240f; // 계산 한 번의 시간(초). 잘게 나눠야 빠르게 휘둘러도 안정적이다
         private const int MaxStepsPerFrame = 16; // 프레임이 크게 끊겼을 때 계산이 몰리지 않게 막는 상한
         private const float PullBackSpeed = 40f; // 어딘가 걸려 멀어진 찌를 줄 길이까지 끌어오는 최고 속도(유닛/초). 한 번에 당기면 발사된다
@@ -190,7 +183,7 @@ namespace Fishwing.Weapon
         public Rigidbody2D Body => rb; // 찌의 물리. 공격 판정에서 읽을 예정
         public Vector2 WeightVelocity => weightVelocity; // 찌 속도(유닛/초). 휘두르는 속도 배율용
         public float Speed => weightVelocity.magnitude; // 찌 속력. 공격력 계산에서 읽을 예정
-        public bool IsSwungFast => swungFast; // 휘두른 찌가 잔상(흰색, 주황색)이 나올 만큼 빠른지. FishingCatch가 낚을 수 있는지 볼 때 읽는다
+        public bool IsSwungFast => swungFast; // 휘두르거나 스킬을 쓴 찌가 잔상이 나올 만큼 빠른지. FishingCatch가 낚을 수 있는지 볼 때 읽는다
         public Vector2 Facing => Quaternion.Euler(0f, 0f, transform.eulerAngles.z - faceAngleOffset) * Vector2.right; // 지금 찌가 보는 방향. 든 물고기의 머리 쪽이다. WeightHitter가 몸 판정을 놓을 때 읽는다
         public Vector2 HeldCenter => (Vector2)transform.position + Facing * (heldReach * 0.5f); // 든 물고기의 몸 가운데(월드). 빈 찌면 찌 자리. 잔상, 내려찍기 충격파(MaceSkillSlots), 부서지는 연출(FishingCatch)이 여기서 나온다
         public float FaceAngleOffset => faceAngleOffset; // 찌 그림의 앞 방향 보정(도). 낚은 물고기를 찌 앞 방향에 맞춰 붙일 때 FishingCatch가 읽는다
@@ -333,17 +326,17 @@ namespace Fishwing.Weapon
         /// 빈 찌면 찌의 잔상을, 물고기를 들었으면 물고기의 잔상을 켜고 색과 굵기를 정한다. LateUpdate가 찌의 위치와 방향을 모두 정한 뒤 호출한다.
         /// 잔상을 둘로 나눈 이유: TrailRenderer는 자기 오브젝트가 지나간 자리에만 그린다. 찌에 붙은 것 하나로는 물고기 몸 가운데에서 나오게 할 수 없고,
         /// 하나를 옮겨 쓰면 낚거나 놓는 순간 찌와 물고기 사이가 잔상으로 이어진다.
-        /// 물고기의 잔상은 순간 가속이나 스킬에도 굵어지지 않고 색만 바뀐다. 이유: 크기는 언제나 지금 든 물고기의 크기여야 한다.
+        /// 물고기의 잔상은 스킬에도 굵어지지 않고 색만 바뀐다. 이유: 크기는 언제나 지금 든 물고기의 크기여야 한다.
         /// </summary>
         private void UpdateTrails(bool isFast)
         {
             if (trail == null || fishTrail == null) return;
             bool holding = heldReach > 0f; // 물고기를 들었는지
             bool skill = driveSkill != null; // 스킬을 쓰는 중인지
-            Color color = skill ? driveSkill.TrailColor : Color.Lerp(trailColor, burstTrailColor, armAim.BurstAmount); // 무슨 스킬인지, 순간 가속인지 색으로 구분되게
+            Color color = skill ? driveSkill.TrailColor : trailColor; // 무슨 스킬인지 색으로 구분되게
 
-            trail.emitting = showTrail && isFast && !holding && (swungFast || skill); // 빈 찌는 낚을 수 있을 때만 나온다
-            trail.widthMultiplier = trailWidth * (skill ? BurstTrailWidth : Mathf.Lerp(1f, BurstTrailWidth, armAim.BurstAmount)); // 순간 가속이 눈에 보이게 굵어진다
+            trail.emitting = showTrail && isFast && !holding && swungFast; // 빈 찌는 낚을 수 있을 때만 나온다
+            trail.widthMultiplier = trailWidth * (skill ? SkillTrailWidth : 1f); // 스킬을 쓴 것이 눈에 보이게 굵어진다
             ApplyTrailLook(trail, color);
 
             Vector2 center = HeldCenter; // 지금 물고기 몸 가운데. 빈 찌면 찌 자리
@@ -388,14 +381,15 @@ namespace Fishwing.Weapon
 
         #region UpdateSwungFast - 휘둘러 날아가는 중인지
         /// <summary>
-        /// 찌가 빠르고, 빨라진 뒤로 휘두르기(swingAmount)나 순간 가속(BurstAmount)이 한 번이라도 있었으면 swungFast를 켠다. LateUpdate가 계산 뒤에 호출하고, 잔상과 FishingCatch(낚시)가 읽는다.
+        /// 찌가 빠르고, 빨라진 뒤로 휘두르기(swingAmount)나 스킬(driveSkill)이 한 번이라도 있었으면 swungFast를 켠다. LateUpdate가 계산 뒤에 호출하고, 잔상과 FishingCatch(낚시)가 읽는다.
         /// 이유: 속도만 보면 걷거나 점프하다 찌가 출렁여도 기준을 넘는다. 반대로 휘두르는 순간만 보면 관성으로 마저 날아가는 찌가 빠지므로, 느려질 때까지 이어 준다.
+        /// 스킬도 넣는 이유: 빈 찌의 스킬은 데미지가 없어서, 맞혀도 낚이지 않으면 헛친 것처럼 느껴진다.
         /// 움직이기 전에 빨랐던 것(wasFast)도 인정한다. 이유: 바닥에 박힌 프레임은 끝난 속도가 0이라, 바닥 근처의 물고기를 맞혀도 놓치게 된다.
         /// </summary>
         private void UpdateSwungFast(bool wasFast, bool isFast)
         {
             bool moved = wasFast || isFast; // 이번 프레임에 빠르게 움직인 적이 있는지
-            if (moved && (swingAmount > 0f || armAim.BurstAmount > 0f)) swingFlight = true;
+            if (moved && (swingAmount > 0f || driveSkill != null)) swingFlight = true;
             swungFast = moved && swingFlight;
             if (!isFast) swingFlight = false; // 느려졌으면 다음에는 다시 휘둘러야 한다
         }
@@ -484,7 +478,6 @@ namespace Fishwing.Weapon
             else
             {
                 ApplySwing(shoulder, shoulderVelocity);
-                ApplyBurst(shoulder, shoulderVelocity);
                 weightVelocity += Vector2.down * (gravity * (1f - swingAmount) * dt); // 휘두르는 동안에는 처지지 않게
             }
             weightVelocity *= Mathf.Clamp01(1f - swingDrag * dt);
@@ -498,8 +491,7 @@ namespace Fishwing.Weapon
                 float apart = Vector2.Dot(weightVelocity - shoulderVelocity - tipVelocity, ropeDir); // 멀어지는 속도
                 if (apart > 0f) weightVelocity -= ropeDir * Mathf.Min(apart, linePull * dt);
             }
-            float cap = attackMaxWeightSpeed * Mathf.Lerp(armAim.NormalSpeedRatio, 1f, armAim.PowerAmount);
-            cap = Mathf.Lerp(cap, Mathf.Max(cap, burstWeightSpeed), armAim.BurstAmount); // 순간 가속 동안에는 상한도 같이 올린다
+            float cap = attackMaxWeightSpeed * armAim.NormalSpeedRatio; // 휘두르기의 속도 상한
             cap *= swingBoost; // 가벼운 채찍은 더 빨라질 수 있다. 스킬은 정해진 길을 따라가므로 바꾸지 않는다
             if (driveSkill != null) cap = driveSkill.MaxWeightSpeed;
             weightVelocity = Vector2.ClampMagnitude(weightVelocity, cap);
@@ -559,24 +551,6 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region ApplyBurst - 좌클릭 순간 가속
-        /// <summary>
-        /// 순간 가속이 켜져 있으면 찌를 휘두르는 방향으로 burstWeightSpeed까지 바로 끌어올린다. Simulate가 단계마다 호출한다.
-        /// 언제 터질지와 방향은 PlayerArmAim의 UpdateBurst가 정한다(BurstAmount, BurstTurn).
-        /// 이유: 팔만 빨라지면 찌는 뒤늦게 반응해 눌러도 티가 나지 않는다. ApplySwing과 달리 플레이어가 직접 누른 것이라 작게 휘둘러도 건다.
-        /// 목표 속도까지만 밀어서, 이미 빠르게 돌던 찌가 끝없이 빨라지지 않는다.
-        /// </summary>
-        private void ApplyBurst(Vector2 shoulder, Vector2 shoulderVelocity)
-        {
-            float amount = armAim.BurstAmount; // 순간 가속 정도(0~1)
-            if (amount <= 0f) return;
-            Vector2 fromShoulder = weightPosition - shoulder;
-            Vector2 forward = new Vector2(-fromShoulder.y, fromShoulder.x).normalized * armAim.BurstTurn; // 휘두르는 방향
-            float lacking = burstWeightSpeed * armAim.WeightSpeedRatio - Vector2.Dot(weightVelocity - shoulderVelocity, forward); // 모자란 속도
-            if (lacking > 0f) weightVelocity += forward * Mathf.Min(lacking, burstPush * amount * StepTime);
-        }
-        #endregion
-
         #region DriveWeight - 스킬이 찌 움직이기
         /// <summary>
         /// 이번 프레임에 찌가 있어야 할 자리와 줄 길이를 정한다. MaceSkillSlots가 스킬 동안 매 프레임 호출한다.
@@ -595,7 +569,7 @@ namespace Fishwing.Weapon
 
         #region ApplyDrive - 스킬 자리로 끌고 가기
         /// <summary>
-        /// 찌를 스킬이 정한 자리로 끌고 간다. 스킬 동안 Simulate가 단계마다 ApplySwing과 ApplyBurst 대신 호출한다.
+        /// 찌를 스킬이 정한 자리로 끌고 간다. 스킬 동안 Simulate가 단계마다 ApplySwing 대신 호출한다.
         /// 자리가 움직이는 속도에 맞추고 남은 거리만큼 더 다가간다. 위치를 바로 옮기지 않아서 벽과 바닥에는 그대로 막힌다.
         /// 휘두르기 상태는 지운다. 이유: 남아 있으면 스킬이 끝난 순간 예전 휘두르기 힘이 이어져 찌가 튄다.
         /// </summary>
@@ -748,7 +722,7 @@ namespace Fishwing.Weapon
         private void FaceDirection(int last)
         {
             if (!faceMoveDirection || last < 1 || Time.deltaTime <= 0f) return; // 시간이 멈춘 동안(HitFeedback)에는 0으로 나누게 된다
-            bool attacking = driveSkill != null || armAim.BurstAmount > 0f || swingAmount > SwingFacing; // 스킬, 순간 가속, 휘두르기
+            bool attacking = driveSkill != null || swingAmount > SwingFacing; // 스킬이나 휘두르기
             outwardLeft = attacking ? OutwardMemory : outwardLeft - Time.deltaTime;
             Vector2 outward = weightPosition - lastShoulder;
 

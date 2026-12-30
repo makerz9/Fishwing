@@ -11,6 +11,7 @@ namespace Fishwing.Town
     /// <summary>
     /// 서점 창. F를 누르면 책장 매대가 화면 아래에서 올라오고, 꽂힌 스킬북을 골라 골드로 산다. 액티브 스킬만 팔고, 패시브 스킬은 상점에서 판다.
     /// 그리는 순서는 책장(bookshelf) → 책 → 턱(bookshelffence)이다. 턱이 책보다 앞에 있어야 책 아래쪽이 가려져 매대에 꽂힌 것처럼 보인다.
+    /// 캐릭터가 처음부터 가진 스킬(PlayerData의 Start Skills)은 꽂지 않는다. 그래서 매대는 캐릭터마다 다르다.
     /// 산 책은 책장에서 빠져나오고 그 자리는 품절로 비어 있다. 움직임은 BookShopMotion이 맡는다.
     /// 배운 스킬은 SkillLoadout에 적고, 네 칸에 넣는 것은 출항 창(StageSelect)에서 한다. 여닫기와 시간 멈춤은 TownWindow가 맡는다.
     /// </summary>
@@ -25,7 +26,7 @@ namespace Fishwing.Town
             public Text Tag; // 턱에 붙은 가격표
         }
 
-        [Tooltip("파는 스킬 목록(Assets/Data/Skills/SkillCatalog). 앞에서부터 여섯 개를 꽂는다")]
+        [Tooltip("파는 스킬 목록(Assets/Data/Skills/SkillCatalog). 캐릭터의 기본 스킬을 빼고 앞에서부터 여섯 개를 꽂는다")]
         [SerializeField] private SkillCatalog catalog; // 출항 창과 같은 목록을 쓴다
 
         [Header("그림")]
@@ -66,7 +67,7 @@ namespace Fishwing.Town
         private const float HiddenY = -1080f; // 숨어 있을 때의 높이. 책장이 화면 아래로 완전히 내려간다
 
         private RectTransform shelf; // 책장, 책, 턱을 한꺼번에 움직이는 부모
-        private Book[] books; // 꽂힌 책들
+        private Book[] books; // 꽂힌 책들. 처음 열기 전에는 null
         private Text goldText; // 가진 골드
         private Text nameText, aboutText; // 고른 책의 이름과 설명
         private Button buyButton; // 사기 버튼
@@ -75,23 +76,34 @@ namespace Fishwing.Town
 
         #region Build - 창 내용 만들기
         /// <summary>
-        /// 책장과 설명 판을 만든다. TownWindow.Awake가 한 번 호출한다.
-        /// 책장을 만드는 순서가 곧 그리는 순서다. 이유: UI는 나중에 만든 자식을 앞에 그린다.
+        /// 빈 책장과 설명 판을 만든다. TownWindow.Awake가 한 번 호출한다. 책은 처음 열 때 Stock이 꽂는다.
         /// </summary>
         protected override void Build(Transform parent)
         {
-            SkillLoadout.Begin(catalog.StartSlots);
             shelf = HudParts.NewRect("Shelf", parent, HudParts.Middle, new Vector2(0f, HiddenY), ShelfSize);
             shelf.localScale = Vector3.one * ShelfScale;
             HudParts.SetSprite(HudParts.NewImage("Bookshelf", shelf, ShelfSize), shelfImage);
-            int count = Mathf.Min(catalog.Skills.Length, BookPlaces.Length); // 꽂을 책 수. 자리는 여섯 개뿐이다
+            BuildInfo(parent);
+        }
+        #endregion
+
+        #region Stock - 매대에 책 꽂기
+        /// <summary>
+        /// 캐릭터가 처음부터 가진 스킬을 뺀 책과 턱, 가격표를 만든다. 서점을 처음 열 때 OnOpened가 한 번 호출한다.
+        /// Build가 아니라 여기서 하는 이유: Build는 Awake에서 불려서, 캐릭터의 기본 스킬이 아직 정해지지 않았을 수 있다.
+        /// 만드는 순서가 곧 그리는 순서다. 이유: UI는 나중에 만든 자식을 앞에 그린다.
+        /// </summary>
+        private void Stock()
+        {
+            MaceSkill[] forSale = System.Array.FindAll(catalog.Skills, s => !SkillLoadout.IsStarter(s)); // 팔 스킬
+            if (forSale.Length > BookPlaces.Length) Debug.LogWarning($"서점에 팔 스킬이 {forSale.Length}개인데 자리는 {BookPlaces.Length}개뿐이라 뒤의 스킬은 꽂지 못합니다.", this);
+            int count = Mathf.Min(forSale.Length, BookPlaces.Length); // 꽂을 책 수. 자리는 여섯 개뿐이다
             books = new Book[count];
-            for (int i = 0; i < count; i++) books[i] = NewBook(catalog.Skills[i], BookPlaces[i]);
+            for (int i = 0; i < count; i++) books[i] = NewBook(forSale[i], BookPlaces[i]);
             AddFence(upperFence, new Vector2(714.1f, 441.2f), 0.803f);
             AddFence(lowerFence, new Vector2(717.9f, 893.8f), 0.815f);
             for (int i = 0; i < count; i++)
                 books[i].Tag = HudParts.NewText("Tag", shelf, HudParts.Middle, OnShelf(new Vector2(BookPlaces[i].x, TagHeights[i / Columns])), new Vector2(260f, 56f), 36, "");
-            BuildInfo(parent);
         }
         #endregion
 
@@ -104,7 +116,7 @@ namespace Fishwing.Town
 
         #region NewBook - 책 한 권 만들기
         /// <summary>
-        /// 스킬의 잔상 색으로 표지를 칠한 책을 만든다. 누르면 고른다. Build가 책마다 호출한다.
+        /// 스킬의 잔상 색으로 표지를 칠한 책을 만든다. 누르면 고른다. Stock이 책마다 호출한다.
         /// 표지 가운데의 아이콘 칸에는 스킬 에셋의 Icon이 들어간다. 없으면 빈 칸만 보인다. 이유: 나중에 에셋에 그림을 넣기만 하면 되고, 같은 그림이 출항 창과 전투 화면에도 나온다.
         /// </summary>
         private Book NewBook(MaceSkill skill, Vector2 pixel)
@@ -125,14 +137,14 @@ namespace Fishwing.Town
             title.color = HudParts.DarkText;
             title.GetComponent<Shadow>().enabled = false;
             HudPanel frame = HudParts.NewPanel("IconFrame", cover.transform, HudParts.Middle, IconPlace, Vector2.one * IconSize, Color.Lerp(color, ink, 0.35f), 10f); // 아이콘 칸. 그림이 없어도 자리가 보인다
-            HudParts.SetSprite(HudParts.NewImage("Icon", frame.transform, Vector2.one * (IconSize - 12f)), skill.Icon);
+            HudParts.SetSprite(HudParts.NewImage("Icon", frame.transform, Vector2.one * (IconSize - 6f)), skill.Icon);
             return book;
         }
         #endregion
 
         #region AddFence - 턱 붙이기
         /// <summary>
-        /// 책 앞에 턱을 붙인다. pixel은 책장 그림에서 턱 그림의 가운데가 올 자리, scale은 책장에 맞춘 배율이다. Build가 책을 다 만든 뒤 호출한다.
+        /// 책 앞에 턱을 붙인다. pixel은 책장 그림에서 턱 그림의 가운데가 올 자리, scale은 책장에 맞춘 배율이다. Stock이 책을 다 만든 뒤 호출한다.
         /// 배율이 따로 있는 이유: 턱 그림이 책장 그림보다 크게 그려져 있어서, 책장에 이미 그려진 턱과 폭이 같아지게 줄여야 한다.
         /// </summary>
         private void AddFence(Sprite sprite, Vector2 pixel, float scale)
@@ -147,13 +159,16 @@ namespace Fishwing.Town
         #region BuildInfo - 위쪽 설명 판
         /// <summary>
         /// 화면 위에 고른 책의 이름과 설명, 가진 골드, 사기와 나가기 버튼을 만든다. Build가 호출한다.
+        /// 출항 안내(Hint)를 설명과 따로 두는 이유: 책을 고르면 설명은 바뀌지만, 배운 스킬을 어디서 넣는지는 언제 봐도 있어야 한다.
         /// </summary>
         private void BuildInfo(Transform parent)
         {
-            HudPanel box = HudParts.NewPanel("Info", parent, HudParts.Middle, new Vector2(0f, 400f), new Vector2(1240f, 210f), HudParts.Back, 12f);
+            HudPanel box = HudParts.NewPanel("Info", parent, HudParts.Middle, new Vector2(0f, 412f), new Vector2(1240f, 240f), HudParts.Back, 12f);
             Transform root = box.transform; // 아래 것들의 부모
-            nameText = HudParts.NewText("Name", root, HudParts.Middle, new Vector2(-190f, 58f), new Vector2(780f, 56f), 42, "", TextAnchor.MiddleLeft);
-            aboutText = HudParts.NewText("About", root, HudParts.Middle, new Vector2(-190f, -28f), new Vector2(780f, 100f), 26, "", TextAnchor.MiddleLeft);
+            nameText = HudParts.NewText("Name", root, HudParts.Middle, new Vector2(-190f, 78f), new Vector2(780f, 52f), 42, "", TextAnchor.MiddleLeft);
+            aboutText = HudParts.NewText("About", root, HudParts.Middle, new Vector2(-190f, 0f), new Vector2(780f, 100f), 26, "", TextAnchor.MiddleLeft);
+            Text hint = HudParts.NewText("Hint", root, HudParts.Middle, new Vector2(-190f, -84f), new Vector2(780f, 36f), 24, "스킬은 출항 전에 설정할 수 있습니다.", TextAnchor.MiddleLeft); // 책을 골라도 바뀌지 않는 안내
+            hint.color = new Color(0.7f, 0.85f, 1f); // 설명과 구분되는 옅은 하늘색
             goldText = HudParts.NewText("Gold", root, HudParts.Middle, new Vector2(420f, 68f), new Vector2(320f, 44f), 32, "", TextAnchor.MiddleRight);
             goldText.color = HudParts.Exp;
             buyButton = HudParts.NewButton("Buy", root, HudParts.Middle, new Vector2(420f, 2f), new Vector2(320f, 64f), "사기", Buy);
@@ -170,6 +185,7 @@ namespace Fishwing.Town
         /// </summary>
         protected override void OnOpened()
         {
+            if (books == null) Stock();
             picked = null;
             foreach (Book book in books)
             {
@@ -177,7 +193,7 @@ namespace Fishwing.Town
                 book.Cover.gameObject.SetActive(!IsSold(book.Skill));
                 Lift(book, 0f, true);
             }
-            Refresh("스킬북을 골라 주세요", "액티브 스킬을 배울 수 있어요. 배운 스킬은 부두에서 출항하기 전에 칸에 넣어요.");
+            Refresh("스킬북을 골라 주세요", "액티브 스킬을 배울 수 있어요. 책을 누르면 설명이 나와요.");
 #if DOTWEEN
             shelf.DOKill();
             shelf.anchoredPosition = new Vector2(0f, HiddenY);
@@ -216,7 +232,7 @@ namespace Fishwing.Town
             picked = book;
             Lift(book, liftHeight, false);
             MaceSkill skill = book.Skill; // 고른 스킬
-            Refresh(skill.DisplayName, $"{skill.Description}\nSP {skill.SpCost:0}   재사용 {skill.Cooldown:0.##}초");
+            Refresh(skill.DisplayName, $"{skill.Description}\n{skill.CostText}");
         }
         #endregion
 
@@ -270,7 +286,7 @@ namespace Fishwing.Town
 
         #region IsSold / GoldText - 품절 확인, 골드 글자
         /// <summary>
-        /// 이미 산 책인지. OnOpened, Pick, Refresh가 호출한다. 처음부터 배운 스킬(가격 0)은 산 것이 아니므로 책을 그대로 꽂아 두고 설명을 읽게 한다.
+        /// 이미 산 책인지. OnOpened, Pick, Refresh가 호출한다. 가격이 0인 스킬은 산 것이 아니므로 책을 그대로 꽂아 두고 설명을 읽게 한다.
         /// </summary>
         private static bool IsSold(MaceSkill skill) => skill.Price > 0 && SkillLoadout.IsLearned(skill);
 

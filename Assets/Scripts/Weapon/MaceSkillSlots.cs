@@ -8,20 +8,24 @@ namespace Fishwing.Weapon
     /// 찌(물고기)에 달린 스킬 네 칸(좌클릭, 우클릭, Shift, R). 꾹 누르면 준비되는 대로 반복한다.
     /// - 어떤 스킬이 들었는지는 마을에서 고른 것(SkillLoadout)을 시작할 때 복사해 온다. 전투 중에는 바꿀 수 없다.
     /// - 스킬이 정한 자세를 PlayerArmAim.DriveTo(팔)와 FishingLine.DriveWeight(찌)에 매 프레임 전달한다.
+    /// - 대쉬처럼 누르는 순간 끝나는 스킬(IsInstant)은 자세가 없어서, 다른 스킬을 쓰는 중에도 바로 쓴다(TryInstant).
     /// - 시작할 때 스킬의 SpCost만큼 SP를 쓴다(PlayerCharacter.TrySpendSP). 모자라면 시작하지 않는다. 플레이어에 캐릭터가 없으면 공짜다.
-    /// - 칸을 비우면 그 버튼은 원래 기능(좌클릭 순간 가속, 우클릭 빠른 스윙, Shift 달리기)으로 돌아간다.
+    /// - 물고기를 들었든 빈 찌든 같은 스킬이 똑같이 나간다. 빈 찌는 WeightHitter가 꺼져 있어 데미지가 없을 뿐이다. 낚시 힘겨루기 동안에만 FishingCatch가 이 컴포넌트를 끈다.
+    /// - 달리기(IsHeld)는 찌가 아니라 몸이 움직이므로 PlayerCharacter가 맡는다. 어느 칸에 들었는지는 이 컴포넌트에서 읽어 간다.
+    /// - 마을에는 찌가 없어서 이 컴포넌트도 없다. 그래서 마을에서는 달리기와 대쉬를 포함해 어떤 스킬도 나가지 않는다.
+    /// - 빈 칸의 버튼은 아무 일도 하지 않는다.
     /// 플레이어가 아니라 찌에 붙인다. 나중에 물고기마다 다른 스킬을 가질 수 있게 하기 위해서다.
     /// </summary>
     [RequireComponent(typeof(FishingLine), typeof(WeightHitter))]
     [DefaultExecutionOrder(1050)] // 카메라(1000)가 움직인 뒤, 팔(1100)과 찌(1200)가 계산하기 전에 자세를 정하려고
     public class MaceSkillSlots : MonoBehaviour
     {
-        [Header("스킬 칸 (마을을 거치지 않고 이 씬만 플레이할 때)")]
-        [Tooltip("1번 스킬(좌클릭). 비우면 좌클릭은 순간 가속. 마을에서 고른 스킬이 있으면 그쪽을 쓴다")]
+        [Header("스킬 칸 (캐릭터에 기본 스킬이 없을 때만)")]
+        [Tooltip("1번 스킬(좌클릭). 비우면 좌클릭은 아무 일도 하지 않는다. 마을에서 고른 스킬이나 캐릭터의 기본 스킬(PlayerData의 Start Skills)이 있으면 그쪽을 쓴다")]
         [SerializeField] private MaceSkill leftSkill; // 좌클릭으로 쓸 스킬
-        [Tooltip("2번 스킬(우클릭). 비우면 우클릭은 빠른 스윙")]
+        [Tooltip("2번 스킬(우클릭)")]
         [SerializeField] private MaceSkill rightSkill; // 우클릭으로 쓸 스킬
-        [Tooltip("3번 스킬(Shift). 비우면 Shift는 달리기")]
+        [Tooltip("3번 스킬(Shift)")]
         [SerializeField] private MaceSkill shiftSkill; // Shift로 쓸 스킬
         [Tooltip("4번 스킬(R)")]
         [SerializeField] private MaceSkill rSkill; // R로 쓸 스킬
@@ -39,6 +43,7 @@ namespace Fishwing.Weapon
         private WeightHitter hitter; // 때리기 판정. 스킬의 힘과 충격파를 전달한다
         private PlayerArmAim arm; // 팔. 자세를 전달하고 마우스 각도를 읽는다
         private PlayerCharacter character; // SP를 쓸 캐릭터. 캐릭터를 붙이지 않은 예전 씬이면 null
+        private PlayerController2D player; // 대쉬가 움직일 플레이어
         private PlayerInputReader input; // 좌클릭, 우클릭, Z/X를 읽어 오는 곳
         private readonly MaceSkill[] skills = new MaceSkill[SkillLoadout.KeyNames.Length]; // 이번 전투에서 쓰는 네 칸
         private readonly float[] request = new float[SkillLoadout.KeyNames.Length]; // 칸마다 클릭을 기억하는 남은 시간(초)
@@ -71,25 +76,26 @@ namespace Fishwing.Weapon
 
         #region Awake - 컴포넌트와 스킬 준비
         /// <summary>
-        /// 같은 찌에 붙은 FishingLine과 WeightHitter를 찾고, 마을에서 고른 스킬을 네 칸에 복사한다. 마을을 거치지 않았으면 Inspector의 칸으로 시작한다. Unity가 시작할 때 한 번 호출한다.
+        /// 같은 찌에 붙은 FishingLine과 WeightHitter를 찾는다. Unity가 시작할 때 한 번 호출한다.
         /// 이유: 팔과 입력은 FishingLine의 Awake가 끝나야 알 수 있어서 Start에서 따로 찾는다.
         /// </summary>
         private void Awake()
         {
             line = GetComponent<FishingLine>();
             hitter = GetComponent<WeightHitter>();
-            SkillLoadout.Begin(new[] { leftSkill, rightSkill, shiftSkill, rSkill });
-            for (int i = 0; i < skills.Length; i++) skills[i] = SkillLoadout.SkillAt(i);
         }
         #endregion
 
-        #region Start - 팔과 입력 연결
+        #region Start - 스킬 복사, 팔과 입력 연결
         /// <summary>
-        /// FishingLine이 찾은 팔에서 입력을 가져오고 알림을 구독한다. Unity가 첫 프레임 전에 호출한다.
+        /// 정해진 스킬(SkillLoadout)을 네 칸에 복사하고, FishingLine이 찾은 팔에서 입력을 가져와 알림을 구독한다. 달리기를 맡은 캐릭터에게는 이 스킬 칸을 알려 준다. Unity가 첫 프레임 전에 호출한다.
+        /// 스킬을 Awake가 아니라 여기서 복사하는 이유: 캐릭터의 기본 스킬은 PlayerCharacter의 Awake가 넣는데, 어느 Awake가 먼저인지에 기대지 않게 한다.
         /// 이유: 줄이 이미 플레이어를 알고 있으므로 Inspector에서 플레이어를 또 연결하지 않아도 된다.
         /// </summary>
         private void Start()
         {
+            SkillLoadout.Begin(new[] { leftSkill, rightSkill, shiftSkill, rSkill });
+            for (int i = 0; i < skills.Length; i++) skills[i] = SkillLoadout.SkillAt(i);
             arm = line.Arm;
             if (arm == null)
             {
@@ -97,33 +103,23 @@ namespace Fishwing.Weapon
                 return;
             }
             character = arm.GetComponent<PlayerCharacter>();
+            if (character != null) character.UseSkills(this);
+            player = arm.GetComponent<PlayerController2D>();
             input = arm.GetComponent<PlayerInputReader>();
             input.SkillPressed += SwapSkill;
             line.Landed += OnLanded;
         }
         #endregion
 
-        #region OnDisable - Shift 돌려주기
-        /// <summary>
-        /// 꺼질 때 Shift를 달리기로 돌려준다. 물고기를 놓거나 부서져 빈 찌가 되면 FishingCatch가 이 컴포넌트를 끈다.
-        /// 이유: 스킬을 쓸 수 없는 빈 찌일 때는 Shift로 달릴 수 있어야 한다. 좌클릭과 우클릭은 FishingCatch가 되돌린다.
-        /// </summary>
-        private void OnDisable()
-        {
-            if (character != null) character.RunKeyTaken = false;
-        }
-        #endregion
-
         #region OnDestroy - 구독 해제
         /// <summary>
-        /// 사라질 때 Start에서 한 구독을 풀고 버튼을 원래 기능으로 돌려놓는다. Unity가 호출한다.
-        /// 이유: 물고기가 부서져 찌가 바뀌어도 없어진 스킬 칸이 입력을 붙잡고 있지 않게 한다.
+        /// 사라질 때 Start에서 한 구독을 푼다. Unity가 호출한다.
+        /// 이유: 풀지 않으면 없어진 스킬 칸이 계속 알림을 받아 에러가 난다.
         /// </summary>
         private void OnDestroy()
         {
             if (input != null) input.SkillPressed -= SwapSkill;
             if (line != null) line.Landed -= OnLanded;
-            if (arm != null) arm.LeftClickTaken = arm.RightClickTaken = false;
         }
         #endregion
 
@@ -138,15 +134,13 @@ namespace Fishwing.Weapon
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
-            arm.LeftClickTaken = skills[0] != null;
-            arm.RightClickTaken = skills[1] != null;
-            if (character != null) character.RunKeyTaken = skills[SkillLoadout.ShiftSlot] != null;
 
             for (int slot = 0; slot < skills.Length; slot++)
             {
                 bool held = input.SkillHeld(slot); // 이 칸의 키를 누르고 있는지
                 if (!held) waitRelease[slot] = false;
                 UpdateRequest(slot, held && !waitRelease[slot], dt);
+                TryInstant(slot);
             }
             if (current == null) TryBegin();
             if (current == null) return;
@@ -159,10 +153,11 @@ namespace Fishwing.Weapon
             {
                 cooldownLeft[currentSlot] = current.Cooldown;
                 current = null;
-                hitter.Power = 1f;
+                ResetHitter();
                 return;
             }
             hitter.Power = context.Time < current.StrikeStart ? 0f : current.HitPower; // 준비 동작에 스친 대상을 미리 날려 버리면 정작 칠 때 맞지 않는다
+            hitter.SkillDamage = current.DamageMultiplier;
             arm.DriveTo(pose.ArmAngle, pose.Lunge);
             line.DriveWeight(pose, current);
         }
@@ -170,22 +165,29 @@ namespace Fishwing.Weapon
 
         #region Cancel - 스킬 끊기
         /// <summary>
-        /// 쓰던 스킬을 그 자리에서 끝내고 재사용 시간을 건다. 복어가 터져 무기가 사라질 때 FishingCatch가 호출한다.
-        /// 이유: 스킬이 남은 채로 이 칸을 끄면 다음 물고기를 낚았을 때 끊긴 스킬이 이어진다. 팔과 찌는 매 프레임 불러야만 따라오므로 저절로 원래대로 돌아간다.
+        /// 쓰던 스킬을 그 자리에서 끝내고 재사용 시간을 건다. 복어가 터져 무기가 사라질 때와, 스킬로 물고기를 맞혀 낚시가 시작될 때 FishingCatch가 호출한다.
+        /// 이유: 스킬이 남은 채로 이 컴포넌트를 끄면 낚시가 끝나고 다시 켜졌을 때 끊긴 스킬이 이어진다. 팔과 찌는 매 프레임 불러야만 따라오므로 저절로 원래대로 돌아간다.
         /// </summary>
         public void Cancel()
         {
             if (current == null) return;
             cooldownLeft[currentSlot] = current.Cooldown;
             current = null;
+            ResetHitter();
+        }
+
+        /// <summary>때리는 힘과 데미지 배율을 휘두르기 값(1)으로 돌린다. 스킬이 끝나거나(LateUpdate) 끊길 때(Cancel) 호출한다. 한곳에 둔 이유: 하나라도 빠뜨리면 그냥 휘둘러도 스킬 데미지가 나온다</summary>
+        private void ResetHitter()
+        {
             hitter.Power = 1f;
+            hitter.SkillDamage = 1f;
         }
         #endregion
 
         #region IgnoreHeldClick - 누르고 있던 키 무시
         /// <summary>
-        /// 지금 누르고 있는 스킬 키는 뗄 때까지 무시하고, 기억해 둔 입력도 지운다. 물고기를 낚아 스킬이 켜질 때 FishingCatch.Catch가 호출한다.
-        /// 이유: 물고기를 맞히려고 휘두르며 누른 좌클릭을 QTE 내내 떼지 않았으면, 낚은 순간 그대로 스킬로 이어져 SP를 써 버린다. Shift로 달리다가 낚았을 때도 마찬가지다.
+        /// 지금 누르고 있는 스킬 키는 뗄 때까지 무시하고, 기억해 둔 입력도 지운다. 낚시 힘겨루기가 끝나 스킬이 다시 켜질 때 FishingCatch.EndFight가 호출한다.
+        /// 이유: 스킬로 물고기를 맞히고 누른 키를 QTE 내내 떼지 않았으면, 끝난 순간 그대로 스킬이 또 나가 SP를 써 버린다. 달리기는 PlayerCharacter가 맡아서 여기에 걸리지 않는다.
         /// </summary>
         public void IgnoreHeldClick()
         {
@@ -209,6 +211,23 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region TryInstant - 누르는 순간 끝나는 스킬 쓰기
+        /// <summary>
+        /// slot번 칸이 대쉬 같은 스킬(IsInstant)이고 쓸 수 있으면, SP를 쓰고 효과를 낸 뒤 재사용 시간을 건다. LateUpdate가 칸마다 호출한다.
+        /// 진행 중인 스킬(current)을 보지 않는 이유: 팔과 찌를 쓰지 않아서 겹쳐도 엉키지 않고, 공격하면서 파고들거나 빠질 수 있어야 대쉬가 쓸모 있다.
+        /// </summary>
+        private void TryInstant(int slot)
+        {
+            MaceSkill skill = skills[slot]; // 이 칸에 든 스킬
+            if (skill == null || !skill.IsInstant || request[slot] <= 0f || cooldownLeft[slot] > 0f) return;
+            if (player == null || !skill.CanUse(player)) return;
+            if (character != null && !character.TrySpendSP(skill.SpCost)) return; // 다른 조건을 모두 통과한 뒤에 써야 SP만 빠지는 일이 없다
+            request[slot] = 0f;
+            cooldownLeft[slot] = skill.Cooldown;
+            skill.Use(player);
+        }
+        #endregion
+
         #region TryBegin - 스킬 시작
         /// <summary>
         /// 클릭을 기억하고 있고 재사용 시간이 끝난 칸의 스킬을 SP를 쓰고 시작한다. SP가 모자라면 건너뛴다. 진행 중인 스킬이 없을 때 LateUpdate가 호출한다.
@@ -219,7 +238,7 @@ namespace Fishwing.Weapon
             for (int slot = 0; slot < skills.Length; slot++)
             {
                 MaceSkill skill = skills[slot]; // 이 칸에 든 스킬
-                if (skill == null || request[slot] <= 0f || cooldownLeft[slot] > 0f) continue;
+                if (skill == null || skill.IsInstant || skill.IsHeld || request[slot] <= 0f || cooldownLeft[slot] > 0f) continue; // 대쉬 같은 스킬은 TryInstant가, 달리기는 PlayerCharacter가 쓴다
                 if (character != null && !character.TrySpendSP(skill.SpCost)) continue; // 다른 조건을 모두 통과한 뒤에 써야 SP만 빠지는 일이 없다
                 current = skill;
                 currentSlot = slot;

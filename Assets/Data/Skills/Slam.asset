@@ -12,10 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d2829ee46de435182e079de24c1e154, type: 3}
   m_Name: Slam
   m_EditorClassIdentifier: 
-  displayName: "\uB0B4\uB824\uCC0D\uAE30"
-  description: "\ubc14\ub2e5\uc5d0 \ub0b4\ub824\uaf42\uc544 \uc8fc\ubcc0\uae4c\uc9c0 \ud295\uaca8 \uc62c\ub824\uc694."
-  price: 0
+  id: 4000
+  displayName: "\ub0b4\ub824\ucc0d\uae30"
+  icon: {fileID: 21300000, guid: e92ffe034e1f4e4b98f0eb334df910be, type: 3}
+  description: "\ubc14\ub2e5\uc5d0 \ub0b4\ub824\uaf42\uc544 \uc8fc\ubcc0\uc5d0 \ub109\ubc31\uc744 \uc90d\ub2c8\ub2e4."
+  price: 20
   cooldown: 0.45
   spCost: 20
   hitPower: 1.6
+  damageMultiplier: 100
   trailColor: {r: 1, g: 0.45, b: 0.2, a: 0.95}

@@ -17,7 +17,7 @@ namespace Fishwing.Weapon
         [Tooltip("다음 찌르기까지 당겨 오는 시간(초)")]
         [SerializeField] private float returnTime = 0.13f; // 찌르기와 합쳐 0.2초보다 길어야 한다. 적은 맞은 뒤 0.2초(hitGap) 동안 또 맞지 않는다
         [Tooltip("찌르는 횟수")]
-        [SerializeField, Range(2, 8)] private int count = 4; // 늘리면 그만큼 오래 묶여 있다
+        [SerializeField, Range(2, 8)] private int count = 3; // 늘리면 그만큼 오래 묶여 있다. 4였을 때는 마지막 찌르기가 거의 맞지 않았다
         [Tooltip("당길 때 팔을 뒤로 빼는 거리(유닛)")]
         [SerializeField] private float pullBack = 0.7f; // 작으면 제자리에서 떠는 것처럼 보인다
         [Tooltip("찌를 때 팔을 앞으로 내미는 거리(유닛)")]

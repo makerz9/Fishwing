@@ -5,6 +5,7 @@ using Fishwing.Economy;
 using Fishwing.GameFlow;
 using Fishwing.Player;
 using Fishwing.UI;
+using Fishwing.Weapon;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -14,7 +15,9 @@ namespace Fishwing.Character
     /// 플레이어 캐릭터의 공용 부모. 피아, 원양, 부부가 상속받는다.
     /// 지금까지 만든 이동(PlayerController2D), 휘두르기(PlayerArmAim), 피격(PlayerHurt)을 모든 캐릭터가 같이 쓰게 묶는다.
     /// 그 코드를 여기로 옮기지 않고 컴포넌트째 쓰는 이유: 맞춰 둔 조작감과 씬에 저장된 Inspector 값이 그대로 남는다.
-    /// SP(스테미나)도 여기서 관리한다. 달리기와 스킬(MaceSkillSlots)이 쓰고, 안 쓴 지 spRegenDelay초가 지나면 다시 찬다.
+    /// 달리기는 스킬(RunSkill)이라 스킬 칸에 넣었을 때만, 그 칸의 키로 달린다(UpdateRun). 마을에서는 다른 스킬처럼 쓸 수 없다.
+    /// 캐릭터의 기본 스킬(PlayerData의 Start Skills)은 Awake가 스킬 칸(SkillLoadout)에 넣는다.
+    /// SP(스테미나)도 여기서 관리한다. 달리기와 다른 스킬(MaceSkillSlots)이 쓰고, 안 쓴 지 spRegenDelay초가 지나면 다시 찬다.
     /// 체력이 0이 되면 조작을 멈추고 화면을 어둡게 한 뒤 게임오버 씬을 연다. 이번 판의 기록은 RunRecord에 적어 게임오버 화면(GameOverScreen)으로 넘긴다.
     /// 스탯은 PlayerStats 칸의 데이터에서 읽는다. 칸이 비어 있으면 아래 default 값을 쓴다. 상점에서 산 패시브 스킬(PassiveLoadout)이 있으면 그만큼 더한다.
     /// </summary>
@@ -28,8 +31,6 @@ namespace Fishwing.Character
         [SerializeField, Min(1f)] private float defaultMaxSP = 100f; // 데이터 없이 시험할 때도 달리고 스킬을 쓸 수 있게
         [Tooltip("PlayerStats 칸이 비어 있을 때 1초에 회복하는 SP")]
         [SerializeField, Min(0f)] private float defaultSpRegen = 10f; // PlayerData의 기본값과 같다
-        [Tooltip("달리는 동안 1초에 쓰는 SP")]
-        [SerializeField, Min(0f)] private float runCostPerSecond = 15f; // SP 100이면 약 7초 달린다
         [Tooltip("SP를 마지막으로 쓴 뒤 다시 차기 시작할 때까지 시간(초)")]
         [SerializeField, Min(0f)] private float spRegenDelay = 1f; // 바로 차면 쉬지 않고 계속 쓸 수 있어서 SP가 의미 없어진다
         [Tooltip("F 키로 상호작용할 수 있는 거리(유닛)")]
@@ -46,17 +47,17 @@ namespace Fishwing.Character
 
         private PlayerStats stats; // 캐릭터 데이터를 넣는 칸
         private PlayerHurt hurt; // 밀려남, 깜빡임, 무적 시간을 맡는 곳
-        private PlayerInputReader input; // F 키 알림을 받는 곳
+        private PlayerInputReader input; // F 키 알림과 달리기를 넣은 칸의 키를 받는 곳
+        private MaceSkillSlots skills; // 전투에서 쓰는 스킬 칸. UseSkills가 넣는다. 마을에는 찌가 없어서 null이고, 그러면 달리지 못한다
         private float sinceSpent; // SP를 마지막으로 쓴 뒤 지난 시간(초)
         private float deniedLeft; // SP 막대를 빨갛게 보일 남은 시간(초)
-        private bool exhausted; // 달리다 SP가 바닥났는지. Shift를 뗄 때까지 다시 달리지 못한다
+        private bool exhausted; // 달리다 SP가 바닥났는지. 달리기 키를 뗄 때까지 다시 달리지 못한다
         private float fade; // 쓰러진 뒤 화면이 어두워진 정도(0~1)
         private ContactFilter2D interactFilter; // 상호작용 대상을 찾는 조건
         private readonly Collider2D[] near = new Collider2D[16]; // 주변 검사 결과 재사용 배열
 
         protected PlayerController2D Movement { get; private set; } // 이동과 점프. 자식이 캐릭터 능력을 만들 때도 쓴다
         protected PlayerArmAim Arm { get; private set; } // 휘두르는 팔. 자식이 캐릭터 능력을 만들 때 쓴다
-        public bool RunKeyTaken { get; set; } // Shift를 스킬이 쓰는지. 켜지면 달리지 않는다. MaceSkillSlots가 물고기를 들고 있는 동안 정한다
         public Wallet Wallet { get; private set; } // 골드 지갑. 적이 보상을 넣고 상점이 꺼내 쓴다
         protected PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
 
@@ -75,7 +76,7 @@ namespace Fishwing.Character
 
         #region Awake - 공용 컴포넌트 찾기
         /// <summary>
-        /// 공용 컴포넌트를 찾고, 넣은 데이터가 이 캐릭터의 것인지 확인한 뒤 체력과 SP를 채우고, 새 판의 기록을 시작한다. Unity가 시작할 때 한 번 호출한다.
+        /// 공용 컴포넌트를 찾고, 넣은 데이터가 이 캐릭터의 것인지 확인한 뒤 기본 스킬, 체력, SP를 채우고, 새 판의 기록을 시작한다. Unity가 시작할 때 한 번 호출한다.
         /// base.Awake()를 마지막에 부르는 이유: stats를 찾은 뒤라야 데이터의 최대 체력으로 채울 수 있다.
         /// </summary>
         protected override void Awake()
@@ -92,6 +93,7 @@ namespace Fishwing.Character
 
             if (Data != null && Data.Id != DataId)
                 Debug.LogWarning($"{GetType().Name}(id {DataId})에 다른 캐릭터의 데이터가 들어 있습니다: {Data.DisplayName}(id {Data.Id})", this);
+            if (Data != null) SkillLoadout.Begin(Data.StartSkills); // 이미 스킬이 정해졌으면(마을에서 고른 뒤 전투로 왔을 때) 바뀌지 않는다
             CurrentSP = MaxSP;
             RunRecord.Begin(gameObject.scene.name, DisplayName);
             Damaged += RunRecord.AddDamageTaken; // 자기 자신의 이벤트라 같이 사라지므로 연결을 풀지 않아도 된다
@@ -114,21 +116,44 @@ namespace Fishwing.Character
         }
         #endregion
 
+        #region UseSkills - 전투의 스킬 칸 받기
+        /// <summary>
+        /// 달리기를 찾을 스킬 칸을 받는다. 전투 씬의 MaceSkillSlots.Start가 호출한다.
+        /// 씬 이름으로 마을인지 확인하지 않고 받는 쪽으로 만든 이유: 찌가 있는 씬에서만 스킬이 된다는 규칙 하나로 끝나서, 마을이나 실내 씬이 늘어도 고칠 것이 없다.
+        /// </summary>
+        public void UseSkills(MaceSkillSlots slots) => skills = slots;
+        #endregion
+
         #region UpdateRun - 달리기
         /// <summary>
-        /// Shift를 누른 채 움직이면 SP를 쓰며 달린다. 속도는 PlayerController2D가 Running을 보고 바꾼다. Update가 호출한다.
-        /// Shift 칸에 스킬을 넣었으면 물고기를 든 동안에는 달리지 않는다(RunKeyTaken). 이유: 같은 키로 달리기와 스킬이 함께 나가면 SP가 두 배로 빠진다.
-        /// 멈춰 서서 Shift만 누르면 SP를 쓰지 않는다.
-        /// exhausted가 필요한 이유: 없으면 Shift를 누르고 있는 동안 SP가 조금 찰 때마다 한순간씩 달려서 덜컥거린다.
+        /// 달리기 스킬을 넣은 칸의 키를 누른 채 움직이면 SP를 쓰며 달린다. 속도는 PlayerController2D가 Running을 보고 바꾼다. Update가 호출한다.
+        /// 멈춰 서서 키만 누르면 SP를 쓰지 않는다.
+        /// exhausted가 필요한 이유: 없으면 키를 누르고 있는 동안 SP가 조금 찰 때마다 한순간씩 달려서 덜컥거린다.
         /// </summary>
         private void UpdateRun(float dt)
         {
-            if (!input.RunHeld) exhausted = false;
-            bool running = input.RunHeld && !RunKeyTaken && !exhausted && CurrentSP > 0f && Mathf.Abs(input.MoveX) > 0.01f;
+            MaceSkill run = HeldRunSkill(); // 지금 누르고 있는 달리기 스킬. 없으면 null
+            if (run == null) exhausted = false;
+            bool running = run != null && !exhausted && CurrentSP > 0f && Mathf.Abs(input.MoveX) > 0.01f;
             Movement.Running = running;
             if (!running) return;
-            SpendSP(runCostPerSecond * dt);
+            SpendSP(run.SpCost * dt); // 꾹 누르는 스킬의 SpCost는 1초에 쓰는 양이다
             if (CurrentSP <= 0f) exhausted = true;
+        }
+
+        /// <summary>
+        /// 네 칸 중 달리기(IsHeld인 스킬)가 들어 있고 그 칸의 키를 누르고 있으면 그 스킬을, 아니면 null을 돌려준다. UpdateRun이 매 프레임 호출한다.
+        /// 받은 스킬 칸이 없으면(마을) 늘 null이다. 마을에서는 스킬을 쓰지 않기로 했기 때문이다.
+        /// </summary>
+        private MaceSkill HeldRunSkill()
+        {
+            if (skills == null) return null;
+            for (int slot = 0; slot < SkillLoadout.KeyNames.Length; slot++)
+            {
+                MaceSkill skill = skills.SkillAt(slot); // 이 칸에 넣은 스킬
+                if (skill != null && skill.IsHeld && input.SkillHeld(slot)) return skill;
+            }
+            return null;
         }
         #endregion
 

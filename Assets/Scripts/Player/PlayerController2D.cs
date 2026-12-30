@@ -9,6 +9,7 @@ namespace Fishwing.Player
     /// - 점프 키를 짧게 누르면 최대 높이의 1/4, 0.5초(maxHoldTime) 누르면 최대 높이.
     /// - 내려올 때는 약한 중력(fallGravityScale)을 써서 천천히 떨어진다. 최소 점프 높이와는 따로 조절된다.
     /// - 발판에서 떨어진 뒤 coyoteTime(0.08초) 동안은 점프 가능.
+    /// - 대쉬(Dash)는 지금 이동 속도에 비례해 짧게 도약한다. 대쉬 스킬(DashSkill)이 부른다.
     /// - 땅에 닿기 직전 jumpBufferTime 안에 누른 점프도 착지하면 바로 나간다.
     /// 물리는 FixedUpdate, 입력은 이벤트로 받고, Rigidbody2D 보간(Interpolate)으로 화면 떨림을 막는다.
     /// </summary>
@@ -59,6 +60,7 @@ namespace Fishwing.Player
         private float jumpHoldTimer; // 이번 점프에서 키를 누르고 있던 시간
         private bool isJumping; // 키를 누른 채 올라가는 중인지 (약한 중력을 쓸지 결정)
         private float knockbackTimer; // 맞고 밀려나는 남은 시간(초). 이 동안은 좌우 입력과 점프를 받지 않는다
+        private bool dashing; // 대쉬 중인지. 끝나는 순간 속도를 평소 이동 속도로 되돌릴 때 쓴다
 
         private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
         private float MoveSpeed => (Running ? (Data != null ? Data.RunSpeed : runSpeed) : (Data != null ? Data.MoveSpeed : moveSpeed)) * (1f + PassiveLoadout.Bonus(PassiveStat.MoveSpeed) / 100f); // 마지막에 상점에서 산 패시브(%)를 곱한다. 달리면 달리는 속도, 아니면 걷는 속도. 매번 읽어서 플레이 중에 캐릭터를 바꿔도 바로 적용된다
@@ -157,7 +159,12 @@ namespace Fishwing.Player
             float accel = IsGrounded
                 ? (accelerating ? groundAcceleration : groundDeceleration)
                 : (accelerating ? airAcceleration : airDeceleration);
-            bool knocked = knockbackTimer > 0f; // 맞고 밀려나는 중
+            bool knocked = knockbackTimer > 0f; // 맞고 밀려나는 중(대쉬 중에도 켜진다)
+            if (dashing && !knocked)
+            {
+                dashing = false;
+                v.x = Mathf.Clamp(v.x, -MoveSpeed, MoveSpeed); // 그대로 두면 빠른 캐릭터일수록 대쉬가 끝난 뒤 한참 미끄러진다
+            }
             knockbackTimer -= dt;
             if (!knocked) v.x = Mathf.MoveTowards(v.x, targetX, accel * dt);
 
@@ -231,6 +238,7 @@ namespace Fishwing.Player
             rb.linearVelocity = Vector2.zero;
             isJumping = false;
             knockbackTimer = 0f;
+            dashing = false;
             coyoteTimer = 0f;
             jumpBufferTimer = 0f;
             Respawned?.Invoke();
@@ -246,6 +254,7 @@ namespace Fishwing.Player
         {
             rb.linearVelocity = velocity;
             knockbackTimer = time;
+            dashing = false; // 대쉬하다 맞으면 밀려나는 쪽이 이긴다
             isJumping = false;
             IsGrounded = false;
             coyoteTimer = 0f;
@@ -258,6 +267,29 @@ namespace Fishwing.Player
         /// 이유: "속도를 바로 정하고 잠깐 입력을 막는" 것은 밀려나기와 똑같아서 Knockback을 그대로 쓴다. 맞은 것이 아니므로 부르는 쪽에서 구분되게 이름만 나눴다.
         /// </summary>
         public void Leap(Vector2 velocity, float time) => Knockback(velocity, time);
+        #endregion
+
+        #region CanDash / Dash - 대쉬
+        /// <summary>
+        /// 지금 대쉬할 수 있는지. 맞고 밀려나거나 이미 대쉬 중이면 안 된다. DashSkill이 SP를 쓰기 전에 확인한다.
+        /// </summary>
+        public bool CanDash => knockbackTimer <= 0f;
+
+        /// <summary>
+        /// 이동 방향으로 time초 동안 빠르게 도약한다. 이동 키를 누르지 않았으면 바라보는 쪽으로 간다. DashSkill이 호출한다.
+        /// 속도 = 이동 속도(MoveSpeed) x power + 지금 그쪽으로 움직이던 속도. hop은 살짝 떠오르는 속도다.
+        /// 두 값을 더하는 이유: 이동 속도가 빠른 캐릭터일수록 멀리 가고, 같은 캐릭터라도 서 있을 때보다 달리던 중에 더 멀리 간다.
+        /// 지금 속도를 MoveSpeed까지만 더하는 이유: 날치의 비행처럼 이미 빠르게 날아가던 속도까지 더하면 화면 밖으로 튀어 나간다.
+        /// 잠깐 입력을 막는 것은 밀려나기와 같아서 Knockback을 그대로 쓴다.
+        /// </summary>
+        public void Dash(float power, float hop, float time)
+        {
+            float dir = Mathf.Abs(input.MoveX) > 0.01f ? Mathf.Sign(input.MoveX) : FacingDirection; // 도약할 쪽
+            float moving = Mathf.Clamp(rb.linearVelocity.x * dir, 0f, MoveSpeed); // 그쪽으로 이미 움직이던 속도. 반대로 가던 중이면 0
+            Knockback(new Vector2(dir * (MoveSpeed * power + moving), hop), time);
+            FacingDirection = dir > 0f ? 1 : -1;
+            dashing = true; // Knockback이 꺼 두므로 그 뒤에 켠다
+        }
         #endregion
 
         #region SetSpawnPosition - 리스폰 위치 변경
