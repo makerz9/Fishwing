@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Fishwing.Weapon
 {
     /// <summary>
-    /// 게임에 나오는 액티브 스킬 목록(Assets/Data/Skills/SkillCatalog). 서점(BookShop)과 출항 창(StageSelect)이 같은 에셋을 읽는다.
+    /// 게임에 나오는 액티브 스킬 목록(Assets/02.Data/ScriptableData/Skill/SkillCatalog). 서점(BookShop)과 출항 창(StageSelect)이 같은 에셋을 읽는다.
     /// 에셋 하나로 둔 이유: 스킬을 새로 만들었을 때 여기에 한 번만 넣으면 두 창에 모두 나온다. 이름, 설명, 가격은 스킬 에셋(MaceSkill)에, 처음에 넣어 둘 스킬은 캐릭터 에셋(PlayerData의 Start Skills)에 적는다.
     /// </summary>
     [CreateAssetMenu(menuName = "Fishwing/스킬/스킬 목록", fileName = "SkillCatalog")]

@@ -31,7 +31,7 @@ namespace Fishwing.EditorTools
         private const string NoFrictionPath = "Assets/Settings/PlayerNoFriction.physicsMaterial2D"; // 플레이어가 벽에 붙지 않게 하는 마찰 0 재질
         private const string InputActionsPath = "Assets/Settings/FishwingControls.inputactions"; // PlayerInputReader에 연결할 입력 설정
 
-        private const string SkillFolder = "Assets/Data/Skills"; // 스킬 에셋(내려찍기, 찌르기, 좌우 흔들기)이 있는 폴더
+        private const string SkillFolder = "Assets/02.Data/ScriptableData/Skill"; // 스킬 에셋(내려찍기, 찌르기, 좌우 흔들기)이 있는 폴더
 
         // 1920x1080 기준: 100px = 1유닛, 화면 = 19.2 x 10.8 유닛
         private const float OrthoSize = 5.4f; // 카메라 세로 크기의 절반(유닛)
