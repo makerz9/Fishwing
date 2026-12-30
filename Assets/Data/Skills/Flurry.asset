@@ -12,11 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c4fe63de85894cab767fd57bf7ada6e3, type: 3}
   m_Name: Flurry
   m_EditorClassIdentifier: 
+  id: 4007
   displayName: "\uc5f0\uc18d \ucc0c\ub974\uae30"
   icon: {fileID: 21300000, guid: 772825bc515344e088b8f2ceaba56222, type: 3}
-  description: "\uc9e7\uace0 \ube60\ub974\uac8c \ub124 \ubc88 \ucc14\ub7ec\uc694. \ud55c \ub9c8\ub9ac\ub97c \ubab0\uc544\uce60 \ub54c \uc88b\uc544\uc694."
-  price: 60
+  description: "\uc9e7\uace0 \ube60\ub974\uac8c \uc138 \ubc88 \ucc0c\ub985\ub2c8\ub2e4."
+  price: 50
   cooldown: 1.2
   spCost: 25
   hitPower: 0.8
+  damageMultiplier: 75
   trailColor: {r: 0.7, g: 0.5, b: 1, a: 0.95}

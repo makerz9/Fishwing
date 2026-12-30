@@ -153,10 +153,11 @@ namespace Fishwing.Weapon
             {
                 cooldownLeft[currentSlot] = current.Cooldown;
                 current = null;
-                hitter.Power = 1f;
+                ResetHitter();
                 return;
             }
             hitter.Power = context.Time < current.StrikeStart ? 0f : current.HitPower; // 준비 동작에 스친 대상을 미리 날려 버리면 정작 칠 때 맞지 않는다
+            hitter.SkillDamage = current.DamageMultiplier;
             arm.DriveTo(pose.ArmAngle, pose.Lunge);
             line.DriveWeight(pose, current);
         }
@@ -172,7 +173,14 @@ namespace Fishwing.Weapon
             if (current == null) return;
             cooldownLeft[currentSlot] = current.Cooldown;
             current = null;
+            ResetHitter();
+        }
+
+        /// <summary>때리는 힘과 데미지 배율을 휘두르기 값(1)으로 돌린다. 스킬이 끝나거나(LateUpdate) 끊길 때(Cancel) 호출한다. 한곳에 둔 이유: 하나라도 빠뜨리면 그냥 휘둘러도 스킬 데미지가 나온다</summary>
+        private void ResetHitter()
+        {
             hitter.Power = 1f;
+            hitter.SkillDamage = 1f;
         }
         #endregion
 

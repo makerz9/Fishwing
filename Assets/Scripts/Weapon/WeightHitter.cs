@@ -108,6 +108,8 @@ namespace Fishwing.Weapon
 
         public float Power { get; set; } = 1f; // 때리는 힘 배율. MaceSkillSlots가 스킬 동안 바꾸고, 준비 동작에는 0(때리지 않음)으로 둔다
 
+        public float SkillDamage { get; set; } = 1f; // 지금 쓰는 스킬의 데미지 배율. MaceSkillSlots가 스킬 동안만 바꾼다. DamageRatio는 복어가 쓰고 있어서, 서로 덮어쓰지 않게 따로 둔다
+
         public float MinHitSpeed => minHitSpeed; // 공격으로 치는 가장 느린 속도. FishTraits가 귀상어가 지형에 부딪쳤는지 볼 때 같은 기준을 쓴다
         public float BonusDamage { get; set; } // 무기 데미지에 더하는 값. 부푼 복어의 데미지를 FishTraits가 넣는다
         public float DamageRatio { get; set; } = 1f; // 데미지 배율에 한 번 더 곱하는 값. 다 부푼 복어가 터질 때 FishTraits가 5로 올린다
@@ -197,7 +199,7 @@ namespace Fishwing.Weapon
             Vector2 dir = line.WeightVelocity / speed; // 찌가 날아가는 방향
             dir.y = Mathf.Max(dir.y, MinLift);
             Vector2 launch = dir.normalized * (Mathf.Lerp(launchSpeed.x, launchSpeed.y, strength) * Power);
-            float multiplier = SpeedMultiplier(speed) * DamageRatio; // 이번 프레임의 데미지 배율
+            float multiplier = SpeedMultiplier(speed) * DamageRatio * SkillDamage; // 이번 프레임의 데미지 배율
             if (line.IsDragged) multiplier *= dragMultiplier; // 충격파(Shockwave)는 이 줄을 거치지 않아 내려찍기는 줄지 않는다
             float feel = strength * Mathf.Max(1f, Power); // 맞는 연출의 세기
             Sweep(from, transform.position, BobberRadius, launch, feel, multiplier);
@@ -262,7 +264,7 @@ namespace Fishwing.Weapon
         /// </summary>
         public void Shockwave(Vector2 center, float radius, Color color)
         {
-            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio; // 한가운데의 배율
+            float multiplier = SpeedMultiplier(lastSpeed) * DamageRatio * SkillDamage; // 한가운데의 배율
             ShockAt(center, radius, multiplier, 0.5f, color);
         }
         #endregion

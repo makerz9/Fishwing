@@ -14,7 +14,8 @@ namespace Fishwing.Weapon
     {
         public static readonly string[] KeyNames = { "좌클릭", "우클릭", "Shift", "R" }; // 칸 번호 순서의 키 이름. GameHud와 SkillBoard가 같은 이름을 쓰게 한곳에 둔다
 
-        private static readonly HashSet<MaceSkill> learned = new HashSet<MaceSkill>(); // 책을 사서 배운 스킬
+        private static readonly HashSet<MaceSkill> learned = new HashSet<MaceSkill>(); // 배운 스킬. 책을 산 것과 캐릭터의 기본 스킬
+        private static readonly HashSet<MaceSkill> starters = new HashSet<MaceSkill>(); // 캐릭터의 기본 스킬. 서점이 이미 가진 책을 꽂지 않게 따로 기억한다
         private static readonly MaceSkill[] slots = new MaceSkill[KeyNames.Length]; // 칸마다 넣은 스킬. 빈 칸은 null
         private static bool started; // 처음 스킬을 넣었는지. 다시 넣으면 플레이어가 고른 것이 지워진다
 
@@ -27,6 +28,7 @@ namespace Fishwing.Weapon
         private static void Reset()
         {
             learned.Clear();
+            starters.Clear();
             System.Array.Clear(slots, 0, slots.Length);
             started = false;
         }
@@ -36,6 +38,7 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 아직 아무것도 정해지지 않았으면 처음 스킬을 칸에 넣는다. 한 번 넣은 뒤에는 아무 일도 하지 않는다.
         /// 캐릭터의 기본 스킬(PlayerData의 Start Skills)을 PlayerCharacter.Awake가 먼저 넣는다. 캐릭터 데이터가 없는 씬이면 MaceSkillSlots.Start가 Inspector의 칸을 넣는다.
+        /// 기본 스킬은 가격이 있어도 배운 것으로 친다. 이유: 그러지 않으면 칸에서 뺐을 때 스킬 목록에 없어 다시 넣을 수 없다.
         /// 모두 빈 칸이면 넣은 것으로 치지 않는 이유: 기본 스킬을 아직 안 정한 캐릭터도 MaceSkillSlots의 칸으로 싸울 수 있다.
         /// </summary>
         public static void Begin(IReadOnlyList<MaceSkill> first)
@@ -44,16 +47,22 @@ namespace Fishwing.Weapon
             for (int i = 0; i < slots.Length && i < first.Count; i++)
             {
                 slots[i] = first[i];
-                if (first[i] != null) started = true;
+                if (first[i] == null) continue;
+                started = true;
+                starters.Add(first[i]);
+                learned.Add(first[i]);
             }
         }
         #endregion
 
-        #region IsLearned / Learn - 배운 스킬
+        #region IsLearned / IsStarter / Learn - 배운 스킬
         /// <summary>
         /// 배운 스킬인지. 가격이 0인 스킬은 처음부터 배운 것으로 본다. BookShop이 팔지, SkillBoard가 목록에 보여 줄지 정할 때 호출한다.
         /// </summary>
         public static bool IsLearned(MaceSkill skill) => skill.Price <= 0 || learned.Contains(skill);
+
+        /// <summary>캐릭터가 처음부터 가진 스킬인지. BookShop이 매대에 꽂을 책을 고를 때 호출한다</summary>
+        public static bool IsStarter(MaceSkill skill) => starters.Contains(skill);
 
         /// <summary>
         /// 스킬을 배운 것으로 적는다. 골드는 부르는 쪽(BookShop)이 먼저 쓴다.
