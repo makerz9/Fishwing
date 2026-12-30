@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Quake
   m_EditorClassIdentifier: 
   displayName: "\ub300\uc9c0 \uac15\ud0c0"
+  icon: {fileID: 21300000, guid: dcf91ca8731d48e68a33e2b5058d951f, type: 3}
   description: "\ud06c\uac8c \uce58\ucf1c\ub4e4\uc5c8\ub2e4 \ub0b4\ub9ac\uccd0 \uc544\uc8fc \ub113\uc740 \uacf3\uc744 \ud754\ub4e4\uc5b4\uc694."
   price: 80
   cooldown: 3

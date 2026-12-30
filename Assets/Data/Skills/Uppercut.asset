@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Uppercut
   m_EditorClassIdentifier: 
   displayName: "\uc62c\ub824\uce58\uae30"
+  icon: {fileID: 21300000, guid: 147c696ce4d241e2958dc7669acf2c92, type: 3}
   description: "\uc55e\uc5d0\uc11c \uc704\ub85c \ud37c \uc62c\ub824 \uc801\uc744 \ub744\uc6cc\uc694. \uacf5\uc911\ucf64\ubcf4\ub97c \uc2dc\uc791\ud558\uae30 \uc88b\uc544\uc694."
   price: 40
   cooldown: 0.6

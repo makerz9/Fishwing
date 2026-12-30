@@ -17,6 +17,7 @@ namespace Fishwing.UI
         private Image icon; // 스킬 그림
         private Text title; // 그림이 없을 때 대신 보여 줄 이름
         private Text cost; // SP 소모
+        private HudPanel costPlate; // SP 글자 뒤의 어두운 판. 밝은 아이콘 위에서도 숫자가 읽히게
         private HudPanel cover; // 재사용 시간 동안 아래에서부터 덮는 어두운 막
         private string shownName; // 지금 보이는 이름. 같으면 다시 넣지 않는다
         private float shownCost = -1f; // 지금 보이는 SP 소모
@@ -24,6 +25,7 @@ namespace Fishwing.UI
         #region Create - 칸 만들기
         /// <summary>
         /// 화면 오른쪽 아래에서 place만큼 떨어진 곳에 칸을 만들고, 왼쪽 위에 누르는 키(key)를 적는다. GameHud가 칸마다 한 번 호출한다.
+        /// SP 글자의 판(CostPlate)을 글자보다 먼저 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 순서가 바뀌면 판이 글자를 가린다.
         /// </summary>
         public static SkillSlotView Create(string objectName, Transform parent, Vector2 place, string key)
         {
@@ -39,6 +41,8 @@ namespace Fishwing.UI
 
             slot.cover = HudParts.NewPanel("Cooldown", box, Vector2.zero, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.6f), 5f);
             slot.cover.enabled = false;
+            slot.costPlate = HudParts.NewPanel("CostPlate", back.transform, HudParts.Middle, new Vector2(13f, -28f), new Vector2(50f, 20f), new Color(0.04f, 0.05f, 0.12f, 0.75f), 5f);
+            slot.costPlate.enabled = false; // SP가 드는 스킬이 들어올 때만 Show가 켠다
             slot.cost = HudParts.NewText("Cost", back.transform, HudParts.Middle, new Vector2(0f, -28f), new Vector2(inner - 10f, 20f), 16, "", TextAnchor.MiddleRight);
             HudParts.NewText("Key", back.transform, HudParts.Middle, new Vector2(0f, 28f), new Vector2(inner - 10f, 20f), 16, key, TextAnchor.MiddleLeft).color = HudParts.Exp;
             return slot;
@@ -61,6 +65,7 @@ namespace Fishwing.UI
             {
                 shownCost = spCost;
                 cost.text = spCost > 0f ? $"SP {spCost:0}" : "";
+                costPlate.enabled = spCost > 0f;
             }
             content.alpha = usable ? 1f : UnusableAlpha;
             frame.SetBorder(cooldown > 0f ? 0f : HudParts.Border);

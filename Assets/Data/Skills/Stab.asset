@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Stab
   m_EditorClassIdentifier: 
   displayName: "\uCC0C\uB974\uAE30"
+  icon: {fileID: 21300000, guid: dec185b668184937a9ebeeed526f5935, type: 3}
   description: "\ud718\ub450\ub974\uae30\ubcf4\ub2e4 \uba40\ub9ac \uace7\uac8c \ucc14\ub7ec\uc694."
   price: 0
   cooldown: 0.25
