@@ -15,7 +15,7 @@ namespace Fishwing.Town
     /// - 고르기: 네모를 누르거나 집으면 외곽선이 하얘지고, 옮겨도 그 스킬을 따라다닌다. 마우스를 올린 네모는 살짝 커진다.
     /// 목록은 얻은 순서대로다. 칸에 넣은 스킬은 목록에서 빠지고 뒤의 스킬들이 당겨진다. 순서는 SkillLoadout이 기억한다.
     /// 스킬은 한 번에 한 곳에만 보인다. 끌고 있는 동안에만 목록에 빈자리가 남아, 칸 밖에 놓으면 그 자리로 돌아온다. 이유: 두 곳에 같이 보이면 옮긴 것이 아니라 복사한 것처럼 느껴진다.
-    /// 스테이지를 누르면 네 칸이 차례로 빛나고 바닷물이 화면을 덮은 뒤 전투 씬이 열린다(Depart).
+    /// 해 지도(SeaMap)에서 출항하면 바닷물이 화면을 덮은 뒤 전투 씬이 열린다(Depart).
     /// 전투 중의 메뉴에서는 보기만 하고 옮길 수 없다(locked).
     /// 마우스 알림은 SkillTile이, 움직임은 SkillBoardMotion이, 배운 스킬과 칸의 내용은 SkillLoadout이 맡는다.
     /// </summary>
@@ -92,15 +92,16 @@ namespace Fishwing.Town
         private MaceSkill held; // ghost가 보여 주고 있는 스킬. 손을 뗀 뒤 날아가는 동안에도 남아 있어, 도착할 때까지 그 자리를 비워 둔다
         private MaceSkill moving; // pushed가 보여 주고 있는 스킬. 없으면 null
 
-        public bool Departing { get; private set; } // 출항 연출 중인지. 그동안은 아무것도 바꿀 수 없다. StageSelect가 Esc를 막을 때도 읽는다
+        public bool Departing { get; private set; } // 출항 연출 중인지. 그동안은 아무것도 바꿀 수 없다
 
         #region Create - 화면 만들기
         /// <summary>
         /// place 자리에 화면을 만든다. skills는 게임에 나오는 스킬 전부, hint는 전투 칸 아래에 적을 안내다. StageSelect.Build와 PauseMenu.Awake가 한 번 호출한다.
         /// locked를 켜면 보기만 하는 화면이 된다. 이유: 전투는 시작할 때 스킬을 복사해 가서(MaceSkillSlots), 전투 중에 옮기면 화면과 실제 키가 달라진다.
+        /// cover는 바닷물을 만들 곳이다. 비우면 parent다. StageSelect는 지도에서 떠날 때 이 화면이 숨어 있어서, 물만 바깥에 만들게 한다.
         /// 끌고 있는 스킬(ghost)과 물을 맨 나중에, 창(parent)에 바로 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 무엇에도 가려지지 않는다.
         /// </summary>
-        public static SkillBoard Create(Transform parent, Vector2 place, MaceSkill[] skills, string hint, bool locked = false)
+        public static SkillBoard Create(Transform parent, Vector2 place, MaceSkill[] skills, string hint, bool locked = false, Transform cover = null)
         {
             HudPanel box = HudParts.NewPanel("SkillBoard", parent, HudParts.Middle, place, new Vector2(Width, Height), new Color(0.04f, 0.09f, 0.2f, 0.8f), 12f);
             SkillBoard board = box.gameObject.AddComponent<SkillBoard>();
@@ -110,7 +111,7 @@ namespace Fishwing.Town
             board.BuildSlots(hint);
             board.pushed = NewGhost(parent); // 먼저 만들어서 끌고 있는 스킬보다 뒤에 그려진다
             board.ghost = NewGhost(parent);
-            board.BuildWater(parent);
+            board.BuildWater(cover != null ? cover : parent);
             return board;
         }
         #endregion
@@ -479,20 +480,22 @@ namespace Fishwing.Town
         /// <summary>
         /// 스킬이 든 칸을 좌클릭부터 하나씩 빛내고, 바닷물이 화면을 덮으면 done을 부른다. 스테이지를 눌렀을 때 StageSelect가 호출한다.
         /// 칸을 다시 빛내는 이유: 전투 중에는 바꿀 수 없으니, 떠나기 직전에 어떤 키에 무엇이 있는지 한 번 더 눈에 들어오게 한다.
+        /// flash를 끄면 칸을 빛내지 않고 바로 물이 차오른다. 이유: 해 지도(SeaMap)에서 떠날 때는 이 화면이 보이지 않아, 빛나는 시간만큼 멈춘 것처럼 보인다.
         /// </summary>
-        public void Depart(Action done)
+        public void Depart(Action done, bool flash = true)
         {
             if (Departing) return;
             FinishFlights(); // 꽂히던 스킬은 바로 꽂는다
             Departing = true;
             float delay = 0f; // 다음 칸이 빛날 때까지의 시간. 빈 칸은 건너뛰어 기다리지 않는다
-            for (int i = 0; i < slots.Length; i++)
+            for (int i = 0; flash && i < slots.Length; i++)
             {
                 if (SkillLoadout.SkillAt(i) == null) continue;
                 Hit(i, delay);
                 delay += CheckStep;
             }
             water.anchoredPosition = new Vector2(0f, -1300f);
+            water.SetAsLastSibling(); // 지도보다 앞에 그려지게
             water.gameObject.SetActive(true);
             SkillBoardMotion.Flood(water, delay + 0.15f, done);
         }
