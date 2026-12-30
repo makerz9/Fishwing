@@ -8,6 +8,7 @@ namespace Fishwing.Weapon
     /// 찌(물고기)에 달린 스킬 네 칸(좌클릭, 우클릭, Shift, R). 꾹 누르면 준비되는 대로 반복한다.
     /// - 어떤 스킬이 들었는지는 마을에서 고른 것(SkillLoadout)을 시작할 때 복사해 온다. 전투 중에는 바꿀 수 없다.
     /// - 스킬이 정한 자세를 PlayerArmAim.DriveTo(팔)와 FishingLine.DriveWeight(찌)에 매 프레임 전달한다.
+    /// - 대쉬처럼 누르는 순간 끝나는 스킬(IsInstant)은 자세가 없어서, 다른 스킬을 쓰는 중에도 바로 쓴다(TryInstant).
     /// - 시작할 때 스킬의 SpCost만큼 SP를 쓴다(PlayerCharacter.TrySpendSP). 모자라면 시작하지 않는다. 플레이어에 캐릭터가 없으면 공짜다.
     /// - 칸을 비우면 그 버튼은 원래 기능(좌클릭 순간 가속, 우클릭 빠른 스윙, Shift 달리기)으로 돌아간다.
     /// 플레이어가 아니라 찌에 붙인다. 나중에 물고기마다 다른 스킬을 가질 수 있게 하기 위해서다.
@@ -39,6 +40,7 @@ namespace Fishwing.Weapon
         private WeightHitter hitter; // 때리기 판정. 스킬의 힘과 충격파를 전달한다
         private PlayerArmAim arm; // 팔. 자세를 전달하고 마우스 각도를 읽는다
         private PlayerCharacter character; // SP를 쓸 캐릭터. 캐릭터를 붙이지 않은 예전 씬이면 null
+        private PlayerController2D player; // 대쉬가 움직일 플레이어
         private PlayerInputReader input; // 좌클릭, 우클릭, Z/X를 읽어 오는 곳
         private readonly MaceSkill[] skills = new MaceSkill[SkillLoadout.KeyNames.Length]; // 이번 전투에서 쓰는 네 칸
         private readonly float[] request = new float[SkillLoadout.KeyNames.Length]; // 칸마다 클릭을 기억하는 남은 시간(초)
@@ -97,6 +99,7 @@ namespace Fishwing.Weapon
                 return;
             }
             character = arm.GetComponent<PlayerCharacter>();
+            player = arm.GetComponent<PlayerController2D>();
             input = arm.GetComponent<PlayerInputReader>();
             input.SkillPressed += SwapSkill;
             line.Landed += OnLanded;
@@ -147,6 +150,7 @@ namespace Fishwing.Weapon
                 bool held = input.SkillHeld(slot); // 이 칸의 키를 누르고 있는지
                 if (!held) waitRelease[slot] = false;
                 UpdateRequest(slot, held && !waitRelease[slot], dt);
+                TryInstant(slot);
             }
             if (current == null) TryBegin();
             if (current == null) return;
@@ -209,6 +213,23 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region TryInstant - 누르는 순간 끝나는 스킬 쓰기
+        /// <summary>
+        /// slot번 칸이 대쉬 같은 스킬(IsInstant)이고 쓸 수 있으면, SP를 쓰고 효과를 낸 뒤 재사용 시간을 건다. LateUpdate가 칸마다 호출한다.
+        /// 진행 중인 스킬(current)을 보지 않는 이유: 팔과 찌를 쓰지 않아서 겹쳐도 엉키지 않고, 공격하면서 파고들거나 빠질 수 있어야 대쉬가 쓸모 있다.
+        /// </summary>
+        private void TryInstant(int slot)
+        {
+            MaceSkill skill = skills[slot]; // 이 칸에 든 스킬
+            if (skill == null || !skill.IsInstant || request[slot] <= 0f || cooldownLeft[slot] > 0f) return;
+            if (player == null || !skill.CanUse(player)) return;
+            if (character != null && !character.TrySpendSP(skill.SpCost)) return; // 다른 조건을 모두 통과한 뒤에 써야 SP만 빠지는 일이 없다
+            request[slot] = 0f;
+            cooldownLeft[slot] = skill.Cooldown;
+            skill.Use(player);
+        }
+        #endregion
+
         #region TryBegin - 스킬 시작
         /// <summary>
         /// 클릭을 기억하고 있고 재사용 시간이 끝난 칸의 스킬을 SP를 쓰고 시작한다. SP가 모자라면 건너뛴다. 진행 중인 스킬이 없을 때 LateUpdate가 호출한다.
@@ -219,7 +240,7 @@ namespace Fishwing.Weapon
             for (int slot = 0; slot < skills.Length; slot++)
             {
                 MaceSkill skill = skills[slot]; // 이 칸에 든 스킬
-                if (skill == null || request[slot] <= 0f || cooldownLeft[slot] > 0f) continue;
+                if (skill == null || skill.IsInstant || request[slot] <= 0f || cooldownLeft[slot] > 0f) continue; // 대쉬 같은 스킬은 TryInstant가 쓴다
                 if (character != null && !character.TrySpendSP(skill.SpCost)) continue; // 다른 조건을 모두 통과한 뒤에 써야 SP만 빠지는 일이 없다
                 current = skill;
                 currentSlot = slot;

@@ -1,3 +1,4 @@
+using Fishwing.Player;
 using UnityEngine;
 
 namespace Fishwing.Weapon
@@ -31,6 +32,7 @@ namespace Fishwing.Weapon
 
     /// <summary>
     /// 철퇴 스킬 하나의 공통 설정. 찌르기(StabSkill), 내려찍기(SlamSkill), 좌우 흔들기(SweepSkill), 올려치기(UppercutSkill), 연속 찌르기(FlurrySkill)가 상속한다.
+    /// 대쉬(DashSkill)처럼 찌를 움직이지 않고 누르는 순간 끝나는 스킬도 IsInstant를 켜서 같은 칸에 넣는다.
     /// 에셋(ScriptableObject)이라 SkillCatalog에 넣으면 서점과 출항 창에 나오고, 플레이 중에 고친 값도 플레이를 꺼도 남는다.
     /// 여러 찌가 같은 에셋을 같이 쓰므로 진행 상태는 저장하지 않는다. 자세는 시간만으로 계산하고 상태는 MaceSkillSlots가 갖는다.
     /// </summary>
@@ -68,6 +70,21 @@ namespace Fishwing.Weapon
         public Color TrailColor => trailColor; // FishingLine의 잔상 색으로 전달된다
         public abstract float StrikeStart { get; } // 준비가 끝나고 때리기 시작하는 시간(초). 이때 조준이 고정된다
         public virtual float ShockRadius => 0f; // 바닥에 박힐 때 주변을 때리는 반경(유닛). 0이면 충격파 없음
+
+        public virtual bool IsInstant => false; // 누르는 순간 효과가 끝나는 스킬인지. 켜지면 MaceSkillSlots가 Evaluate 대신 Use를 부른다
+
+        #region CanUse / Use - 누르는 순간 끝나는 스킬
+        /// <summary>
+        /// 지금 쓸 수 있는지. IsInstant인 스킬만 쓴다. MaceSkillSlots가 SP를 쓰기 전에 확인한다.
+        /// 이유: 맞고 밀려나는 중처럼 효과가 나지 않을 때 SP만 빠지는 일을 막는다.
+        /// </summary>
+        public virtual bool CanUse(PlayerController2D player) => true;
+
+        /// <summary>
+        /// 효과를 한 번 낸다. IsInstant인 스킬만 쓴다. SP를 쓴 직후 MaceSkillSlots가 호출한다.
+        /// </summary>
+        public virtual void Use(PlayerController2D player) { }
+        #endregion
 
         #region Evaluate - 이번 순간의 자세 계산
         /// <summary>
