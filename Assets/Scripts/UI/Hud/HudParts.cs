@@ -24,6 +24,7 @@ namespace Fishwing.UI
         public static readonly Color Button = new Color(0.26f, 0.36f, 0.52f); // 메뉴 창의 버튼
         public static readonly Color Hp = new Color(1f, 0.55f, 0.15f); // 체력(주황)
         public static readonly Color Sp = new Color(0.25f, 0.55f, 1f); // SP(파랑)
+        public static readonly Color Shield = new Color(0.55f, 0.95f, 1f); // 보호막(하늘색)
         public static readonly Color Exp = new Color(1f, 0.85f, 0.1f); // 경험치와 코인(노랑)
         public static readonly Color Good = new Color(0.35f, 0.85f, 0.45f); // 내구도가 넉넉할 때
         public static readonly Color Danger = new Color(1f, 0.2f, 0.2f); // 내구도가 바닥일 때, SP가 모자랄 때

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c1482507d9eda00be15fcc07d55310a, type: 3}
+  m_Name: 5006_DiamondHeadband
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
+  id: 5006
+  displayName: "\ub2e4\uc774\uc544 \uba38\ub9ac\ub760"
+  icon: {fileID: 0}
+  tier: 0
+  stat: 10
+  amount: 2
+  price: 30
+  pickupText: "\ud53c\ud574\ub97c \uc904\uc5ec\uc90d\ub2c8\ub2e4."
+  description: "\uc911\ucca9\ub2f9 -2\uc758 \ud53c\ud574 \uac10\uc18c \ud6a8\uacfc\ub97c \uc5bb\uc2b5\ub2c8\ub2e4."
+  flavorText: 

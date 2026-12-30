@@ -1272,6 +1272,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1384539601}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1999999997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76f7f10166b04ae8a1c72e30fcbc3492, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.ItemShop
+  catalog: {fileID: 11400000, guid: f8a17e3e36c872e375ab9e4985eb58b0, type: 2}
+  npcImage: {fileID: 0}
+  dropTime: 0.45
+  overshoot: 0.9
 --- !u!114 &1999999998
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1334,6 +1350,7 @@ GameObject:
   - component: {fileID: 2000000001}
   - component: {fileID: 1999999999}
   - component: {fileID: 1999999998}
+  - component: {fileID: 1999999997}
   m_Layer: 0
   m_Name: Town
   m_TagString: Untagged
@@ -4429,7 +4446,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownPlace
   action: "\uC0C1\uC810 \uB4E4\uC5B4\uAC00\uAE30"
-  window: {fileID: 0}
+  window: {fileID: 1999999997}
   closedMessage: "\uC544\uC9C1 \uC900\uBE44 \uC911\uC774\uC5D0\uC694"
   closedTime: 1.5
 --- !u!1 &2000000207

@@ -44,18 +44,34 @@ namespace Fishwing.Character
         /// <summary>
         /// 체력을 깎고, 0이 되면 쓰러진다. 때리는 쪽이 IDamageable을 통해 호출한다.
         /// 정말 맞았는지는 자식의 TryReact가 정한다. 이유: 순서(확인 > 반응 > 체력 > 쓰러짐)는 모두 같고 맞는 모습만 다르다.
+        /// Reduce로 줄어든 데미지를 기록하는 이유: 게임오버 화면의 "받은 데미지"가 실제로 깎인 체력과 같아야 한다.
         /// source(누가 어떻게 때렸는지)를 기억해 두는 이유: 쓰러진 뒤에 OnDied가 죽은 이유로 읽는다.
         /// </summary>
         public bool TakeDamage(float damage, Vector2 knock, DamageSource source = default)
         {
             if (IsDead || !TryReact(knock)) return false;
+            damage = Reduce(damage);
             LastSource = source;
             LastDamage = damage;
             CurrentHP = Mathf.Max(0f, CurrentHP - Mathf.Max(0f, damage)); // 음수 데미지가 회복이 되지 않게
             Damaged?.Invoke(damage);
             if (CurrentHP <= 0f) Die();
+            else OnHurt();
             return true;
         }
+        #endregion
+
+        #region Reduce / OnHurt - 자식이 끼어드는 자리
+        /// <summary>
+        /// 체력을 깎기 전에 데미지를 줄인다. 보통은 그대로 돌려주고, PlayerCharacter가 피해 감소와 보호막을 넣는다. 정말 맞았을 때만 TakeDamage가 호출한다.
+        /// </summary>
+        protected virtual float Reduce(float damage) => damage;
+
+        /// <summary>
+        /// 맞고도 살아 있을 때 할 일. 보통은 없고, PlayerCharacter가 맞으면 회복하는 아이템에 쓴다. TakeDamage가 마지막에 호출한다.
+        /// 쓰러졌으면 부르지 않는 이유: 체력이 0이 된 공격에서 회복해 되살아나면 안 된다.
+        /// </summary>
+        protected virtual void OnHurt() { }
         #endregion
 
         #region TryReact - 맞는 반응

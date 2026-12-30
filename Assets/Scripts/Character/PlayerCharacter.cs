@@ -3,6 +3,7 @@ using Fishwing.Combat;
 using Fishwing.Data;
 using Fishwing.Economy;
 using Fishwing.GameFlow;
+using Fishwing.Item;
 using Fishwing.Player;
 using Fishwing.UI;
 using Fishwing.Weapon;
@@ -19,7 +20,7 @@ namespace Fishwing.Character
     /// 캐릭터의 기본 스킬(PlayerData의 Start Skills)은 Awake가 스킬 칸(SkillLoadout)에 넣는다.
     /// SP(스테미나)도 여기서 관리한다. 달리기와 다른 스킬(MaceSkillSlots)이 쓰고, 안 쓴 지 spRegenDelay초가 지나면 다시 찬다.
     /// 체력이 0이 되면 조작을 멈추고 화면을 어둡게 한 뒤 게임오버 씬을 연다. 이번 판의 기록은 RunRecord에 적어 게임오버 화면(GameOverScreen)으로 넘긴다.
-    /// 스탯은 PlayerStats 칸의 데이터에서 읽는다. 칸이 비어 있으면 아래 default 값을 쓴다.
+    /// 스탯은 PlayerStats 칸의 데이터에서 읽는다. 칸이 비어 있으면 아래 default 값을 쓴다. 상점에서 산 아이템(ItemBag)이 있으면 그만큼 더한다.
     /// </summary>
     [RequireComponent(typeof(PlayerController2D), typeof(PlayerArmAim), typeof(PlayerHurt))]
     [RequireComponent(typeof(PlayerStats), typeof(PlayerInputReader))]
@@ -33,6 +34,8 @@ namespace Fishwing.Character
         [SerializeField, Min(0f)] private float defaultSpRegen = 10f; // PlayerData의 기본값과 같다
         [Tooltip("SP를 마지막으로 쓴 뒤 다시 차기 시작할 때까지 시간(초)")]
         [SerializeField, Min(0f)] private float spRegenDelay = 1f; // 바로 차면 쉬지 않고 계속 쓸 수 있어서 SP가 의미 없어진다
+        [Tooltip("보호막 아이템이 있을 때, 마지막으로 맞은 뒤 보호막이 생기기까지 시간(초)")]
+        [SerializeField, Min(0f)] private float shieldDelay = 3f; // 표의 설명에 적은 3초. 여러 개를 모아도 시간은 그대로고 양만 늘어난다
         [Tooltip("F 키로 상호작용할 수 있는 거리(유닛)")]
         [SerializeField, Min(0f)] private float interactRadius = 1.5f; // 바로 옆에 붙지 않아도 말을 걸 수 있게
 
@@ -50,6 +53,7 @@ namespace Fishwing.Character
         private PlayerInputReader input; // F 키 알림과 달리기를 넣은 칸의 키를 받는 곳
         private MaceSkillSlots skills; // 전투에서 쓰는 스킬 칸. UseSkills가 넣는다. 마을에는 찌가 없어서 null이고, 그러면 달리지 못한다
         private float sinceSpent; // SP를 마지막으로 쓴 뒤 지난 시간(초)
+        private float sinceHurt; // 마지막으로 맞은 뒤 지난 시간(초). shieldDelay를 넘으면 보호막이 찬다
         private float deniedLeft; // SP 막대를 빨갛게 보일 남은 시간(초)
         private bool exhausted; // 달리다 SP가 바닥났는지. 달리기 키를 뗄 때까지 다시 달리지 못한다
         private float fade; // 쓰러진 뒤 화면이 어두워진 정도(0~1)
@@ -64,14 +68,17 @@ namespace Fishwing.Character
         public abstract string DisplayName { get; } // 화면에 보여 줄 한글 이름. 게임오버 화면에 나온다
         protected abstract int DataId { get; } // 이 캐릭터의 표 번호(1000번대). 다른 캐릭터의 데이터를 넣었는지 확인하는 용도
 
-        public override float MaxHP => Data != null ? Data.MaxHP : defaultMaxHP;
+        // 아래 능력치는 모두 "표의 값 + 상점에서 산 아이템(ItemBag)"다. 읽을 때마다 더하므로 사자마자 바뀐다
+        public override float MaxHP => (Data != null ? Data.MaxHP : defaultMaxHP) + ItemBag.Bonus(ItemStat.MaxHP);
         protected override float HpRegen => Data != null ? Data.HpRegen : 0f;
+        public float MaxShield => ItemBag.Bonus(ItemStat.Shield); // 보호막의 최대치. 아이템이 없으면 0이고 GameHud가 막대를 숨긴다
+        public float Shield { get; private set; } // 지금 보호막. 체력보다 먼저 깎인다
         public float CurrentSP { get; private set; } // 지금 SP. TrySpendSP와 달리기로만 줄어든다
         public bool SpDenied => deniedLeft > 0f; // 방금 SP가 모자라 스킬이 나가지 않았는지. GameHud가 SP 막대를 빨갛게 할 때 읽는다
         public Sprite Portrait => Data != null ? Data.Portrait : null; // 초상화. 없으면 null이고 GameHud가 이름을 대신 보여 준다
-        public float MaxSP => Data != null ? Data.MaxSP : defaultMaxSP;
-        private float SpRegen => Data != null ? Data.SpRegen : defaultSpRegen;
-        public float AttackPower => Data != null ? Data.AttackPower : 0f; // 0이면 무기 데미지만 들어간다
+        public float MaxSP => (Data != null ? Data.MaxSP : defaultMaxSP) + ItemBag.Bonus(ItemStat.MaxSP);
+        private float SpRegen => (Data != null ? Data.SpRegen : defaultSpRegen) + ItemBag.Bonus(ItemStat.SpRegen);
+        public float AttackPower => (Data != null ? Data.AttackPower : 0f) + ItemBag.Bonus(ItemStat.AttackPower); // 0이면 무기 데미지만 들어간다
 
         #region Awake - 공용 컴포넌트 찾기
         /// <summary>
@@ -103,7 +110,7 @@ namespace Fishwing.Character
 
         #region Update - 회복과 달리기
         /// <summary>
-        /// 체력 회복(CharacterBase)에 더해 달리기와 SP 회복을 처리한다. Unity가 매 프레임 호출한다.
+        /// 체력 회복(CharacterBase)에 더해 달리기, SP 회복, 보호막을 처리한다. Unity가 매 프레임 호출한다.
         /// 이유: 달리기를 먼저 해야 이번 프레임에 SP를 썼는지 알고 회복할지 정할 수 있다.
         /// </summary>
         protected override void Update()
@@ -112,7 +119,30 @@ namespace Fishwing.Character
             deniedLeft -= Time.deltaTime;
             UpdateRun(Time.deltaTime);
             RegenSP(Time.deltaTime);
+            sinceHurt += Time.deltaTime;
+            if (sinceHurt >= shieldDelay) Shield = MaxShield;
         }
+        #endregion
+
+        #region Reduce / OnHurt - 아이템으로 막고 회복하기
+        /// <summary>
+        /// 피해 감소만큼 뺀 뒤 보호막으로 막고, 남은 데미지를 돌려준다. 보호막을 기다리는 시간도 처음부터 다시 센다. CharacterBase.TakeDamage가 체력을 깎기 전에 호출한다.
+        /// 피해 감소를 먼저 빼는 이유: 보호막이 줄어든 피해만 막으면 되어서, 두 아이템을 같이 모을수록 이득이 된다.
+        /// 아무리 줄여도 1은 남기는 이유: 피해 감소를 많이 모으면 어떤 공격에도 다치지 않게 된다.
+        /// </summary>
+        protected override float Reduce(float damage)
+        {
+            sinceHurt = 0f;
+            damage = Mathf.Max(Mathf.Min(1f, damage), damage - ItemBag.Bonus(ItemStat.DamageReduce));
+            float blocked = Mathf.Min(Shield, damage); // 보호막이 막은 양
+            Shield -= blocked;
+            return damage - blocked;
+        }
+
+        /// <summary>
+        /// 맞고 살아남으면 아이템만큼 체력을 회복한다. 보호막이 다 막았어도 맞은 것으로 본다. CharacterBase.TakeDamage가 호출한다.
+        /// </summary>
+        protected override void OnHurt() => Heal(ItemBag.Bonus(ItemStat.HealOnHurt));
         #endregion
 
         #region UseSkills - 전투의 스킬 칸 받기

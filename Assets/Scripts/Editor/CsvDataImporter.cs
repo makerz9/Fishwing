@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Fishwing.Data;
+using Fishwing.Item;
 using Fishwing.Weapon;
 using UnityEditor;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace Fishwing.EditorTools
 {
     /// <summary>
     /// 메뉴 Fishwing > CSV에서 데이터 가져오기.
-    /// Assets/02.Data/CSV 폴더의 CSV를 모두 읽어 플레이어(PlayerData)와 물고기 무기(FishWeaponData) 에셋을 만들거나 갱신하고, 스킬(MaceSkill) 에셋의 수치를 갱신한다.
+    /// Assets/02.Data/CSV 폴더의 CSV를 모두 읽어 플레이어(PlayerData)와 물고기 무기(FishWeaponData), 아이템(ItemData) 에셋을 만들거나 갱신하고, 스킬(MaceSkill) 에셋의 수치를 갱신한다.
     /// 스킬만 새로 만들지 않는 이유: 스킬마다 움직임 코드(SlamSkill, StabSkill 등)가 달라서, 표만 보고는 어떤 스킬인지 알 수 없다.
     /// 무슨 표인지는 파일 이름이 아니라 열 이름으로 구분한다. id가 같은 에셋은 새로 만들지 않고 값만 바꿔서, 씬이나 프리팹에 넣어 둔 연결이 끊기지 않는다.
     /// 게임 중에 CSV를 읽지 않고 에디터에서 미리 바꾸는 이유: 빌드에 CSV를 넣지 않아도 되고, 잘못 적은 칸을 플레이하기 전에 알 수 있다.
@@ -21,6 +22,7 @@ namespace Fishwing.EditorTools
         private const string CsvFolder = "Assets/02.Data/CSV"; // 내려받은 CSV를 넣는 폴더
         private const string PlayerFolder = "Assets/02.Data/ScriptableData/Fisher"; // 플레이어 에셋을 만드는 폴더
         private const string WeaponFolder = "Assets/02.Data/ScriptableData/Fish_Enemy"; // 물고기 무기 에셋을 만드는 폴더. 적을 낚으면 그대로 무기가 되어서 적과 무기가 같은 데이터다
+        private const string ItemFolder = "Assets/02.Data/ScriptableData/Item"; // 아이템 에셋을 만드는 폴더
         private const string DialogTitle = "CSV에서 데이터 가져오기"; // 결과 창 제목
 
         #region ImportAll - 메뉴에서 실행
@@ -52,7 +54,12 @@ namespace Fishwing.EditorTools
                     else if (table.HasColumn("damage")) count += ImportRows<FishWeaponData>(table, WeaponFolder, d => d.Id, (d, row) => d.Apply(row));
                     else if (table.HasColumn("maxHP")) count += ImportRows<PlayerData>(table, PlayerFolder, d => d.Id, (d, row) => d.Apply(row));
                     else if (table.HasColumn("spCost")) count += ImportRows<MaceSkill>(table, null, d => d.Id, (d, row) => d.Apply(row));
-                    else table.Problems.Add("무슨 표인지 몰라 건너뜁니다. 무기 표에는 damage, 플레이어 표에는 maxHP, 스킬 표에는 spCost 열이 있어야 합니다.");
+                    else if (table.HasColumn("stat"))
+                    {
+                        count += ImportRows<ItemData>(table, ItemFolder, d => d.Id, (d, row) => d.Apply(row));
+                        FillItemCatalog(table);
+                    }
+                    else table.Problems.Add("무슨 표인지 몰라 건너뜁니다. 무기 표에는 damage, 플레이어 표에는 maxHP, 스킬 표에는 spCost, 아이템 표에는 stat 열이 있어야 합니다.");
                     foreach (string problem in table.Problems) problems.Add($"{fileName} {problem}");
                 }
                 catch (DecoderFallbackException)
@@ -137,6 +144,35 @@ namespace Fishwing.EditorTools
             foreach (int id in existing.Keys)
                 if (!done.Contains(id)) table.Problems.Add($"id {id}는 에셋이 있지만 표에 없습니다. 필요 없으면 직접 지워 주세요.");
             return count;
+        }
+        #endregion
+
+        #region FillItemCatalog - 상점 목록 채우기
+        /// <summary>
+        /// 표에 있는 아이템을 표의 순서대로 아이템 목록(ItemCatalog)에 넣는다. ImportAll이 아이템 표를 읽은 뒤 호출한다.
+        /// 표에서 지운 아이템은 에셋이 남아 있어도 목록에서 빠진다. 이유: 상점에 무엇이 나올지 표만 보고 알 수 있어야 한다.
+        /// </summary>
+        private static void FillItemCatalog(CsvTable table)
+        {
+            var byId = new Dictionary<int, ItemData>(); // id로 찾는 아이템 에셋
+            foreach (string guid in AssetDatabase.FindAssets($"t:{nameof(ItemData)}"))
+            {
+                var item = AssetDatabase.LoadAssetAtPath<ItemData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (item != null && !byId.ContainsKey(item.Id)) byId.Add(item.Id, item);
+            }
+            var items = new List<ItemData>(); // 표의 순서대로 담은 목록
+            foreach (CsvRow row in table.Rows)
+                if (int.TryParse(row.GetText("id"), out int id) && byId.TryGetValue(id, out ItemData item) && !items.Contains(item)) items.Add(item);
+
+            string[] catalogs = AssetDatabase.FindAssets($"t:{nameof(ItemCatalog)}"); // 보통 하나다
+            if (catalogs.Length == 0) table.Problems.Add("아이템 목록(ItemCatalog) 에셋이 없어 상점에 나오지 않습니다. Create > Fishwing > 데이터 > 아이템 목록으로 만들어 주세요.");
+            foreach (string guid in catalogs)
+            {
+                var catalog = AssetDatabase.LoadAssetAtPath<ItemCatalog>(AssetDatabase.GUIDToAssetPath(guid));
+                if (catalog == null) continue;
+                catalog.SetItems(items);
+                EditorUtility.SetDirty(catalog);
+            }
         }
         #endregion
 

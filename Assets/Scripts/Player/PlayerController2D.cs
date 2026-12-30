@@ -1,5 +1,6 @@
 using System;
 using Fishwing.Data;
+using Fishwing.Item;
 using UnityEngine;
 
 namespace Fishwing.Player
@@ -63,8 +64,8 @@ namespace Fishwing.Player
         private bool dashing; // 대쉬 중인지. 끝나는 순간 속도를 평소 이동 속도로 되돌릴 때 쓴다
 
         private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
-        private float MoveSpeed => Running ? (Data != null ? Data.RunSpeed : runSpeed) : (Data != null ? Data.MoveSpeed : moveSpeed); // 달리면 달리는 속도, 아니면 걷는 속도. 매번 읽어서 플레이 중에 캐릭터를 바꿔도 바로 적용된다
-        private float JumpHeight => Data != null ? Data.JumpPower * maxHoldTime * 0.5f : maxJumpHeight; // jumpPower는 뛰는 순간의 속도(v0)라서 아래 공식 v0 = 2H/T를 뒤집어 높이로 바꾼다. 12.8이면 3.2
+        private float MoveSpeed => (Running ? (Data != null ? Data.RunSpeed : runSpeed) : (Data != null ? Data.MoveSpeed : moveSpeed)) + ItemBag.Bonus(ItemStat.MoveSpeed); // 마지막에 상점에서 산 아이템을 더한다. 달리면 달리는 속도, 아니면 걷는 속도. 매번 읽어서 플레이 중에 캐릭터를 바꿔도 바로 적용된다
+        private float JumpHeight => (Data != null ? Data.JumpPower * maxHoldTime * 0.5f : maxJumpHeight) + ItemBag.Bonus(ItemStat.JumpPower); // 마지막에 상점에서 산 아이템(유닛)을 더한다. jumpPower는 뛰는 순간의 속도(v0)라서 아래 공식 v0 = 2H/T를 뒤집어 높이로 바꾼다. 12.8이면 3.2
 
         // 점프 공식 (H = 최대 높이, T = maxHoldTime, r = minJumpHeightRatio)
         // 누르는 동안 중력 gH = 2H/T^2, 초기 속도 v0 = 2H/T  -> T초에 꼭대기 H 도달

@@ -8,7 +8,7 @@ using DG.Tweening;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 서점(BookShop)에서 책을 살 때의 움직임 모음: 책 꺼내기, 골드 줄어들기, 골드가 모자랄 때 흔들기.
+    /// 서점(BookShop)에서 책을 살 때의 움직임 모음: 책 꺼내기, 골드 줄어들기, 골드가 모자랄 때 흔들기. 골드 줄어들기와 흔들기는 상점(ItemShop)도 쓴다.
     /// DOTween은 저장소에 없고 PC마다 설치하므로 #if DOTWEEN으로 감쌌다. 없으면 움직임 없이 바로 끝난 모습이 된다(SkillBoardMotion과 같은 방식).
     /// SetUpdate(true)를 쓰는 이유: 창이 열린 동안 게임 시간이 멈춰(timeScale 0) 있어서, 없으면 아무것도 움직이지 않는다.
     /// </summary>
