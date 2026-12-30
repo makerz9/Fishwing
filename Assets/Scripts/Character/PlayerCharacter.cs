@@ -71,7 +71,7 @@ namespace Fishwing.Character
         // 아래 능력치는 모두 "표의 값 + 상점에서 산 아이템(ItemBag)"다. 읽을 때마다 더하므로 사자마자 바뀐다
         public override float MaxHP => (Data != null ? Data.MaxHP : defaultMaxHP) + ItemBag.Bonus(ItemStat.MaxHP);
         protected override float HpRegen => Data != null ? Data.HpRegen : 0f;
-        public float MaxShield => ItemBag.Bonus(ItemStat.Shield); // 보호막의 최대치. 아이템이 없으면 0이고 GameHud가 막대를 숨긴다
+        public float MaxShield => ItemBag.Bonus(ItemStat.Shield); // 보호막의 최대치. 아이템이 없으면 0이고, 있으면 GameHud가 체력 막대에 이어 붙인다
         public float Shield { get; private set; } // 지금 보호막. 체력보다 먼저 깎인다
         public float CurrentSP { get; private set; } // 지금 SP. TrySpendSP와 달리기로만 줄어든다
         public bool SpDenied => deniedLeft > 0f; // 방금 SP가 모자라 스킬이 나가지 않았는지. GameHud가 SP 막대를 빨갛게 할 때 읽는다
