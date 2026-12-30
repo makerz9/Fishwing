@@ -1317,8 +1317,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.StageSelect
   stages:
-  - title: "1. \uC55E\uBC14\uB2E4"
+  - title: "1. \uD574\uBCC0"
     scene: PlayerMovementTest
+    map: {fileID: 238235876432922, guid: d7e62af397a9c74b9874130bd80e217c, type: 3}
+  - title: "2. \uACE0\uAE30\uC7A1\uC774\uBC30 \uC138 \uCC99"
+    scene: PlayerMovementTest
+    map: {fileID: 150518752556488, guid: 87daeef75bfb15489b98a7d80111e72a, type: 3}
+  - title: "3. \uD070 \uACE0\uAE30\uC7A1\uC774\uBC30"
+    scene: PlayerMovementTest
+    map: {fileID: 147271707432312, guid: ebfac539c5521bf37961148a5cd1ff76, type: 3}
   catalog: {fileID: 11400000, guid: 10df1539a8698239baa030c474f21e05, type: 2}
 --- !u!114 &2000000001
 MonoBehaviour:

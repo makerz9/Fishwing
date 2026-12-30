@@ -5,6 +5,7 @@ using Fishwing.CameraSystem;
 using Fishwing.Combat;
 using Fishwing.Enemy;
 using Fishwing.Player;
+using Fishwing.Stages;
 using Fishwing.UI;
 using Fishwing.Weapon;
 using UnityEditor;
@@ -137,6 +138,7 @@ namespace Fishwing.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
             AddSkillTest(Object.FindAnyObjectByType<FishingLine>(), cam, square);
             AddSpawner();
+            AddStageLoader(level.gameObject, GameObject.Find("Dummies"));
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {
@@ -146,6 +148,21 @@ namespace Fishwing.EditorTools
             AddToBuildSettings(ScenePath);
             Selection.activeGameObject = player;
             Debug.Log($"플레이어 테스트 씬을 만들었습니다: {ScenePath}");
+        }
+        #endregion
+
+        #region AddStageLoader - 맵 불러오기 붙이기
+        /// <summary>
+        /// 고른 전투 맵을 불러오는 StageLoader를 만들고, 맵이 나올 때 끌 시험용 오브젝트를 연결한다. BuildScene이 호출한다.
+        /// 이유: 이것이 없으면 씬을 다시 만든 뒤에 마을에서 어떤 스테이지를 골라도 시험용 땅만 나온다.
+        /// </summary>
+        private static void AddStageLoader(params GameObject[] testObjects)
+        {
+            var so = new SerializedObject(new GameObject("StageLoader").AddComponent<StageLoader>());
+            var list = so.FindProperty("testObjects"); // 맵이 나오면 끌 것들
+            list.arraySize = testObjects.Length;
+            for (int i = 0; i < testObjects.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = testObjects[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
         #endregion
 
