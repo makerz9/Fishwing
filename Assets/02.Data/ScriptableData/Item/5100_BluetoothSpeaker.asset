@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: 5100_BluetoothSpeaker
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
   id: 5100
-  displayName: "\ube14\ub8e8\ud22c\uc2a4 \uc2a4\ud53c\ucee4"
+  displayName: "\uBE14\uB8E8\uD22C\uC2A4 \uC2A4\uD53C\uCEE4"
   icon: {fileID: 21300000, guid: bbd677eb2bf24c41a3c3133cd2f9711f, type: 3}
   tier: 1
   stat: 11
   amount: 0.5
   price: 60
-  pickupText: "\ucf64\ubcf4 \uc720\uc9c0\uc2dc\uac04\uc744 \ub298\ub824\uc90d\ub2c8\ub2e4."
-  description: "\ucf64\ubcf4 \uc720\uc9c0\uc2dc\uac04\uc744 \uc911\ucca9\ub2f9 +0.5\ucd08 \ub298\ub824\uc90d\ub2c8\ub2e4."
+  pickupText: "\uCF64\uBCF4 \uC720\uC9C0\uC2DC\uAC04\uC744 \uB298\uB824\uC90D\uB2C8\uB2E4."
+  description: "\uCF64\uBCF4 \uC720\uC9C0\uC2DC\uAC04\uC744 \uC911\uCCA9\uB2F9 +0.5\uCD08 \uB298\uB824\uC90D\uB2C8\uB2E4."
   flavorText: 

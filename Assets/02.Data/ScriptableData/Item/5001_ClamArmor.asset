@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: 5001_ClamArmor
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
   id: 5001
-  displayName: "\uc870\uac1c \uac11\uc637"
+  displayName: "\uC870\uAC1C \uAC11\uC637"
   icon: {fileID: 21300000, guid: 5d4b8eabef904c76b7daabd5eaeb4ec3, type: 3}
   tier: 0
   stat: 0
   amount: 5
   price: 30
-  pickupText: "\ucd5c\ub300 \uccb4\ub825\uc774 \uc99d\uac00\ud569\ub2c8\ub2e4."
-  description: "\ucd5c\ub300 \uccb4\ub825\uc774 \uc911\ucca9\ub2f9 +5\uc529 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  pickupText: "\uCD5C\uB300 \uCCB4\uB825\uC774 \uC99D\uAC00\uD569\uB2C8\uB2E4."
+  description: "\uCD5C\uB300 \uCCB4\uB825\uC774 \uC911\uCCA9\uB2F9 +5\uC529 \uC99D\uAC00\uD569\uB2C8\uB2E4."
   flavorText: 

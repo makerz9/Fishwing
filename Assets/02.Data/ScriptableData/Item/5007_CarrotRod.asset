@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: 5007_CarrotRod
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
   id: 5007
-  displayName: "\ub2f9\uadfc \ub09a\uc2ef\ub300"
+  displayName: "\uB2F9\uADFC \uB09A\uC2EF\uB300"
   icon: {fileID: 21300000, guid: c05028030c1741e6ba4fcc8ff6ea8d02, type: 3}
   tier: 0
   stat: 5
   amount: 2
   price: 30
-  pickupText: "\uc774\ub3d9\uc18d\ub3c4\uac00 \uc99d\uac00\ud569\ub2c8\ub2e4."
-  description: "\uc911\ucca9\ub2f9 +2\ub9cc\ud07c \uc774\ub3d9\uc18d\ub3c4\uac00 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  pickupText: "\uC774\uB3D9\uC18D\uB3C4\uAC00 \uC99D\uAC00\uD569\uB2C8\uB2E4."
+  description: "\uC911\uCCA9\uB2F9 +2\uB9CC\uD07C \uC774\uB3D9\uC18D\uB3C4\uAC00 \uC99D\uAC00\uD569\uB2C8\uB2E4."
   flavorText: 

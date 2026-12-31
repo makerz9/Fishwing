@@ -13,12 +13,20 @@ MonoBehaviour:
   m_Name: Uppercut
   m_EditorClassIdentifier: 
   id: 4005
-  displayName: "\uc62c\ub824\uce58\uae30"
-  icon: {fileID: 21300000, guid: 147c696ce4d241e2958dc7669acf2c92, type: 3}
-  description: "\uc55e\uc5d0\uc11c \uc704\ub85c \uc801\uc744 \uacf5\uc911\uc5d0 \ub744\uc6c1\ub2c8\ub2e4. \uacf5\uc911\ucf64\ubcf4\ub97c \uc2dc\uc791\ud558\uae30 \uc88b\uc544\uc694."
+  displayName: "\uC62C\uB824\uCE58\uAE30"
+  description: "\uC55E\uC5D0\uC11C \uC704\uB85C \uC801\uC744 \uACF5\uC911\uC5D0 \uB744\uC6C1\uB2C8\uB2E4. \uACF5\uC911\uCF64\uBCF4\uB97C \uC2DC\uC791\uD558\uAE30 \uC88B\uC544\uC694."
   price: 40
   cooldown: 0.6
   spCost: 15
   hitPower: 1.3
   damageMultiplier: 50
+  icon: {fileID: 21300000, guid: 147c696ce4d241e2958dc7669acf2c92, type: 3}
+  maxWeightSpeed: 85
+  weightForce: 3000
   trailColor: {r: 0.45, g: 0.9, b: 0.5, a: 0.95}
+  windupTime: 0.2
+  strikeTime: 0.2
+  recoverTime: 0.1
+  startDrop: 10
+  followThrough: 35
+  ropeDelay: 0.03

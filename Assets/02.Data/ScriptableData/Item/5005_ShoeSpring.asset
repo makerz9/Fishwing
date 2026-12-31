@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: 5005_ShoeSpring
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
   id: 5005
-  displayName: "\uc2e0\ubc1c\uc6a9 \uc2a4\ud504\ub9c1"
+  displayName: "\uC2E0\uBC1C\uC6A9 \uC2A4\uD504\uB9C1"
   icon: {fileID: 21300000, guid: 688f816fb8df4b1c8a1c2378d1c31b6c, type: 3}
   tier: 0
   stat: 9
   amount: 2
   price: 30
-  pickupText: "\uc810\ud504\ub825\uc774 \uc0c1\uc2b9\ud569\ub2c8\ub2e4."
-  description: "\ucd5c\ub300 \uc810\ud504 \ub192\uc774\uac00 \uc911\ucca9\ub2f9 +2\uc529 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  pickupText: "\uC810\uD504\uB825\uC774 \uC0C1\uC2B9\uD569\uB2C8\uB2E4."
+  description: "\uCD5C\uB300 \uC810\uD504 \uB192\uC774\uAC00 \uC911\uCCA9\uB2F9 +2\uC529 \uC99D\uAC00\uD569\uB2C8\uB2E4."
   flavorText: 

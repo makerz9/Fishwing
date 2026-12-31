@@ -13,12 +13,14 @@ MonoBehaviour:
   m_Name: Run
   m_EditorClassIdentifier: 
   id: 4003
-  displayName: "\ub2ec\ub9ac\uae30"
-  icon: {fileID: 21300000, guid: 56da1ee7b0d74303ab2ace0890797780, type: 3}
-  description: "\ub204\ub974\uace0 \uc788\ub294 \ub3d9\uc548 SP\ub97c \uc18c\ubaa8\ud558\uba70 \ube60\ub974\uac8c \ub2ec\ub9bd\ub2c8\ub2e4."
+  displayName: "\uB2EC\uB9AC\uAE30"
+  description: "\uB204\uB974\uACE0 \uC788\uB294 \uB3D9\uC548 SP\uB97C \uC18C\uBAA8\uD558\uBA70 \uBE60\uB974\uAC8C \uB2EC\uB9BD\uB2C8\uB2E4."
   price: 20
   cooldown: 0
   spCost: 15
   hitPower: 1
   damageMultiplier: 0
+  icon: {fileID: 21300000, guid: 56da1ee7b0d74303ab2ace0890797780, type: 3}
+  maxWeightSpeed: 85
+  weightForce: 3000
   trailColor: {r: 0.62, g: 0.72, b: 0.82, a: 0.95}
