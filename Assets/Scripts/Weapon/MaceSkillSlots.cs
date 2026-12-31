@@ -6,13 +6,13 @@ namespace Fishwing.Weapon
 {
     /// <summary>
     /// 찌(물고기)에 달린 스킬 네 칸(좌클릭, 우클릭, Shift, R). 꾹 누르면 준비되는 대로 반복한다.
-    /// - 어떤 스킬이 들었는지는 마을에서 고른 것(SkillLoadout)을 시작할 때 복사해 온다. 전투 중에는 바꿀 수 없다.
+    /// - 어떤 스킬이 들었는지는 마을에서 고른 것(SkillLoadout)을 시작할 때 복사해 온다. 마을에서 칸을 바꾸면 바로 다시 복사한다. 전투 중에는 바꿀 수 없다.
     /// - 스킬이 정한 자세를 PlayerArmAim.DriveTo(팔)와 FishingLine.DriveWeight(찌)에 매 프레임 전달한다.
     /// - 대쉬처럼 누르는 순간 끝나는 스킬(IsInstant)은 자세가 없어서, 다른 스킬을 쓰는 중에도 바로 쓴다(TryInstant).
     /// - 시작할 때 스킬의 SpCost만큼 SP를 쓴다(PlayerCharacter.TrySpendSP). 모자라면 시작하지 않는다. 플레이어에 캐릭터가 없으면 공짜다.
     /// - 물고기를 들었든 빈 찌든 같은 스킬이 똑같이 나간다. 빈 찌는 WeightHitter가 꺼져 있어 데미지가 없을 뿐이다. 낚시 힘겨루기 동안에만 FishingCatch가 이 컴포넌트를 끈다.
     /// - 달리기(IsHeld)는 찌가 아니라 몸이 움직이므로 PlayerCharacter가 맡는다. 어느 칸에 들었는지는 이 컴포넌트에서 읽어 간다.
-    /// - 마을에는 찌가 없어서 이 컴포넌트도 없다. 그래서 마을에서는 달리기와 대쉬를 포함해 어떤 스킬도 나가지 않는다.
+    /// - 마을의 찌에도 붙어 있어서 전투와 똑같이 모든 스킬을 쓸 수 있다.
     /// - 빈 칸의 버튼은 아무 일도 하지 않는다.
     /// 플레이어가 아니라 찌에 붙인다. 나중에 물고기마다 다른 스킬을 가질 수 있게 하기 위해서다.
     /// </summary>
@@ -45,10 +45,11 @@ namespace Fishwing.Weapon
         private PlayerCharacter character; // SP를 쓸 캐릭터. 캐릭터를 붙이지 않은 예전 씬이면 null
         private PlayerController2D player; // 대쉬가 움직일 플레이어
         private PlayerInputReader input; // 좌클릭, 우클릭, Z/X를 읽어 오는 곳
-        private readonly MaceSkill[] skills = new MaceSkill[SkillLoadout.KeyNames.Length]; // 이번 전투에서 쓰는 네 칸
+        private readonly MaceSkill[] skills = new MaceSkill[SkillLoadout.KeyNames.Length]; // 지금 쓰는 네 칸
         private readonly float[] request = new float[SkillLoadout.KeyNames.Length]; // 칸마다 클릭을 기억하는 남은 시간(초)
         private readonly float[] cooldownLeft = new float[SkillLoadout.KeyNames.Length]; // 칸마다 다시 쓸 수 있을 때까지 남은 시간(초)
         private readonly bool[] waitRelease = new bool[SkillLoadout.KeyNames.Length]; // 켜진 칸은 키를 뗄 때까지 무시한다. IgnoreHeldClick이 켠다
+        private int loadoutVersion; // 복사해 온 때의 SkillLoadout.Version. 달라지면 칸이 바뀐 것이다
         private MaceSkill current; // 지금 쓰는 스킬. 없으면 null
         private int currentSlot; // 지금 쓰는 스킬의 칸 번호
         private SkillContext context; // 지금 스킬의 진행 상태
@@ -95,7 +96,7 @@ namespace Fishwing.Weapon
         private void Start()
         {
             SkillLoadout.Begin(new[] { leftSkill, rightSkill, shiftSkill, rSkill });
-            for (int i = 0; i < skills.Length; i++) skills[i] = SkillLoadout.SkillAt(i);
+            CopyLoadout();
             arm = line.Arm;
             if (arm == null)
             {
@@ -108,6 +109,18 @@ namespace Fishwing.Weapon
             input = arm.GetComponent<PlayerInputReader>();
             input.SkillPressed += SwapSkill;
             line.Landed += OnLanded;
+        }
+        #endregion
+
+        #region CopyLoadout - 정해진 스킬 복사
+        /// <summary>
+        /// 정해진 스킬(SkillLoadout)을 네 칸에 복사한다. Start가 처음에, LateUpdate가 마을의 출항 창에서 칸을 바꿨을 때 호출한다.
+        /// SkillLoadout을 바로 읽지 않고 복사해 두는 이유: 시험용 스킬 바꾸기(SwapSkill)가 원래 정한 스킬을 건드리지 않게 한다.
+        /// </summary>
+        private void CopyLoadout()
+        {
+            loadoutVersion = SkillLoadout.Version;
+            for (int i = 0; i < skills.Length; i++) skills[i] = SkillLoadout.SkillAt(i);
         }
         #endregion
 
@@ -132,6 +145,7 @@ namespace Fishwing.Weapon
         /// </summary>
         private void LateUpdate()
         {
+            if (loadoutVersion != SkillLoadout.Version) CopyLoadout(); // 창을 열어 시간이 멈춘 동안에도 화면의 스킬 칸이 바로 바뀌게 먼저 한다
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 

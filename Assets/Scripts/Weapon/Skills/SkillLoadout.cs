@@ -6,7 +6,8 @@ namespace Fishwing.Weapon
     /// <summary>
     /// 배운 액티브 스킬과, 네 칸(좌클릭, 우클릭, Shift, R)에 넣은 스킬, 칸에 넣지 않은 스킬의 순서를 기억하는 곳.
     /// - 적는 곳: 마을의 서점(BookShop)이 배운 스킬을, 출항 창(StageSelect)의 SkillBoard가 칸을 바꾼다.
-    /// - 읽는 곳: 전투 씬의 MaceSkillSlots가 시작할 때 한 번 복사해 간다. 그래서 전투 중에는 바뀌지 않는다.
+    /// - 읽는 곳: 찌의 MaceSkillSlots가 시작할 때 복사해 가고, 마을에서 칸을 바꾸면(Version) 다시 복사한다. 전투 씬에는 칸을 바꾸는 창이 없어서 전투 중에는 바뀌지 않는다.
+    /// - 죽으면 하나만 남는다: 게임오버 화면이 Keepable에서 고른 스킬 하나를 NewRun이 새 게임에 다시 넣는다(Learn).
     /// static인 이유: 씬이 바뀌면 씬 안의 오브젝트는 모두 사라지지만 static 값은 남아서, 마을에서 고른 것을 전투로 넘길 수 있다(RunRecord와 같은 방식).
     /// 저장하지 않으므로 게임을 끄거나 다시 시작하면(NewRun) 처음으로 돌아간다.
     /// </summary>
@@ -18,6 +19,7 @@ namespace Fishwing.Weapon
         private static readonly HashSet<MaceSkill> starters = new HashSet<MaceSkill>(); // 캐릭터의 기본 스킬. 서점이 이미 가진 책을 꽂지 않게 따로 기억한다
         private static readonly MaceSkill[] slots = new MaceSkill[KeyNames.Length]; // 칸마다 넣은 스킬. 빈 칸은 null
         private static readonly List<MaceSkill> spare = new List<MaceSkill>(); // 배웠지만 칸에 넣지 않은 스킬. 얻은 순서대로 있고, 칸에서 뺀 스킬은 맨 뒤로 온다
+        public static int Version { get; private set; } // 칸이 바뀐 횟수. MaceSkillSlots가 자기 것과 다르면 다시 복사한다. 알림(event)은 static이라 끊는 것을 잊으면 사라진 찌를 부르므로 숫자로 둔다
         private static bool started; // 처음 스킬을 넣었는지. 다시 넣으면 플레이어가 고른 것이 지워진다
 
         #region Reset - 게임을 시작할 때 비우기
@@ -77,6 +79,26 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region Keepable - 죽어도 가져갈 수 있는 스킬
+        /// <summary>
+        /// 배운 스킬 중 캐릭터의 기본 스킬을 뺀 것을 칸 순서, 목록 순서로 돌려준다. 게임오버 화면(KeepSkillPanel)이 고를 스킬을 보여 줄 때 호출한다.
+        /// 기본 스킬을 빼는 이유: 새 게임에서 어차피 다시 받으므로 골라도 얻는 것이 없다. 가격이 0이라 처음부터 배운 스킬도 learned에 없어서 저절로 빠진다.
+        /// </summary>
+        public static List<MaceSkill> Keepable()
+        {
+            var result = new List<MaceSkill>(); // 고를 수 있는 스킬
+            foreach (MaceSkill skill in slots) AddKeepable(result, skill);
+            foreach (MaceSkill skill in spare) AddKeepable(result, skill);
+            return result;
+        }
+
+        /// <summary>가져갈 수 있는 스킬이면 목록에 넣는다. 빈 칸(null)은 넘어간다. Keepable이 칸과 목록에 똑같이 쓰려고 나눴다</summary>
+        private static void AddKeepable(List<MaceSkill> result, MaceSkill skill)
+        {
+            if (skill != null && learned.Contains(skill) && !starters.Contains(skill)) result.Add(skill);
+        }
+        #endregion
+
         #region SpareSkills / PutBack - 칸에 넣지 않은 스킬
         /// <summary>
         /// 칸에 넣지 않은 스킬을 얻은 순서대로 돌려준다. SkillBoard가 목록을 그릴 때 호출한다. all은 게임에 나오는 스킬 전부다.
@@ -120,6 +142,7 @@ namespace Fishwing.Weapon
             if (from >= 0) slots[from] = before;
             slots[slot] = skill;
             spare.Remove(skill);
+            Version++;
             if (before != null) PutBack(before); // 다른 칸으로 옮겨 갔으면 PutBack이 알아서 넘어간다
         }
         #endregion

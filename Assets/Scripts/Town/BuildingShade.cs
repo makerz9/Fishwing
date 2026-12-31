@@ -13,6 +13,8 @@ namespace Fishwing.Town
     {
         [Tooltip("음영을 정하는 재질(Art/Town/Models/BuildingShade). 해의 방향, 색의 진하기는 이 재질에서 바꾼다")]
         [SerializeField] private Material shadeMaterial; // 건물 3채가 같은 재질을 써서 한 곳만 고치면 모두 바뀐다
+        [Tooltip("켜면 모델에 붙은 그림(간판 글씨)의 위아래를 뒤집는다. 상점만 켠다")]
+        [SerializeField] private bool flipPictures = false; // 상점 모델의 간판 그림이 거꾸로 붙어서 나왔다. 모델 파일은 따로 관리해서 여기서 바로잡는다
 
         // 원래 재질에서 색과 그림을 찾을 때 쓰는 이름들. glb 모델(glTFast)과 유니티 기본 재질은 이름이 다르다
         private static readonly string[] ColorNames = { "baseColorFactor", "_BaseColor", "_Color" };
@@ -47,6 +49,7 @@ namespace Fishwing.Town
         /// <summary>
         /// 원래 재질의 색과 그림을 옮겨 담은 음영 재질을 돌려준다. Awake가 부품마다 호출한다.
         /// 한 번 만든 것은 shaded에 적어 두고 다시 쓴다. 건물 하나가 부품 100개 안팎이라 매번 만들면 재질이 쓸데없이 늘어난다.
+        /// 뒤집기는 그림의 세로 크기에 -1을 곱하고 그만큼 다시 밀어 올리는 것이다. 그림이 붙은 부품은 간판뿐이라 다른 부품은 달라지지 않는다.
         /// </summary>
         private Material Shade(Material original)
         {
@@ -62,8 +65,15 @@ namespace Fishwing.Town
             {
                 if (!original.HasProperty(property)) continue;
                 result.SetTexture(BaseMap, original.GetTexture(property)); // 그림이 없으면 null이 들어가고 흰색으로 그려진다
-                result.SetTextureScale(BaseMap, original.GetTextureScale(property));
-                result.SetTextureOffset(BaseMap, original.GetTextureOffset(property));
+                Vector2 scale = original.GetTextureScale(property); // 그림을 몇 번 반복할지
+                Vector2 offset = original.GetTextureOffset(property); // 그림을 얼마나 밀지
+                if (flipPictures)
+                {
+                    offset.y += scale.y;
+                    scale.y = -scale.y;
+                }
+                result.SetTextureScale(BaseMap, scale);
+                result.SetTextureOffset(BaseMap, offset);
                 break;
             }
             shaded.Add(original, result);

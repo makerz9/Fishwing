@@ -940,7 +940,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1402705615}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 84fda257ea634daab7a9fd10a19047a2, type: 3}
   m_Name: 
@@ -1128,7 +1128,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &1424920109
 Transform:
   m_ObjectHideFlags: 0
@@ -2975,6 +2975,7 @@ GameObject:
   - component: {fileID: 2000000276}
   - component: {fileID: 2100000383}
   - component: {fileID: 2100000384}
+  - component: {fileID: 2100000925}
   m_Layer: 0
   m_Name: Pier_Fishbox
   m_TagString: Untagged
@@ -3009,6 +3010,7 @@ GameObject:
   - component: {fileID: 2000000279}
   - component: {fileID: 2100000393}
   - component: {fileID: 2100000394}
+  - component: {fileID: 2100000924}
   m_Layer: 0
   m_Name: Pier_Crates
   m_TagString: Untagged
@@ -3043,6 +3045,7 @@ GameObject:
   - component: {fileID: 2000000285}
   - component: {fileID: 2100000378}
   - component: {fileID: 2100000379}
+  - component: {fileID: 2100000933}
   m_Layer: 0
   m_Name: Pier_Sign
   m_TagString: Untagged
@@ -3229,6 +3232,7 @@ GameObject:
   - component: {fileID: 2000000294}
   - component: {fileID: 2100000247}
   - component: {fileID: 2100000248}
+  - component: {fileID: 2100000939}
   m_Layer: 0
   m_Name: Tree
   m_TagString: Untagged
@@ -3297,6 +3301,7 @@ GameObject:
   - component: {fileID: 2000000300}
   - component: {fileID: 2100000257}
   - component: {fileID: 2100000258}
+  - component: {fileID: 2100000926}
   m_Layer: 0
   m_Name: parasol_2
   m_TagString: Untagged
@@ -3331,6 +3336,7 @@ GameObject:
   - component: {fileID: 2000000303}
   - component: {fileID: 2100000262}
   - component: {fileID: 2100000263}
+  - component: {fileID: 2100000931}
   m_Layer: 0
   m_Name: chair_3
   m_TagString: Untagged
@@ -3365,6 +3371,7 @@ GameObject:
   - component: {fileID: 2000000306}
   - component: {fileID: 2100000267}
   - component: {fileID: 2100000268}
+  - component: {fileID: 2100000934}
   m_Layer: 0
   m_Name: bush_4
   m_TagString: Untagged
@@ -3399,6 +3406,7 @@ GameObject:
   - component: {fileID: 2000000309}
   - component: {fileID: 2100000272}
   - component: {fileID: 2100000273}
+  - component: {fileID: 2100000935}
   m_Layer: 0
   m_Name: bush_5
   m_TagString: Untagged
@@ -3433,6 +3441,7 @@ GameObject:
   - component: {fileID: 2000000312}
   - component: {fileID: 2100000277}
   - component: {fileID: 2100000278}
+  - component: {fileID: 2100000928}
   m_Layer: 0
   m_Name: lamp_6
   m_TagString: Untagged
@@ -3467,6 +3476,7 @@ GameObject:
   - component: {fileID: 2000000315}
   - component: {fileID: 2100000282}
   - component: {fileID: 2100000283}
+  - component: {fileID: 2100000922}
   m_Layer: 0
   m_Name: crates_7
   m_TagString: Untagged
@@ -3501,6 +3511,7 @@ GameObject:
   - component: {fileID: 2000000318}
   - component: {fileID: 2100000287}
   - component: {fileID: 2100000288}
+  - component: {fileID: 2100000920}
   m_Layer: 0
   m_Name: barrel_8
   m_TagString: Untagged
@@ -3535,6 +3546,7 @@ GameObject:
   - component: {fileID: 2000000321}
   - component: {fileID: 2100000292}
   - component: {fileID: 2100000293}
+  - component: {fileID: 2100000936}
   m_Layer: 0
   m_Name: bush_9
   m_TagString: Untagged
@@ -3569,6 +3581,7 @@ GameObject:
   - component: {fileID: 2000000324}
   - component: {fileID: 2100000297}
   - component: {fileID: 2100000298}
+  - component: {fileID: 2100000921}
   m_Layer: 0
   m_Name: barrel_10
   m_TagString: Untagged
@@ -3603,6 +3616,7 @@ GameObject:
   - component: {fileID: 2000000327}
   - component: {fileID: 2100000302}
   - component: {fileID: 2100000303}
+  - component: {fileID: 2100000929}
   m_Layer: 0
   m_Name: lamp_11
   m_TagString: Untagged
@@ -3637,6 +3651,7 @@ GameObject:
   - component: {fileID: 2000000330}
   - component: {fileID: 2100000307}
   - component: {fileID: 2100000308}
+  - component: {fileID: 2100000927}
   m_Layer: 0
   m_Name: parasol_12
   m_TagString: Untagged
@@ -3671,6 +3686,7 @@ GameObject:
   - component: {fileID: 2000000333}
   - component: {fileID: 2100000312}
   - component: {fileID: 2100000313}
+  - component: {fileID: 2100000932}
   m_Layer: 0
   m_Name: chair_13
   m_TagString: Untagged
@@ -3705,6 +3721,7 @@ GameObject:
   - component: {fileID: 2000000336}
   - component: {fileID: 2100000317}
   - component: {fileID: 2100000318}
+  - component: {fileID: 2100000937}
   m_Layer: 0
   m_Name: bush_14
   m_TagString: Untagged
@@ -3739,6 +3756,7 @@ GameObject:
   - component: {fileID: 2000000339}
   - component: {fileID: 2100000322}
   - component: {fileID: 2100000323}
+  - component: {fileID: 2100000938}
   m_Layer: 0
   m_Name: bush_15
   m_TagString: Untagged
@@ -3773,6 +3791,7 @@ GameObject:
   - component: {fileID: 2000000342}
   - component: {fileID: 2100000327}
   - component: {fileID: 2100000328}
+  - component: {fileID: 2100000930}
   m_Layer: 0
   m_Name: lamp_16
   m_TagString: Untagged
@@ -3807,6 +3826,7 @@ GameObject:
   - component: {fileID: 2000000345}
   - component: {fileID: 2100000332}
   - component: {fileID: 2100000333}
+  - component: {fileID: 2100000923}
   m_Layer: 0
   m_Name: crates_17
   m_TagString: Untagged
@@ -4122,6 +4142,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2000000368}
   - component: {fileID: 2000000369}
+  - component: {fileID: 2100000900}
   m_Layer: 0
   m_Name: Wall_Left
   m_TagString: Untagged
@@ -4175,7 +4196,7 @@ BoxCollider2D:
     serializedVersion: 2
     m_Bits: 4294967295
   m_IsTrigger: 0
-  m_UsedByEffector: 0
+  m_UsedByEffector: 1
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
@@ -4190,6 +4211,25 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 1, y: 10}
   m_EdgeRadius: 0
+--- !u!251 &2100000900
+PlatformEffector2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000367}
+  m_Enabled: 1
+  m_UseColliderMask: 1
+  m_ColliderMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RotationalOffset: 0
+  m_UseOneWay: 0
+  m_UseOneWayGrouping: 0
+  m_SurfaceArc: 180
+  m_UseSideFriction: 0
+  m_UseSideBounce: 0
+  m_SideArc: 1
 --- !u!1 &2000000370
 GameObject:
   m_ObjectHideFlags: 0
@@ -4200,6 +4240,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2000000371}
   - component: {fileID: 2000000372}
+  - component: {fileID: 2100000901}
   m_Layer: 0
   m_Name: Wall_Right
   m_TagString: Untagged
@@ -4253,7 +4294,7 @@ BoxCollider2D:
     serializedVersion: 2
     m_Bits: 4294967295
   m_IsTrigger: 0
-  m_UsedByEffector: 0
+  m_UsedByEffector: 1
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
@@ -4268,6 +4309,25 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 1, y: 10}
   m_EdgeRadius: 0
+--- !u!251 &2100000901
+PlatformEffector2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000370}
+  m_Enabled: 1
+  m_UseColliderMask: 1
+  m_ColliderMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RotationalOffset: 0
+  m_UseOneWay: 0
+  m_UseOneWayGrouping: 0
+  m_SurfaceArc: 180
+  m_UseSideFriction: 0
+  m_UseSideBounce: 0
+  m_SideArc: 1
 --- !u!33 &2100000004
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -12169,6 +12229,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.BuildingShade
   shadeMaterial: {fileID: 2100000, guid: 5d1f46146f0ae41ee1c8bdf85584d84f, type: 2}
+  flipPictures: 1
 --- !u!1 &2100000403
 GameObject:
   m_ObjectHideFlags: 0
@@ -12461,6 +12522,817 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: -255
+--- !u!1 &828031767
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 828031775}
+  - component: {fileID: 828031774}
+  - component: {fileID: 828031773}
+  - component: {fileID: 828031772}
+  - component: {fileID: 828031771}
+  - component: {fileID: 828031770}
+  - component: {fileID: 828031769}
+  - component: {fileID: 828031768}
+  - component: {fileID: 828031766}
+  m_Layer: 0
+  m_Name: LineWeight
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &828031775
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 47.6, y: 0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!212 &828031774
+SpriteRenderer:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 0
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 11
+  m_MaskInteraction: 0
+  m_Sprite: {fileID: 21300000, guid: b7efc66e0b15a2041a62b25807dff9cc, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_FlipX: 0
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 10.24, y: 15.36}
+  m_AdaptiveModeThreshold: 0.5
+  m_SpriteTileMode: 0
+  m_WasSpriteAssigned: 1
+  m_SpriteSortPoint: 0
+  m_BlendShapeWeights: []
+--- !u!58 &828031773
+CircleCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_Radius: 0.5
+--- !u!50 &828031772
+Rigidbody2D:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  m_BodyType: 1
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_GravityScale: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 0
+  m_SleepingMode: 1
+  m_CollisionDetection: 0
+  m_Constraints: 0
+--- !u!120 &828031771
+LineRenderer:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 0
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 9
+  m_MaskInteraction: 0
+  m_Positions:
+  - {x: 0, y: 0, z: 0}
+  - {x: 0, y: 0, z: 1}
+  m_Parameters:
+    serializedVersion: 3
+    widthMultiplier: 1
+    widthCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0.04
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 0.04
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    colorGradient:
+      serializedVersion: 2
+      key0: {r: 0.101960786, g: 0.101960786, b: 0.101960786, a: 1}
+      key1: {r: 0.101960786, g: 0.101960786, b: 0.101960786, a: 1}
+      key2: {r: 0, g: 0, b: 0, a: 0}
+      key3: {r: 0, g: 0, b: 0, a: 0}
+      key4: {r: 0, g: 0, b: 0, a: 0}
+      key5: {r: 0, g: 0, b: 0, a: 0}
+      key6: {r: 0, g: 0, b: 0, a: 0}
+      key7: {r: 0, g: 0, b: 0, a: 0}
+      ctime0: 0
+      ctime1: 65535
+      ctime2: 0
+      ctime3: 0
+      ctime4: 0
+      ctime5: 0
+      ctime6: 0
+      ctime7: 0
+      atime0: 0
+      atime1: 65535
+      atime2: 0
+      atime3: 0
+      atime4: 0
+      atime5: 0
+      atime6: 0
+      atime7: 0
+      m_Mode: 0
+      m_ColorSpace: -1
+      m_NumColorKeys: 2
+      m_NumAlphaKeys: 2
+    numCornerVertices: 2
+    numCapVertices: 0
+    alignment: 0
+    textureMode: 0
+    textureScale: {x: 1, y: 1}
+    shadowBias: 0.5
+    generateLightingData: 0
+  m_UseWorldSpace: 1
+  m_Loop: 0
+  m_ApplyActiveColorSpace: 1
+--- !u!114 &828031770
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8d55c96da09f40aaa3120b5c13cabbbe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Weapon.FishingLine
+  rodTip: {fileID: 1931802986}
+  ignoreColliders:
+  - {fileID: 1402705616}
+  collideWithPlayer: 0
+  showTrail: 1
+  trailTime: 0.15
+  trailWidth: 0.35
+  fishTrailRatio: 1
+  trailColor: {r: 1, g: 1, b: 1, a: 0.6}
+  trailMinSpeed: 12
+  faceMoveDirection: 1
+  faceMinSpeed: 3
+  faceSmoothTime: 0.05
+  faceMaxTurn: 1800
+  faceAngleOffset: 90
+  hangMaxTilt: 60
+  hangSmoothTime: 0.15
+  ropeLength: 2
+  minLength: 1
+  maxLength: 5
+  scrollStep: 0.5
+  reelSpeed: 10
+  segmentCount: 14
+  gravity: 30
+  attackMaxWeightSpeed: 65
+  swingDrag: 1.2
+  weight: 1
+  linePull: 400
+  plantOnLand: 1
+  dragFriction: 0.6
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  swingForce: 200
+  swingLag: 30
+  swingStartSpeed: 10
+  swingFullSpeed: 20
+  swingStartAngle: 25
+  swingFullAngle: 65
+  swingFadeTime: 0.12
+  burstWeightSpeed: 65
+  burstPush: 1500
+  burstTrailColor: {r: 1, g: 0.85, b: 0.2, a: 0.95}
+--- !u!114 &828031769
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f54fd950580747228cf9c7c8a1c3eac8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Weapon.WeightHitter
+  minHitSpeed: 14
+  fullHitSpeed: 65
+  launchSpeed: {x: 6, y: 18}
+  extraRadius: 0.2
+  bodyLengthRatio: 1
+  bodyWidthRatio: 1
+  showHitArea: 1
+  weapon: {fileID: 0}
+  baseDamage: 10
+  slowDamageMultiplier: 0.5
+  normalDamageSpeed: 30
+  fastDamageMultiplier: 2
+  topDamageSpeed: 85
+  longLineSpeedBonus: 1.6
+  dragMultiplier: 0.5
+--- !u!114 &828031768
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea52888aaf9740b79fc335157e813963, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Weapon.MaceSkillSlots
+  leftSkill: {fileID: 11400000, guid: 1f42a8ac504c41c89c0e79b7d2bd15c8, type: 2}
+  rightSkill: {fileID: 11400000, guid: 377b4d863cd64540bf1a89e1aa6b34de, type: 2}
+  swapList:
+  - {fileID: 11400000, guid: 1f42a8ac504c41c89c0e79b7d2bd15c8, type: 2}
+  - {fileID: 11400000, guid: 377b4d863cd64540bf1a89e1aa6b34de, type: 2}
+  - {fileID: 11400000, guid: 728788d846924713a1fa9c6ba7dc64a7, type: 2}
+  showLabel: 1
+--- !u!114 &828031766
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 828031767}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a1d3b678e0c43a593eca9813043a32e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Weapon.FishingCatch
+  emptyCanAttack: 0
+  releaseWithInteract: 0
+  losesFish: 0
+--- !u!114 &2100000920
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000317}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efea83df77365841020ddd14fe960628, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownBreakable
+  action: 
+  hitSize: {x: 0.9, y: 1}
+  hitGap: 0.2
+  hits: 2
+  returnTime: 6
+  pieces:
+  - {fileID: 21300000, guid: cc0740888f669befd4641dbd65fc2d3f, type: 3}
+  - {fileID: 21300000, guid: 608f47a4e90e473b97c74f2b0e9e85d9, type: 3}
+  - {fileID: 21300000, guid: d7d58a4f8da67fb0430a5efcb2ffb3ba, type: 3}
+  pieceMaterial: {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  pieceCount: 8
+  pieceJump: {x: 6, y: 11}
+--- !u!114 &2100000921
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efea83df77365841020ddd14fe960628, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownBreakable
+  action: 
+  hitSize: {x: 0.9, y: 1}
+  hitGap: 0.2
+  hits: 2
+  returnTime: 6
+  pieces:
+  - {fileID: 21300000, guid: cc0740888f669befd4641dbd65fc2d3f, type: 3}
+  - {fileID: 21300000, guid: 608f47a4e90e473b97c74f2b0e9e85d9, type: 3}
+  - {fileID: 21300000, guid: d7d58a4f8da67fb0430a5efcb2ffb3ba, type: 3}
+  pieceMaterial: {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  pieceCount: 8
+  pieceJump: {x: 6, y: 11}
+--- !u!114 &2100000922
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000314}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efea83df77365841020ddd14fe960628, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownBreakable
+  action: 
+  hitSize: {x: 0.9, y: 1}
+  hitGap: 0.2
+  hits: 3
+  returnTime: 6
+  pieces:
+  - {fileID: 21300000, guid: cc0740888f669befd4641dbd65fc2d3f, type: 3}
+  - {fileID: 21300000, guid: 608f47a4e90e473b97c74f2b0e9e85d9, type: 3}
+  - {fileID: 21300000, guid: d7d58a4f8da67fb0430a5efcb2ffb3ba, type: 3}
+  pieceMaterial: {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  pieceCount: 12
+  pieceJump: {x: 6, y: 11}
+--- !u!114 &2100000923
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efea83df77365841020ddd14fe960628, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownBreakable
+  action: 
+  hitSize: {x: 0.9, y: 1}
+  hitGap: 0.2
+  hits: 3
+  returnTime: 6
+  pieces:
+  - {fileID: 21300000, guid: cc0740888f669befd4641dbd65fc2d3f, type: 3}
+  - {fileID: 21300000, guid: 608f47a4e90e473b97c74f2b0e9e85d9, type: 3}
+  - {fileID: 21300000, guid: d7d58a4f8da67fb0430a5efcb2ffb3ba, type: 3}
+  pieceMaterial: {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  pieceCount: 12
+  pieceJump: {x: 6, y: 11}
+--- !u!114 &2100000924
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000278}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efea83df77365841020ddd14fe960628, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownBreakable
+  action: 
+  hitSize: {x: 0.9, y: 1}
+  hitGap: 0.2
+  hits: 3
+  returnTime: 6
+  pieces:
+  - {fileID: 21300000, guid: cc0740888f669befd4641dbd65fc2d3f, type: 3}
+  - {fileID: 21300000, guid: 608f47a4e90e473b97c74f2b0e9e85d9, type: 3}
+  - {fileID: 21300000, guid: d7d58a4f8da67fb0430a5efcb2ffb3ba, type: 3}
+  pieceMaterial: {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  pieceCount: 12
+  pieceJump: {x: 6, y: 11}
+--- !u!114 &2100000925
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000275}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: efea83df77365841020ddd14fe960628, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownBreakable
+  action: 
+  hitSize: {x: 0.9, y: 1}
+  hitGap: 0.2
+  hits: 2
+  returnTime: 6
+  pieces:
+  - {fileID: 21300000, guid: cc0740888f669befd4641dbd65fc2d3f, type: 3}
+  - {fileID: 21300000, guid: 608f47a4e90e473b97c74f2b0e9e85d9, type: 3}
+  - {fileID: 21300000, guid: d7d58a4f8da67fb0430a5efcb2ffb3ba, type: 3}
+  pieceMaterial: {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  pieceCount: 7
+  pieceJump: {x: 6, y: 11}
+--- !u!114 &2100000926
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000299}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: "\uD30C\uB77C\uC194 \uB3CC\uB9AC\uAE30"
+  hitSize: {x: 0.8, y: 1}
+  hitGap: 0.2
+  push: 5
+  stiffness: 120
+  damping: 3.5
+  spin: 900
+--- !u!114 &2100000927
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000329}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: "\uD30C\uB77C\uC194 \uB3CC\uB9AC\uAE30"
+  hitSize: {x: 0.8, y: 1}
+  hitGap: 0.2
+  push: 5
+  stiffness: 120
+  damping: 3.5
+  spin: 900
+--- !u!114 &2100000928
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000311}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 1}
+  hitGap: 0.2
+  push: 4
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000929
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 1}
+  hitGap: 0.2
+  push: 4
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000930
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000341}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 1}
+  hitGap: 0.2
+  push: 4
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000931
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000302}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 0.9}
+  hitGap: 0.2
+  push: 9
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000932
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000332}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 0.9}
+  hitGap: 0.2
+  push: 9
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000933
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000284}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 0.9}
+  hitGap: 0.2
+  push: 9
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000934
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000305}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 0.9}
+  hitGap: 0.2
+  push: 9
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000935
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000308}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 0.9}
+  hitGap: 0.2
+  push: 9
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000320}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 0.9}
+  hitGap: 0.2
+  push: 9
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000335}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 0.9}
+  hitGap: 0.2
+  push: 9
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000938
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000338}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e249dd02c66e44259e734c268d3f446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownWobble
+  action: 
+  hitSize: {x: 0.8, y: 0.9}
+  hitGap: 0.2
+  push: 9
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+--- !u!114 &2100000939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2000000293}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1db77f4b5d090e0289410a2d47b1a590, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Town.TownTree
+  action: "\uB098\uBB34 \uD754\uB4E4\uAE30"
+  hitSize: {x: 0.6, y: 1}
+  hitGap: 0.2
+  push: 3
+  stiffness: 120
+  damping: 3.5
+  spin: 0
+  fruit: {fileID: 21300000, guid: c7a55522c0747f100e11fdc8fc7559ef, type: 3}
+  fruitMaterial: {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
+  perShake: 2
+  dropGap: 0.6
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -12468,6 +13340,7 @@ SceneRoots:
   - {fileID: 519420032}
   - {fileID: 619394802}
   - {fileID: 1402705617}
+  - {fileID: 828031775}
   - {fileID: 2000000003}
   - {fileID: 2000000005}
   - {fileID: 2000000262}

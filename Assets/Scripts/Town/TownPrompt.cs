@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 장소 앞에 서면 플레이어 머리 위에 "[F] 서점 들어가기"를 띄운다. 마을 씬의 Town 오브젝트에 하나만 붙인다.
+    /// 장소나 물건 앞에 서면 플레이어 머리 위에 "[F] 서점 들어가기", "[F] 나무 흔들기"를 띄운다. 마을 씬의 Town 오브젝트에 하나만 붙인다.
     /// 플레이어가 F로 고를 대상과 같은 함수(PlayerCharacter.FindInteractTarget)로 찾는다. 이유: 안내에 나온 곳과 실제로 열리는 곳이 다르면 안 된다.
     /// 글과 판은 게임 화면 UI와 같은 부품(HudParts)으로 만들어 모양을 맞춘다.
     /// </summary>
@@ -61,7 +61,7 @@ namespace Fishwing.Town
         private void LateUpdate()
         {
             if (player == null || view == null) return;
-            var place = GamePause.IsPaused ? null : player.FindInteractTarget() as TownPlace; // 지금 F를 누르면 쓰일 장소
+            var place = GamePause.IsPaused ? null : player.FindInteractTarget() as ITownLabel; // 지금 F를 누르면 쓰일 장소나 물건
             box.gameObject.SetActive(place != null);
             if (place == null) return;
             text.text = place.Label;

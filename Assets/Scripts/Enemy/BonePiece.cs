@@ -5,7 +5,7 @@ namespace Fishwing.Enemy
 {
     /// <summary>
     /// 쓰러진 물고기가 남긴 뼈 조각 하나. 튀어 올랐다가 땅에 한 번 튕기고, 그다음에는 땅을 뚫고 아래로 빠져 화면 밖으로 사라진다.
-    /// BoneScatter가 만들고 Launch로 시작시킨다. 프리팹 없이 코드로 만들고, 조각마다 그림만 다르다.
+    /// BoneScatter가 만들고 Launch로 시작시킨다. 마을에서 부서진 물건의 조각(TownBreakable)도 같이 쓴다. 프리팹 없이 코드로 만들고, 조각마다 그림만 다르다.
     /// Rigidbody2D와 충돌체를 쓰지 않고 직접 움직인다. 이유: 이 프로젝트는 모두 Default 레이어라서, 충돌체가 있으면 플레이어가 뼈에 걸리고 찌와 물고기도 막힌다. 땅만 CircleCast로 찾으면 다른 것에 영향을 주지 않고, 튕긴 뒤 땅을 통과시키기도 쉽다.
     /// </summary>
     public class BonePiece : MonoBehaviour

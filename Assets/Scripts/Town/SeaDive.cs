@@ -1,6 +1,7 @@
 using Fishwing.CameraSystem;
 using Fishwing.Core;
 using Fishwing.UI;
+using Fishwing.Weapon;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -52,6 +53,7 @@ namespace Fishwing.Town
         #region Update - 매 프레임 내려가기
         /// <summary>
         /// 숫자 t를 1(지도)에서 0(전투)까지 줄이며 구름과 두 씬의 카메라를 움직인다. Unity가 매 프레임 호출한다(시간이 멈춰도 불린다).
+        /// 씬을 바꾸기 직전에 마을에서 들고 있던 물고기를 맡긴다(CarryAcross). 구름이 화면을 다 덮은 때라 손에서 사라지는 것이 보이지 않는다.
         /// 한 프레임의 시간을 0.05초까지만 세는 이유: 씬이 바뀌는 순간 멈칫한 시간까지 세면 구름이 한 번에 건너뛴다.
         /// </summary>
         private void Update()
@@ -64,6 +66,7 @@ namespace Fishwing.Town
                 t = Swap;
                 waiting = true;
                 GamePause.Request(this); // 마을 창이 사라지며 시간을 풀어도, 구름에 가려진 채 전투가 시작되지 않게
+                if (FishingCatch.Current != null) FishingCatch.Current.CarryAcross();
                 loading.allowSceneActivation = true;
             }
             clouds.Apply(t);

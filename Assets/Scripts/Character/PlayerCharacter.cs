@@ -16,7 +16,7 @@ namespace Fishwing.Character
     /// 플레이어 캐릭터의 공용 부모. 피아, 원양, 부부가 상속받는다.
     /// 지금까지 만든 이동(PlayerController2D), 휘두르기(PlayerArmAim), 피격(PlayerHurt)을 모든 캐릭터가 같이 쓰게 묶는다.
     /// 그 코드를 여기로 옮기지 않고 컴포넌트째 쓰는 이유: 맞춰 둔 조작감과 씬에 저장된 Inspector 값이 그대로 남는다.
-    /// 달리기는 스킬(RunSkill)이라 스킬 칸에 넣었을 때만, 그 칸의 키로 달린다(UpdateRun). 마을에서는 다른 스킬처럼 쓸 수 없다.
+    /// 달리기는 스킬(RunSkill)이라 스킬 칸에 넣었을 때만, 그 칸의 키로 달린다(UpdateRun). 마을에서도 전투와 똑같다.
     /// 캐릭터의 기본 스킬(PlayerData의 Start Skills)은 Awake가 스킬 칸(SkillLoadout)에 넣는다.
     /// SP(스테미나)도 여기서 관리한다. 달리기와 다른 스킬(MaceSkillSlots)이 쓰고, 안 쓴 지 spRegenDelay초가 지나면 다시 찬다.
     /// 체력이 0이 되면 조작을 멈추고 화면을 어둡게 한 뒤 게임오버 씬을 연다. 이번 판의 기록은 RunRecord에 적어 게임오버 화면(GameOverScreen)으로 넘긴다.
@@ -55,7 +55,7 @@ namespace Fishwing.Character
         private PlayerStats stats; // 캐릭터 데이터를 넣는 칸
         private PlayerHurt hurt; // 밀려남, 깜빡임, 무적 시간을 맡는 곳
         private PlayerInputReader input; // F 키 알림과 달리기를 넣은 칸의 키를 받는 곳
-        private MaceSkillSlots skills; // 전투에서 쓰는 스킬 칸. UseSkills가 넣는다. 마을에는 찌가 없어서 null이고, 그러면 달리지 못한다
+        private MaceSkillSlots skills; // 찌에 달린 스킬 칸. UseSkills가 넣는다. 찌가 없는 씬이면 null이고, 그러면 달리지 못한다
         private float sinceSpent; // SP를 마지막으로 쓴 뒤 지난 시간(초)
         private float sinceHurt; // 마지막으로 맞은 뒤 지난 시간(초). shieldDelay를 넘으면 보호막이 찬다
         private float deniedLeft; // SP 막대를 빨갛게 보일 남은 시간(초)
@@ -149,10 +149,10 @@ namespace Fishwing.Character
         protected override void OnHurt() => Heal(ItemBag.Bonus(ItemStat.HealOnHurt));
         #endregion
 
-        #region UseSkills - 전투의 스킬 칸 받기
+        #region UseSkills - 찌의 스킬 칸 받기
         /// <summary>
-        /// 달리기를 찾을 스킬 칸을 받는다. 전투 씬의 MaceSkillSlots.Start가 호출한다.
-        /// 씬 이름으로 마을인지 확인하지 않고 받는 쪽으로 만든 이유: 찌가 있는 씬에서만 스킬이 된다는 규칙 하나로 끝나서, 마을이나 실내 씬이 늘어도 고칠 것이 없다.
+        /// 달리기를 찾을 스킬 칸을 받는다. 찌의 MaceSkillSlots.Start가 호출한다.
+        /// 씬 이름을 확인하지 않고 받는 쪽으로 만든 이유: 찌가 있는 씬에서만 스킬이 된다는 규칙 하나로 끝나서, 실내 씬이 늘어도 고칠 것이 없다.
         /// </summary>
         public void UseSkills(MaceSkillSlots slots) => skills = slots;
         #endregion
@@ -176,7 +176,7 @@ namespace Fishwing.Character
 
         /// <summary>
         /// 네 칸 중 달리기(IsHeld인 스킬)가 들어 있고 그 칸의 키를 누르고 있으면 그 스킬을, 아니면 null을 돌려준다. UpdateRun이 매 프레임 호출한다.
-        /// 받은 스킬 칸이 없으면(마을) 늘 null이다. 마을에서는 스킬을 쓰지 않기로 했기 때문이다.
+        /// 받은 스킬 칸이 없으면(찌가 없는 씬) 늘 null이다.
         /// </summary>
         private MaceSkill HeldRunSkill()
         {
