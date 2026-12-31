@@ -251,7 +251,7 @@ namespace Fishwing.Town
             for (int i = 0; i < cardStars.Length; i++)
             {
                 cardStars[i].color = open && StageStars.Has(node.Stage.id, i) ? Color.white : NoStar;
-                cardMissions[i].text = open && i < node.Stage.missions.Length ? node.Stage.missions[i] : "???";
+                cardMissions[i].text = open && i < node.Stage.missions.Length ? node.Stage.missions[i].Text : "???";
             }
             cardState.text = open ? "" : "별을 " + (node.Stage.needStars - chart.TotalStars()) + "개 더 모으면 열려요";
             departButton.SetActive(open);

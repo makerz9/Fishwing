@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: 5003_ShieldDrop
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
   id: 5003
-  displayName: "\uc274\ub4dc\ubc29\uc6b8"
+  displayName: "\uC274\uB4DC\uBC29\uC6B8"
   icon: {fileID: 21300000, guid: 5a5987d7a1d34337b836fe0d51f4a354, type: 3}
   tier: 0
   stat: 7
   amount: 20
   price: 30
-  pickupText: "\uacf5\uaca9\ubc1b\uc9c0 \uc54a\uc73c\uba74 \uc784\uc2dc \ubc29\uc5b4\ub9c9\uc744 \uc5bb\uc2b5\ub2c8\ub2e4."
-  description: "3\ucd08 \ub3d9\uc548 \ud53c\ud574\ubc1b\uc9c0 \uc54a\uc744 \uc2dc \uc911\ucca9\ub2f9 +20\ub9cc\ud07c\uc758 \ubcf4\ud638\ub9c9\uc744 \uc0dd\uc131\ud569\ub2c8\ub2e4."
+  pickupText: "\uACF5\uACA9\uBC1B\uC9C0 \uC54A\uC73C\uBA74 \uC784\uC2DC \uBC29\uC5B4\uB9C9\uC744 \uC5BB\uC2B5\uB2C8\uB2E4."
+  description: "3\uCD08 \uB3D9\uC548 \uD53C\uD574\uBC1B\uC9C0 \uC54A\uC744 \uC2DC \uC911\uCCA9\uB2F9 +20\uB9CC\uD07C\uC758 \uBCF4\uD638\uB9C9\uC744 \uC0DD\uC131\uD569\uB2C8\uB2E4."
   flavorText: 

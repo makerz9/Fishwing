@@ -1,5 +1,6 @@
 using Fishwing.Character;
 using Fishwing.Data;
+using Fishwing.GameFlow;
 using Fishwing.Item;
 using Fishwing.Player;
 using Fishwing.UI;
@@ -158,6 +159,7 @@ namespace Fishwing.Weapon
             lastAttack = Attack;
             sinceRaise = 0f;
             SetCount(next);
+            RunRecord.AddCombo(Count); // 콤보 미션이 가장 높은 값을 읽는다
             float sp = next < buffCombo ? 0f : mixed ? spPerMix : spPerCombo; // 이번에 돌려받을 SP. 아직 buffCombo 전이면 0이다. 종류가 아니라 공격을 바꿨는지로 정해서, 공중에서 섞어도 손해가 없다
             if (character != null) character.RestoreSP(sp);
             if (hud != null) hud.Show(Count, KindNames[(int)kind], KindColors[(int)kind], BuffText(sp, airHits), Heat);

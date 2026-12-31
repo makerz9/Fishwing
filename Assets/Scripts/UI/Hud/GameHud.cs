@@ -13,7 +13,7 @@ namespace Fishwing.UI
     /// 콤보는 ComboHud, 메뉴 버튼과 메뉴 창은 PauseMenu가 따로 맡는다. 이유: 콤보 판은 요소를 튀기고, 메뉴는 클릭을 받아야 해서 하는 일이 다르다.
     /// 값은 각 기능(PlayerCharacter, Wallet, MaceSkillSlots, FishingCatch)에서 읽기만 한다. 그 스크립트들은 이 UI를 몰라도 된다.
     /// 플레이어(PlayerCharacter)가 시작할 때 Open으로 연다. 씬에 없으면 스스로 만들어진다. Inspector 값을 저장하려면 빈 오브젝트에 이 컴포넌트를 직접 붙인다.
-    /// 레벨과 EXP, 퀘스트는 아직 기능이 없어 빈 모습만 보여 준다. 기능이 생기면 SetExp, SetQuest로 넣는다. 지금 퀘스트 칸에는 시연용 키 안내(DemoKeys)가 임시로 들어간다.
+    /// 레벨과 EXP는 아직 기능이 없어 빈 모습만 보여 준다. 기능이 생기면 SetExp로 넣는다. 퀘스트 칸에는 전투 중에 미션 진행도(MissionTracker)가, 마을에서는 시연용 키 안내(DemoKeys)가 SetQuest로 들어간다.
     /// </summary>
     [RequireComponent(typeof(Canvas), typeof(CanvasScaler))]
     public class GameHud : MonoBehaviour
@@ -112,13 +112,13 @@ namespace Fishwing.UI
 
         #region BuildQuest - 퀘스트 (오른쪽 위)
         /// <summary>
-        /// 메뉴 버튼 아래에 퀘스트 판을 만든다. Awake가 호출한다. 퀘스트 기능이 생길 때까지는 없다고 적는다.
+        /// 메뉴 버튼 아래에 퀘스트 판을 만든다. Awake가 호출한다. 내용은 SetQuest로 받고, 받기 전에는 없다고 적는다.
         /// </summary>
         private void BuildQuest()
         {
-            HudPanel box = HudParts.NewPanel("Quest", transform, HudParts.TopRight, new Vector2(-134f, -256f), new Vector2(236f, 264f), HudParts.Back, 6f);
-            HudParts.NewText("Title", box.transform, HudParts.Middle, new Vector2(0f, 102f), new Vector2(204f, 36f), 28, "퀘스트").color = HudParts.Exp;
-            questText = HudParts.NewText("Body", box.transform, HudParts.Middle, new Vector2(0f, -18f), new Vector2(204f, 190f), 22, "", TextAnchor.UpperLeft);
+            HudPanel box = HudParts.NewPanel("Quest", transform, HudParts.TopRight, new Vector2(-134f, -289f), new Vector2(236f, 330f), HudParts.Back, 6f);
+            HudParts.NewText("Title", box.transform, HudParts.Middle, new Vector2(0f, 135f), new Vector2(204f, 36f), 28, "퀘스트").color = HudParts.Exp;
+            questText = HudParts.NewText("Body", box.transform, HudParts.Middle, new Vector2(0f, -18f), new Vector2(204f, 256f), 22, "", TextAnchor.UpperLeft);
             SetQuest(null);
         }
         #endregion
@@ -263,7 +263,7 @@ namespace Fishwing.UI
         }
         #endregion
 
-        #region SetExp / SetQuest - 아직 없는 기능의 자리
+        #region SetExp / SetQuest - 밖에서 넣는 값
         /// <summary>
         /// 레벨과 경험치를 보여 준다. 경험치 기능이 생기면 그쪽에서 호출한다. 지금은 BuildStatus가 레벨 1로 한 번 부른다.
         /// </summary>
@@ -274,7 +274,7 @@ namespace Fishwing.UI
         }
 
         /// <summary>
-        /// 퀘스트 내용을 적는다. null이면 없다고 적는다. 퀘스트 기능이 생기면 그쪽에서 호출한다.
+        /// 퀘스트 내용을 적는다. null이면 없다고 적는다. 전투의 미션(MissionTracker)과 시연용 안내(DemoKeys)가 호출한다.
         /// </summary>
         public void SetQuest(string body) => questText.text = string.IsNullOrEmpty(body) ? "진행 중인 퀘스트가 없어요" : body;
         #endregion

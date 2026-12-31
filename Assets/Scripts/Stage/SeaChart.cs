@@ -34,8 +34,8 @@ namespace Fishwing.Stages
             [Range(0f, 360f)] public float angle;
             [Tooltip("이 해역이 열리는 데 필요한 별. 모은 별의 합과 비교하고, 별은 줄어들지 않는다")]
             [Min(0)] public int needStars;
-            [Tooltip("별을 받는 조건. 차례대로 메인, 서브 1, 서브 2")]
-            public string[] missions = new string[StageStars.PerStage];
+            [Tooltip("별을 받는 조건. 차례대로 메인, 서브 1, 서브 2. 종류와 숫자를 바꾸면 전투의 판정도 같이 바뀐다")]
+            public StageMission[] missions = new StageMission[StageStars.PerStage]; // 지도(SeaMap)가 글을, 전투(MissionTracker)가 종류와 숫자를 읽는다
         }
 
         [SerializeField] private string title; // 해의 이름

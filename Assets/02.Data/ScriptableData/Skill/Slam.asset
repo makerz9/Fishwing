@@ -13,12 +13,21 @@ MonoBehaviour:
   m_Name: Slam
   m_EditorClassIdentifier: 
   id: 4000
-  displayName: "\ub0b4\ub824\ucc0d\uae30"
-  icon: {fileID: 21300000, guid: e92ffe034e1f4e4b98f0eb334df910be, type: 3}
-  description: "\ubc14\ub2e5\uc5d0 \ub0b4\ub824\uaf42\uc544 \uc8fc\ubcc0\uc5d0 \ub109\ubc31\uc744 \uc90d\ub2c8\ub2e4."
+  displayName: "\uB0B4\uB824\uCC0D\uAE30"
+  description: "\uBC14\uB2E5\uC5D0 \uB0B4\uB824\uAF42\uC544 \uC8FC\uBCC0\uC5D0 \uB109\uBC31\uC744 \uC90D\uB2C8\uB2E4."
   price: 20
   cooldown: 0.45
   spCost: 20
   hitPower: 1.6
   damageMultiplier: 100
+  icon: {fileID: 21300000, guid: e92ffe034e1f4e4b98f0eb334df910be, type: 3}
+  maxWeightSpeed: 85
+  weightForce: 3000
   trailColor: {r: 1, g: 0.45, b: 0.2, a: 0.95}
+  liftTime: 0.1
+  smashTime: 0.19
+  recoverTime: 0.18
+  liftAngle: 80
+  strikeDown: 140
+  shockRadius: 2.2
+  ropeDelay: 0.02

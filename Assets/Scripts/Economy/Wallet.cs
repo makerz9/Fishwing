@@ -82,7 +82,7 @@ namespace Fishwing.Economy
         {
             int before = Gold; // 받기 전에 보이던 골드
             SetMoney(money + Mathf.Max(0f, amount)); // 음수로 불러 돈이 줄어들지 않게
-            RunRecord.AddExtra("번 골드", Gold - before);
+            RunRecord.AddGold(Gold - before);
         }
         #endregion
 

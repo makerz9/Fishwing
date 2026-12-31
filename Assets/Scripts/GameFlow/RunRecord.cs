@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using Fishwing.Combat;
+using Fishwing.Data;
 using UnityEngine;
 
 namespace Fishwing.GameFlow
 {
     /// <summary>
     /// 이번 판의 기록(플레이 시간, 잡은 적, 준 데미지, 죽은 이유 등). 게임 씬에서 적고, 게임오버 씬(GameOverScreen)이 읽어서 보여 준다.
-    /// - 적는 곳: PlayerCharacter(시작, 받은 데미지, 죽음), EnemyBase(준 데미지, 잡은 적), FishingCatch(낚은 물고기)
+    /// - 적는 곳: PlayerCharacter(시작, 받은 데미지, 죽음), EnemyBase(준 데미지, 잡은 적), FishingCatch(낚은 물고기), FishSeller(판 물고기), Wallet(번 골드), ComboCounter(콤보)
+    /// - 미션(MissionTracker)도 여기의 숫자를 읽는다. 종류별 수(Killed, Hooked, Sold), 번 골드, 가장 높은 콤보, 물에 빠진 횟수다.
     /// - 재화처럼 새로 생기는 기록은 AddExtra("번 재화", 10)만 부르면 화면에 한 줄이 늘어난다. 화면 코드는 고치지 않아도 된다.
     /// static인 이유: 씬이 바뀌면 씬 안의 오브젝트는 모두 사라지지만 static 값은 남는다. 그래서 다음 씬으로 기록을 넘길 수 있다.
     /// </summary>
@@ -27,6 +29,38 @@ namespace Fishwing.GameFlow
             public float Amount; // 지금까지 더한 값
         }
 
+        /// <summary>물고기 번호(표의 3000번대)마다 몇 마리인지 세는 표. 표가 없는 물고기는 0번으로 센다</summary>
+        public class Tally
+        {
+            private readonly Dictionary<int, int> counts = new Dictionary<int, int>(); // 번호마다 센 수
+            private int total; // 모두 더한 수
+
+            /// <summary>한 마리 더한다. 아래의 기록 함수들이 호출한다</summary>
+            internal void Add(int id)
+            {
+                counts.TryGetValue(id, out int before); // 처음 세는 번호면 0이 나온다
+                counts[id] = before + 1;
+                total++;
+            }
+
+            /// <summary>모두 지운다. Begin이 호출한다</summary>
+            internal void Clear()
+            {
+                counts.Clear();
+                total = 0;
+            }
+
+            /// <summary>fish에 든 물고기들의 수를 더해 돌려준다. fish가 비어 있으면 모든 물고기의 수다. MissionTracker가 호출한다</summary>
+            public int Count(FishWeaponData[] fish)
+            {
+                if (fish == null || fish.Length == 0) return total;
+                int sum = 0; // 고른 물고기들의 합
+                foreach (FishWeaponData each in fish)
+                    if (each != null && counts.TryGetValue(each.Id, out int count)) sum += count;
+                return sum;
+            }
+        }
+
         private static readonly List<Kill> kills = new List<Kill>(); // 종류별로 잡은 적. 처음 잡은 순서대로
         private static readonly List<Extra> extras = new List<Extra>(); // 추가 기록. 처음 적은 순서대로
         private static float startTime; // 판을 시작한 때(게임 시간, 초)
@@ -38,6 +72,12 @@ namespace Fishwing.GameFlow
         public static float BestHit { get; private set; } // 가장 센 한 방
         public static float DamageTaken { get; private set; } // 받은 데미지의 합
         public static int FishCaught { get; private set; } // 낚은 물고기 수
+        public static Tally Killed { get; } = new Tally(); // 쓰러뜨린 물고기. kills와 따로 두는 이유: 저쪽은 화면에 보일 이름과 그림으로, 이쪽은 표 번호로 센다
+        public static Tally Hooked { get; } = new Tally(); // 낚은 물고기
+        public static Tally Sold { get; } = new Tally(); // C로 판 물고기
+        public static int GoldEarned { get; private set; } // 번 골드. 쓴 돈은 빼지 않는다
+        public static int BestCombo { get; private set; } // 가장 높았던 콤보
+        public static int Falls { get; private set; } // 물에 빠진 횟수
         public static DamageSource Killer { get; private set; } // 나를 죽인 공격
         public static float FinalDamage { get; private set; } // 그 공격의 데미지
 
@@ -56,7 +96,10 @@ namespace Fishwing.GameFlow
             kills.Clear();
             extras.Clear();
             DamageDealt = BestHit = DamageTaken = FinalDamage = 0f;
-            FishCaught = 0;
+            FishCaught = GoldEarned = BestCombo = Falls = 0;
+            Killed.Clear();
+            Hooked.Clear();
+            Sold.Clear();
             Killer = default;
             startTime = Time.time;
             IsRunning = true;
@@ -95,17 +138,42 @@ namespace Fishwing.GameFlow
             if (IsRunning) DamageTaken += amount;
         }
 
-        public static void AddCatch() // 물고기를 낚았을 때. FishingCatch.Fight가 힘겨루기에 이겼을 때 호출한다
+        public static void AddCatch(int id) // id는 물고기 표의 번호. 물고기를 낚았을 때. FishingCatch.Fight가 힘겨루기에 이겼을 때 호출한다
         {
-            if (IsRunning) FishCaught++;
+            if (!IsRunning) return;
+            FishCaught++;
+            Hooked.Add(id);
         }
 
-        public static void AddKill(string name, Sprite image) // 적이 쓰러졌을 때. EnemyBase.OnDied가 호출한다
+        public static void AddSale(int id) // 든 물고기를 팔았을 때. FishSeller.Sell이 호출한다
+        {
+            if (IsRunning) Sold.Add(id);
+        }
+
+        public static void AddGold(int amount) // 돈을 벌었을 때. Wallet.Earn이 호출한다. 게임오버 화면에도 "번 골드" 줄로 나온다
+        {
+            if (!IsRunning) return;
+            GoldEarned += amount;
+            AddExtra("번 골드", amount);
+        }
+
+        public static void AddCombo(int count) // 콤보가 올랐을 때. ComboCounter.Register가 호출한다
+        {
+            if (IsRunning) BestCombo = Mathf.Max(BestCombo, count);
+        }
+
+        public static void AddFall() // 물에 빠졌을 때. PlayerCharacter.OnFellOut이 호출한다
+        {
+            if (IsRunning) Falls++;
+        }
+
+        public static void AddKill(string name, Sprite image, int id) // id는 물고기 표의 번호. 적이 쓰러졌을 때. EnemyBase.OnDied가 호출한다
         {
             if (!IsRunning) return;
             Kill kill = kills.Find(k => k.Name == name); // 같은 종류를 이미 잡았으면 그 칸
             if (kill == null) kills.Add(kill = new Kill { Name = name, Image = image });
             kill.Count++;
+            Killed.Add(id);
         }
 
         public static void AddExtra(string label, float amount) // 위에 없는 기록. 같은 이름으로 여러 번 부르면 한 줄에 더해진다

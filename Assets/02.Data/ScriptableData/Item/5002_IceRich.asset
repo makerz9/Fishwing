@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: 5002_IceRich
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Data.ItemData
   id: 5002
-  displayName: "\uc5bc\ubd80\uc790"
+  displayName: "\uC5BC\uBD80\uC790"
   icon: {fileID: 21300000, guid: 35fe68b82edb4ca58bf4875e0603baa0, type: 3}
   tier: 0
   stat: 2
   amount: 3
   price: 30
-  pickupText: "\uc2a4\ud14c\ubbf8\ub098 \ud68c\ubcf5\uc18d\ub3c4\uac00 \uc99d\uac00\ud569\ub2c8\ub2e4."
-  description: "\uc2a4\ud14c\ubbf8\ub098 \ud68c\ubcf5\uc18d\ub3c4\uac00 \uc911\ucca9\ub2f9 \ucd08\ub2f9 +3\uc529 \uc99d\uac00\ud569\ub2c8\ub2e4."
+  pickupText: "\uC2A4\uD14C\uBBF8\uB098 \uD68C\uBCF5\uC18D\uB3C4\uAC00 \uC99D\uAC00\uD569\uB2C8\uB2E4."
+  description: "\uC2A4\uD14C\uBBF8\uB098 \uD68C\uBCF5\uC18D\uB3C4\uAC00 \uC911\uCCA9\uB2F9 \uCD08\uB2F9 +3\uC529 \uC99D\uAC00\uD569\uB2C8\uB2E4."
   flavorText: 
