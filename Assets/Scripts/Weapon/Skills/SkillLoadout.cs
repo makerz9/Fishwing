@@ -8,7 +8,7 @@ namespace Fishwing.Weapon
     /// - 적는 곳: 마을의 서점(BookShop)이 배운 스킬을, 출항 창(StageSelect)의 SkillBoard가 칸을 바꾼다.
     /// - 읽는 곳: 전투 씬의 MaceSkillSlots가 시작할 때 한 번 복사해 간다. 그래서 전투 중에는 바뀌지 않는다.
     /// static인 이유: 씬이 바뀌면 씬 안의 오브젝트는 모두 사라지지만 static 값은 남아서, 마을에서 고른 것을 전투로 넘길 수 있다(RunRecord와 같은 방식).
-    /// 게임을 끄면 처음으로 돌아간다. 저장 기능이 생기면 여기에 붙인다.
+    /// 저장하지 않으므로 게임을 끄거나 다시 시작하면(NewRun) 처음으로 돌아간다.
     /// </summary>
     public static class SkillLoadout
     {
@@ -20,13 +20,13 @@ namespace Fishwing.Weapon
         private static readonly List<MaceSkill> spare = new List<MaceSkill>(); // 배웠지만 칸에 넣지 않은 스킬. 얻은 순서대로 있고, 칸에서 뺀 스킬은 맨 뒤로 온다
         private static bool started; // 처음 스킬을 넣었는지. 다시 넣으면 플레이어가 고른 것이 지워진다
 
-        #region Reset - 플레이 시작할 때 비우기
+        #region Reset - 게임을 시작할 때 비우기
         /// <summary>
-        /// 플레이를 시작할 때 지난 플레이의 값을 지운다. Unity가 첫 씬을 읽기 전에 호출한다.
+        /// 플레이를 시작할 때 지난 플레이의 값을 지운다. Unity가 첫 씬을 읽기 전에, NewRun이 다시 시작할 때 호출한다.
         /// 이유: static 값은 에디터 설정에 따라 플레이를 멈췄다 다시 시작해도 남아 있을 수 있다(GamePause와 같은 이유).
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset()
+        public static void Reset()
         {
             learned.Clear();
             starters.Clear();

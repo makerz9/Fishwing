@@ -1,5 +1,6 @@
 using Fishwing.Character;
 using Fishwing.Core;
+using Fishwing.GameFlow;
 using Fishwing.Player;
 using Fishwing.Town;
 using Fishwing.Weapon;
@@ -145,17 +146,18 @@ namespace Fishwing.UI
 
         #region Restart - 다시 시작
         /// <summary>
-        /// 지금 씬을 처음부터 다시 연다. 다시 시작 버튼이 호출한다. 멈춘 시간은 씬이 닫힐 때 OnDisable이 푼다.
+        /// 모은 것을 모두 비우고(NewRun) 마을에서 처음부터 시작한다. 다시 시작 버튼이 호출한다. 멈춘 시간은 씬이 닫힐 때 OnDisable이 푼다.
+        /// 전투 중에 눌러도 마을을 여는 이유: 로그라이크라서 다시 시작은 그 전투가 아니라 게임 전체를 새로 하는 것이다.
         /// </summary>
-        private void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        private void Restart() => NewRun.Start(TownScene);
         #endregion
 
         #region GoToTitle - 타이틀로
         /// <summary>
-        /// 빌드 목록(Scenes In Build)의 맨 위 씬을 연다. 타이틀로 버튼이 호출한다. 멈춘 시간은 OnDisable이 푼다.
+        /// 모은 것을 모두 비우고(NewRun) 빌드 목록(Scenes In Build)의 맨 위 씬을 연다. 타이틀로 버튼이 호출한다. 멈춘 시간은 OnDisable이 푼다.
         /// 이름 대신 번호 0을 쓰는 이유: 타이틀 씬이 아직 없어서 지금은 맨 위의 마을이 열리고, 타이틀 씬을 만들어 맨 위에 두면 코드를 고치지 않아도 그 씬이 열린다.
         /// </summary>
-        private void GoToTitle() => SceneManager.LoadScene(0);
+        private void GoToTitle() => NewRun.Start(0);
         #endregion
 
         #region OnDisable - 정리

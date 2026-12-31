@@ -2,13 +2,12 @@ using System.Text;
 using Fishwing.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Fishwing.GameFlow
 {
     /// <summary>
-    /// 게임오버 화면. RunRecord에 적힌 이번 판의 기록(죽은 이유, 잡은 적, 플레이 시간 등)을 보여 주고, 버튼이나 R/Enter로 다시 시작하거나 마을로 돌아간다.
+    /// 게임오버 화면. RunRecord에 적힌 이번 판의 기록(죽은 이유, 잡은 적, 플레이 시간 등)을 보여 주고, 버튼이나 R/Enter로 게임을 처음부터 다시 시작한다. 로그라이크라서 모은 것을 가지고 마을로 돌아가는 버튼은 없다.
     /// GameOver 씬의 Canvas에 붙어 있다. 플레이어가 죽으면 PlayerCharacter가 이 씬을 연다.
     /// 글자와 그림의 자리, 크기, 색은 씬에서 바꾼다. 여기서는 내용만 채운다. 이유: 디자인을 바꿀 때 코드를 건드리지 않아도 된다.
     /// TextMeshPro 대신 기본 Text를 쓴 이유: TextMeshPro는 한글 폰트 에셋을 따로 만들어야 글자가 나오는데 아직 폰트를 정하지 않았다.
@@ -32,8 +31,6 @@ namespace Fishwing.GameFlow
 
         [Header("다시 시작")]
         [SerializeField] private Button restartButton; // 다시 시작 버튼
-        [Tooltip("이 씬만 따로 열어서 돌아갈 씬을 모를 때 여는 씬")]
-        [SerializeField] private string fallbackScene = "PlayerMovementTest"; // GameOver 씬만 바로 플레이해도 버튼이 동작하게
         [Tooltip("화면이 나타나는 시간(초). 이 동안은 다시 시작할 수 없다")]
         [SerializeField, Min(0f)] private float fadeTime = 0.6f; // 죽기 직전에 연타하던 클릭으로 화면을 보지도 못하고 넘어가지 않게
 
@@ -52,7 +49,6 @@ namespace Fishwing.GameFlow
             group.alpha = 0f;
             group.interactable = false;
             restartButton.onClick.AddListener(Restart);
-            AddTownButton();
             ShowCause();
             ShowStats();
             ShowKills();
@@ -158,31 +154,12 @@ namespace Fishwing.GameFlow
         }
         #endregion
 
-        #region AddTownButton - 마을로 버튼 만들기
-        /// <summary>
-        /// 다시 시작 버튼을 복사해 옆에 "마을로" 버튼을 놓는다. Start가 호출한다. 마을 씬이 빌드 목록에 없으면 만들지 않는다.
-        /// 복사하는 이유: 씬에서 다시 시작 버튼을 꾸미면 마을 버튼도 같은 모양이 된다. 두 버튼은 원래 자리에서 양쪽으로 비켜 선다.
-        /// </summary>
-        private void AddTownButton()
-        {
-            if (!Application.CanStreamedLevelBeLoaded(PauseMenu.TownScene)) return;
-            Button town = Instantiate(restartButton, restartButton.transform.parent); // 코드로 연결한 클릭은 복사되지 않아서 다시 시작이 함께 눌리지 않는다
-            town.name = "TownButton";
-            town.GetComponentInChildren<Text>().text = "마을로";
-            town.onClick.AddListener(() => SceneManager.LoadScene(PauseMenu.TownScene));
-            var restartPlace = (RectTransform)restartButton.transform; // 다시 시작 버튼의 자리
-            Vector2 aside = Vector2.right * (restartPlace.sizeDelta.x * 0.5f + 15f); // 가운데에서 비켜 설 거리
-            restartPlace.anchoredPosition -= aside;
-            ((RectTransform)town.transform).anchoredPosition += aside;
-        }
-        #endregion
-
         #region Restart - 다시 시작
         /// <summary>
-        /// 플레이하던 씬을 처음부터 다시 연다. 버튼을 누르거나 R/Enter를 누르면 호출된다.
-        /// 이유: 씬을 새로 열면 체력, 적, 무기가 모두 처음 상태로 돌아가서 하나씩 되돌리는 코드가 필요 없다. 기록은 새 플레이어가 RunRecord.Begin으로 지운다.
+        /// 모은 것을 모두 비우고(NewRun) 마을에서 처음부터 시작한다. 버튼을 누르거나 R/Enter를 누르면 호출된다. 일시정지 메뉴(PauseMenu)의 다시 시작과 같은 동작이다.
+        /// 이 화면의 기록은 새 플레이어가 RunRecord.Begin으로 지운다.
         /// </summary>
-        private void Restart() => SceneManager.LoadScene(string.IsNullOrEmpty(RunRecord.SceneName) ? fallbackScene : RunRecord.SceneName);
+        private void Restart() => NewRun.Start(PauseMenu.TownScene);
         #endregion
     }
 }

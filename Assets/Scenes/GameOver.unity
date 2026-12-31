@@ -382,7 +382,6 @@ MonoBehaviour:
   killTitle: {fileID: 1058}
   killSlot: {fileID: 1062}
   restartButton: {fileID: 1076}
-  fallbackScene: PlayerMovementTest
   fadeTime: 0.6
 --- !u!1 &1007
 GameObject:

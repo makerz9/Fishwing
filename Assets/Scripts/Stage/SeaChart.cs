@@ -69,7 +69,7 @@ namespace Fishwing.Stages
 
         /// <summary>
         /// 모은 별이 충분해 갈 수 있는 해역인지. SeaMap이 해역을 그리고 고를 때 확인한다.
-        /// 열렸다고 따로 저장하지 않는 이유: 별은 줄지 않아서 언제 계산해도 같고, 필요한 별 수를 에셋에서 바꾸면 바로 반영된다.
+        /// 열렸다고 따로 저장하지 않는 이유: 별은 한 게임 안에서 줄지 않아서 언제 계산해도 같고, 필요한 별 수를 에셋에서 바꾸면 바로 반영된다.
         /// </summary>
         public bool IsOpen(Stage stage) => TotalStars() >= stage.needStars;
         #endregion
