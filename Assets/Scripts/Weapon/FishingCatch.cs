@@ -332,7 +332,7 @@ namespace Fishwing.Weapon
             if (result == QteResult.Fail) Escape();
             else if (result == QteResult.Success)
             {
-                RunRecord.AddCatch(); // 게임오버 화면의 "낚은 물고기". Catch에 두면 상점에서 산 물고기(Take)까지 세어 버린다
+                RunRecord.AddCatch(fish.WeaponData != null ? fish.WeaponData.Id : 0); // 게임오버 화면의 "낚은 물고기"와 낚기 미션. Catch에 두면 상점에서 산 물고기(Take)까지 세어 버린다
                 Catch();
             }
         }

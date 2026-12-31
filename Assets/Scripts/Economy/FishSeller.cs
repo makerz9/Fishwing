@@ -1,6 +1,7 @@
 using Fishwing.Character;
 using Fishwing.Combat;
 using Fishwing.Data;
+using Fishwing.GameFlow;
 using Fishwing.Player;
 using Fishwing.UI;
 using Fishwing.Weapon;
@@ -129,6 +130,7 @@ namespace Fishwing.Economy
         {
             Stop();
             Vector2 place = fishing.HeldPosition; // 동전이 튈 자리. 놓기 전에 읽어야 물고기 몸 가운데다
+            RunRecord.AddSale(fishing.HeldData.Id); // 팔기 미션이 센다. 놓으면 표를 읽을 수 없어서 먼저 적는다
             fishing.Release();
             int before = player.Wallet.Gold; // 받기 전에 화면에 보이던 골드
             player.Wallet.Earn(price);

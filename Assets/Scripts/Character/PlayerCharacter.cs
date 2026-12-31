@@ -77,6 +77,7 @@ namespace Fishwing.Character
         protected override float HpRegen => Data != null ? Data.HpRegen : 0f;
         public float MaxShield => ItemBag.Bonus(ItemStat.Shield); // 보호막의 최대치. 아이템이 없으면 0이고, 있으면 GameHud가 체력 막대에 이어 붙인다
         public float Shield { get; private set; } // 지금 보호막. 체력보다 먼저 깎인다
+        public bool IsSafe { get; set; } // 켜면 맞아도, 물에 빠져도 다치지 않는다. 해역을 깬 뒤 화면이 뜰 때까지 MissionTracker가 켠다
         public float CurrentSP { get; private set; } // 지금 SP. TrySpendSP와 달리기로만 줄어든다
         public bool SpDenied => deniedLeft > 0f; // 방금 SP가 모자라 스킬이 나가지 않았는지. GameHud가 SP 막대를 빨갛게 할 때 읽는다
         public Sprite Portrait => Data != null ? Data.Portrait : null; // 초상화. 없으면 null이고 GameHud가 이름을 대신 보여 준다
@@ -248,6 +249,8 @@ namespace Fishwing.Character
         /// </summary>
         private void OnFellOut()
         {
+            if (IsSafe) return;
+            RunRecord.AddFall(); // 물에 안 빠지기 미션이 센다. 체력을 잃기 전에 적어야 이 피해로 쓰러져도 기록에 남는다
             if (LoseHP(MaxHP * fallDamageRatio, new DamageSource("바다", "물에 빠졌습니다", null, false))) hurt.ShowHurt();
         }
         #endregion
@@ -277,10 +280,10 @@ namespace Fishwing.Character
 
         #region TryReact - 맞는 반응
         /// <summary>
-        /// 밀려나고 깜빡인다. 무적 시간이면 false. CharacterBase.TakeDamage가 호출한다.
+        /// 밀려나고 깜빡인다. 무적 시간이거나 해역을 깬 뒤(IsSafe)면 false. CharacterBase.TakeDamage가 호출한다.
         /// 이유: 이미 있는 PlayerHurt에 맡겨야 무적 시간이 한 곳에서만 관리된다.
         /// </summary>
-        protected override bool TryReact(Vector2 knock) => hurt.TryHurt(knock);
+        protected override bool TryReact(Vector2 knock) => !IsSafe && hurt.TryHurt(knock);
         #endregion
 
         #region OnDied - 게임오버 시작

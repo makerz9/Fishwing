@@ -330,7 +330,7 @@ namespace Fishwing.Enemy
         /// </summary>
         protected override void OnDied()
         {
-            RunRecord.AddKill(DisplayName, Sprite != null ? Sprite.sprite : null); // 게임오버 화면의 "잡은 적"
+            RunRecord.AddKill(DisplayName, Sprite != null ? Sprite.sprite : null, data != null ? data.Id : 0); // 게임오버 화면의 "잡은 적"과 처치 미션
             if (playerWallet != null) playerWallet.EarnFromKill(data, transform.position); // 낚여서 무기가 된 물고기는 쓰러진 것이 아니라서 여기를 지나지 않는다
             phaseTime = 0f;
             Body.gravityScale = 0f;

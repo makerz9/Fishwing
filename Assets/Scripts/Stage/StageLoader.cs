@@ -1,12 +1,17 @@
 using Fishwing.CameraSystem;
+using Fishwing.Character;
 using Fishwing.Player;
+using Fishwing.UI;
+using Fishwing.Weapon;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Fishwing.Stages
 {
     /// <summary>
     /// 전투 씬에 맵을 불러온다. 부두의 스테이지 선택(StageSelect)이 고른 맵(Selected)을 만들고 플레이어와 카메라를 그 맵에 맞춘다.
     /// 전투 씬(PlayerMovementTest)의 StageLoader 오브젝트에 붙어 있다.
+    /// 맵을 불러오면 그 해역의 미션(MissionTracker)도 시작하고, 전투를 마치고 마을로 돌아가는 길(GoToTown)도 여기에 있다.
     /// 맵마다 씬을 따로 두지 않는 이유: 플레이어, 찌, 스폰매니저의 맞춰 둔 값이 씬마다 복사되면 하나를 고칠 때 모든 씬을 고쳐야 한다.
     /// 고른 맵이 없으면(전투 씬을 바로 플레이하면) Try Map을 쓰고, 그것도 비어 있으면 원래 있던 시험용 땅과 허수아비가 그대로 나온다.
     /// </summary>
@@ -67,6 +72,50 @@ namespace Fishwing.Stages
             if (map == null || player == null) return;
             player.SetSpawnPosition(map.PlayerStart);
             player.Respawn();
+            StartMissions();
+        }
+        #endregion
+
+        #region StartMissions / FindStage - 이 해역의 미션 시작
+        /// <summary>
+        /// 불러온 맵이 지도(SeaChart)의 어느 해역인지 찾아 미션을 시작한다. Start가 플레이어를 세운 뒤 호출한다. 지도에 없는 맵이면 미션 없이 싸운다.
+        /// </summary>
+        private void StartMissions()
+        {
+            var chart = Resources.Load<SeaChart>(SeaChart.First); // 첫물해. 미션이 적혀 있다
+            var character = player.GetComponent<PlayerCharacter>(); // 체력을 읽을 캐릭터. 캐릭터를 붙이지 않은 예전 씬이면 null
+            SeaChart.Stage stage = chart != null ? FindStage(chart) : null; // 지금 해역
+            if (stage != null && character != null) MissionTracker.Attach(gameObject, chart, stage, character);
+        }
+
+        /// <summary>
+        /// 고른 해역 번호로 찾고, 번호가 없으면(전투 씬을 바로 플레이) Try Map과 같은 맵을 쓰는 해역을 찾는다. StartMissions가 호출한다.
+        /// Try Map으로도 찾는 이유: 미션 숫자를 맞출 때마다 마을을 거치지 않아도 된다.
+        /// </summary>
+        private SeaChart.Stage FindStage(SeaChart chart)
+        {
+            foreach (SeaChart.Stage stage in chart.Stages)
+                if (StageId != 0 ? stage.id == StageId : stage.map == tryMap) return stage;
+            return null;
+        }
+        #endregion
+
+        #region GoToTown - 모은 것을 가지고 마을로
+        /// <summary>
+        /// 돈, 별, 물고기를 그대로 가지고 마을 씬을 연다. 열 수 없으면 false. 클리어 화면(StageClearScreen)과 시연용 3키(DemoKeys)가 호출한다.
+        /// NewRun.Start를 부르지 않는 이유: 그쪽은 씬을 열기 전에 돈, 별, 아이템, 스킬을 모두 비운다. 이 값들은 static이라 씬만 바꾸면 그대로 남는다.
+        /// 든 물고기와 쟁여둔 물고기는 씬 안의 오브젝트라서 따로 맡겨 가져간다(FishingCatch.CarryAcross). 체력은 처음 상태로 돌아간다. 멈춘 시간은 멈춘 화면들이 닫히며(OnDisable) 푼다.
+        /// </summary>
+        public static bool GoToTown()
+        {
+            if (!Application.CanStreamedLevelBeLoaded(PauseMenu.TownScene))
+            {
+                Debug.LogWarning($"'{PauseMenu.TownScene}' 씬이 빌드 목록에 없어 마을로 돌아갈 수 없습니다. File > Build Profiles의 Scene List에 넣어 주세요.");
+                return false;
+            }
+            if (FishingCatch.Current != null) FishingCatch.Current.CarryAcross();
+            SceneManager.LoadScene(PauseMenu.TownScene);
+            return true;
         }
         #endregion
     }
