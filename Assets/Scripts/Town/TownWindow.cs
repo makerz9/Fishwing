@@ -113,6 +113,20 @@ namespace Fishwing.Town
         }
         #endregion
 
+        #region ShowNewGold - 열린 창의 골드 새로 적기
+        /// <summary>
+        /// 창이 열려 있는데 밖에서 골드가 바뀌면 새로 적게 한다. before는 바뀌기 전 골드다. 시연용 키(DemoKeys)가 돈을 넣은 뒤 호출한다.
+        /// 창이 닫혀 있으면 아무 일도 하지 않는다. 이유: 열 때마다 OnOpened가 골드를 새로 적는다.
+        /// </summary>
+        public void ShowNewGold(int before)
+        {
+            if (window.activeSelf && !leaving) OnGoldChanged(before);
+        }
+
+        /// <summary>골드가 바뀌었을 때 할 일. 골드를 보여 주지 않는 창은 아무 일도 하지 않는다. 상점(ItemShop)과 서점(BookShop)이 바꿔 쓴다</summary>
+        protected virtual void OnGoldChanged(int before) { }
+        #endregion
+
         #region NextIndex - WASD로 옮겨 갈 자리 찾기
         /// <summary>
         /// 왼쪽 위부터 한 줄에 columns개씩 놓인 물건에서, from번의 (x, y) 방향에 있는 고를 수 있는 물건의 번호를 찾는다. 없으면 -1이다. ItemShop과 BookShop의 Move가 호출한다.

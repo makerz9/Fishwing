@@ -284,6 +284,18 @@ namespace Fishwing.Town
         }
         #endregion
 
+        #region OnGoldChanged - 창이 열린 채 골드가 바뀔 때
+        /// <summary>
+        /// 보고 있던 설명은 그대로 두고 골드 숫자와 살 수 있는지를 나타내는 글자색을 새로 적는다. TownWindow.ShowNewGold가 호출한다.
+        /// CountGold를 이어서 부르는 이유: 앞서 숫자가 세어지는 중이었으면 그것을 멈춰야 옛 숫자로 되돌아가지 않는다.
+        /// </summary>
+        protected override void OnGoldChanged(int before)
+        {
+            Refresh(nameText.text, aboutText.text);
+            BookShopMotion.CountGold(goldText, before, Visitor.Wallet.Gold);
+        }
+        #endregion
+
         #region Refresh - 글자 새로 넣기
         /// <summary>
         /// 설명 판의 글, 골드, 사기 버튼과 모든 카드의 개수, 가격표를 지금 상태로 다시 적는다. 열 때와 무언가 눌릴 때마다 호출된다.

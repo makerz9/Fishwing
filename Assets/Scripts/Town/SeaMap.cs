@@ -87,17 +87,19 @@ namespace Fishwing.Town
 
         #region OnEnable / OnDisable - 3D 바다 켜고 끄기
         /// <summary>
-        /// 지도와 3D 바다를 같이 켜고 끈다. StageSelect가 지도를 켜고 끌 때 Unity가 호출한다.
+        /// 지도와 3D 바다를 같이 켜고 끄고, 켜져 있는 동안만 별이 바뀌는 알림(StageStars.Changed)을 받는다. StageSelect가 지도를 켜고 끌 때 Unity가 호출한다.
         /// 이유: 켜 두면 지도를 보지 않는 동안에도 카메라가 계속 찍어서 마을이 느려진다. 만드는 중에는 world가 아직 없다.
         /// </summary>
         private void OnEnable()
         {
+            StageStars.Changed += OnStarsChanged;
             if (world != null) world.gameObject.SetActive(true);
         }
 
         /// <summary>지도가 꺼질 때 3D 바다도 끈다. 씬이 닫히는 중에는 world가 먼저 지워졌을 수 있다</summary>
         private void OnDisable()
         {
+            StageStars.Changed -= OnStarsChanged; // static 이벤트라 풀지 않으면 씬이 바뀐 뒤에도 지워진 지도가 불린다
             if (world != null) world.gameObject.SetActive(false);
         }
         #endregion
@@ -221,6 +223,15 @@ namespace Fishwing.Town
             }
             world.SetOpen(opened);
             Pick(farthest);
+        }
+
+        /// <summary>
+        /// 지도를 보는 중에 별이 바뀌면 새로 그린다. StageStars.Changed가 부른다.
+        /// 배가 가는 중이면 그리지 않는다. 이유: 이미 고른 해역으로 떠났으므로 고른 표시가 바뀌면 안 된다.
+        /// </summary>
+        private void OnStarsChanged()
+        {
+            if (!Sailing) Refresh();
         }
         #endregion
 

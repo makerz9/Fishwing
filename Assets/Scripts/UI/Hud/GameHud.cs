@@ -9,11 +9,11 @@ using DG.Tweening;
 namespace Fishwing.UI
 {
     /// <summary>
-    /// 플레이 화면의 UI 전체. 왼쪽 위 코인, 오른쪽 위 퀘스트, 왼쪽 아래 초상화와 HP/SP/EXP, 오른쪽 아래 스킬 네 칸과 무기를 만들고 매 프레임 값을 넣는다.
+    /// 플레이 화면의 UI 전체. 왼쪽 위 코인과 조작키, 오른쪽 위 퀘스트, 왼쪽 아래 초상화와 HP/SP/EXP, 오른쪽 아래 스킬 네 칸과 무기를 만들고 매 프레임 값을 넣는다.
     /// 콤보는 ComboHud, 메뉴 버튼과 메뉴 창은 PauseMenu가 따로 맡는다. 이유: 콤보 판은 요소를 튀기고, 메뉴는 클릭을 받아야 해서 하는 일이 다르다.
     /// 값은 각 기능(PlayerCharacter, Wallet, MaceSkillSlots, FishingCatch)에서 읽기만 한다. 그 스크립트들은 이 UI를 몰라도 된다.
     /// 플레이어(PlayerCharacter)가 시작할 때 Open으로 연다. 씬에 없으면 스스로 만들어진다. Inspector 값을 저장하려면 빈 오브젝트에 이 컴포넌트를 직접 붙인다.
-    /// 레벨과 EXP, 퀘스트는 아직 기능이 없어 빈 모습만 보여 준다. 기능이 생기면 SetExp, SetQuest로 넣는다.
+    /// 레벨과 EXP, 퀘스트는 아직 기능이 없어 빈 모습만 보여 준다. 기능이 생기면 SetExp, SetQuest로 넣는다. 지금 퀘스트 칸에는 시연용 키 안내(DemoKeys)가 임시로 들어간다.
     /// </summary>
     [RequireComponent(typeof(Canvas), typeof(CanvasScaler))]
     public class GameHud : MonoBehaviour
@@ -44,7 +44,7 @@ namespace Fishwing.UI
 
         #region Open - 화면 UI 열기
         /// <summary>
-        /// 씬에 있는 GameHud를 찾고, 없으면 새로 만들어 owner의 값을 보여 주게 한다. 메뉴(PauseMenu)도 같이 준비한다. PlayerCharacter.Awake가 호출한다.
+        /// 씬에 있는 GameHud를 찾고, 없으면 새로 만들어 owner의 값을 보여 주게 한다. 메뉴(PauseMenu)와 시연용 키(DemoKeys)도 같이 준비한다. PlayerCharacter.Awake가 호출한다.
         /// 먼저 찾는 이유: 씬에 직접 붙여 코인 그림을 넣어 두었으면 그것을 써야 한다.
         /// </summary>
         public static void Open(PlayerCharacter owner)
@@ -53,6 +53,7 @@ namespace Fishwing.UI
             if (hud == null) hud = new GameObject("GameHud").AddComponent<GameHud>();
             hud.player = owner;
             PauseMenu.Open(owner);
+            DemoKeys.Attach(hud, owner);
         }
         #endregion
 
@@ -64,6 +65,7 @@ namespace Fishwing.UI
         {
             HudParts.SetUpCanvas(gameObject, Sorting);
             BuildCoin();
+            BuildControls();
             BuildQuest();
             BuildStatus();
             BuildSkills();
@@ -90,6 +92,21 @@ namespace Fishwing.UI
             HudPanel coin = HudParts.NewPanel("CoinIcon", transform, HudParts.TopLeft, CoinPlace, size, HudParts.Exp, 28f);
             coinMark = coin.transform;
             HudParts.NewText("Letter", coin.transform, HudParts.Middle, Vector2.zero, size, 32, "G");
+        }
+        #endregion
+
+        #region BuildControls - 조작키 안내 (왼쪽 위)
+        /// <summary>
+        /// 코인 오른쪽에 조작키를 두 줄로 적는다. 윗줄은 움직임과 물고기, 아랫줄은 공격과 메뉴다. Awake가 호출한다. 키를 바꾸면(FishwingControls 에셋) 여기 글자도 고쳐야 한다.
+        /// 코인 아래가 아니라 오른쪽인 이유: 코인 아래에는 콤보(ComboHud)가 뜨고, 그 아래까지 내리면 싸우는 자리를 가린다.
+        /// 줄마다 글자를 따로 만드는 이유: 한 덩어리로 두면 화면에 맞춰 줄어들 때 줄이 아무 데서나 바뀐다.
+        /// </summary>
+        private void BuildControls()
+        {
+            HudPanel box = HudParts.NewPanel("Controls", transform, HudParts.TopLeft, new Vector2(938f, -52f), new Vector2(720f, 68f), HudParts.Back, 6f);
+            Vector2 line = new Vector2(692f, 30f); // 한 줄의 크기
+            HudParts.NewText("Move", box.transform, HudParts.Middle, new Vector2(0f, 15f), line, 22, "A/D 이동   Space 점프   F 상호작용   Tab 쟁여두기   C 꾹 판매", TextAnchor.MiddleLeft);
+            HudParts.NewText("Attack", box.transform, HudParts.Middle, new Vector2(0f, -15f), line, 22, "마우스 휘두르기   휠 줄 길이   좌클릭/우클릭/Shift/R 스킬   Esc 메뉴", TextAnchor.MiddleLeft);
         }
         #endregion
 
