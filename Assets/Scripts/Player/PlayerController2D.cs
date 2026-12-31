@@ -13,6 +13,7 @@ namespace Fishwing.Player
     /// - 발판에서 떨어진 뒤 coyoteTime(0.08초) 동안은 점프 가능.
     /// - 대쉬(Dash)는 지금 이동 속도에 비례해 짧게 도약한다. 대쉬 스킬(DashSkill)이 부른다.
     /// - 움직이는 배(BoatFloat) 위에서는 배의 속도(floorVelocity)를 더해 배에 실려 간다.
+    /// - 물에 빠지면(fallLimitY 아래) 시작 위치로 순간이동하지 않고 그 자리에서 튀어오른다(SplashUp). 체력을 깎는 것은 FellOut을 받은 PlayerCharacter가 한다.
     /// - 땅에 닿기 직전 jumpBufferTime 안에 누른 점프도 착지하면 바로 나간다.
     /// 물리는 FixedUpdate, 입력은 이벤트로 받고, Rigidbody2D 보간(Interpolate)으로 화면 떨림을 막는다.
     /// </summary>
@@ -47,8 +48,10 @@ namespace Fishwing.Player
         [SerializeField, Range(0f, 89f)] private float maxGroundAngle = 50f; // 이보다 가파른 면은 벽으로 보고 착지로 치지 않는다(도)
 
         [Header("낙사")]
-        [Tooltip("이 높이보다 아래로 떨어지면 시작 위치로 돌아간다")]
+        [Tooltip("이 높이보다 아래로 떨어지면 물에 빠진 것으로 보고 위로 튀어오른다")]
         [SerializeField] private float fallLimitY = -8f; // 물에 빠졌다고 볼 높이
+        [Tooltip("물에 빠졌을 때 튀어오르는 높이(유닛). 물에 빠진 자리(Fall Limit Y)부터 잰다")]
+        [SerializeField, Min(1f)] private float splashHeight = 9f; // 갑판은 약 4유닛 위에 있다. 넉넉히 넘어야 가장 느린 캐릭터도 맵 끝에서 배까지 갈 시간이 난다
 
         private Rigidbody2D rb; // 속도를 넣고 바닥을 검사할 물리 본체
         private Collider2D body; // 몸 충돌체. 발바닥 높이를 잴 때 쓴다
@@ -65,6 +68,7 @@ namespace Fishwing.Player
         private bool isJumping; // 키를 누른 채 올라가는 중인지 (약한 중력을 쓸지 결정)
         private float knockbackTimer; // 맞고 밀려나는 남은 시간(초). 이 동안은 좌우 입력과 점프를 받지 않는다
         private Vector2 floorVelocity; // 딛고 선 땅이 움직이는 속도(유닛/초). 배 위가 아니면 0
+        private bool splashing; // 물에서 튀어올라 아직 올라가는 중인지. 점프 키를 안 눌러도 끝까지 떠오르게 할 때 쓴다
         private bool dashing; // 대쉬 중인지. 끝나는 순간 속도를 평소 이동 속도로 되돌릴 때 쓴다
 
         private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
@@ -88,6 +92,7 @@ namespace Fishwing.Player
         public Vector2 Velocity => rb.linearVelocity; // 현재 속도를 밖에서 읽는 용도 (아직 쓰는 곳 없음)
 
         public event Action Jumped; // 점프한 순간 알림. 효과음/애니메이션 연결용 (아직 구독하는 곳 없음)
+        public event Action FellOut; // 물에 빠져 튀어오른 순간 알림. PlayerCharacter가 체력을 깎고, FishingCatch가 힘겨루기를 끝낸다
         public event Action Respawned; // 리스폰 알림. CameraFollow2D가 구독해 카메라를 바로 옮긴다
 
         #region Awake - 컴포넌트와 물리 설정 준비
@@ -144,7 +149,7 @@ namespace Fishwing.Player
         #region FixedUpdate - 이동/점프/중력 계산
         /// <summary>
         /// 이동, 점프, 중력을 계산해 Rigidbody2D 속도에 넣는다. Unity가 물리 틱마다 호출한다.
-        /// 입력은 PlayerInputReader(MoveX, JumpHeld)에서 읽고, 착지는 UpdateGrounded로 확인하며, 물에 빠지면 Respawn을 부른다.
+        /// 입력은 PlayerInputReader(MoveX, JumpHeld)에서 읽고, 착지는 UpdateGrounded로 확인하며, 물에 빠지면 SplashUp을 부른다.
         /// 이유: 물리는 일정한 간격으로 도는 FixedUpdate에서 처리해야 프레임 속도가 달라도 점프 높이와 이동 거리가 같다.
         /// 배 위에서는 배의 속도를 목표 속도와 점프 속도에 더한다. 이유: 더하지 않으면 배만 옆으로 빠져나가고, 배가 내려갈 때와 올라갈 때 점프 높이가 달라진다.
         /// 속도를 한 번에 바꾸지 않고 MoveTowards로 조금씩 바꿔 출발과 정지가 자연스럽다.
@@ -199,13 +204,31 @@ namespace Fishwing.Player
             else
             {
                 isJumping = false;
-                gravity = v.y > 0f && !knocked ? ReleaseGravity : FallGravity; // 밀려 뜰 때는 낙하 중력으로 해야 떠 보인다
+                if (v.y <= 0f) splashing = false; // 꼭대기를 지났다
+                gravity = v.y > 0f && !knocked && !splashing ? ReleaseGravity : FallGravity; // 밀려 뜨거나 물에서 튀어오를 때는 낙하 중력으로 해야 떠 보인다
             }
 
             v.y = Mathf.Max(v.y - gravity * dt, -maxFallSpeed);
             rb.linearVelocity = v;
 
-            if (rb.position.y < fallLimitY) Respawn();
+            if (rb.position.y < fallLimitY && v.y <= 0f) SplashUp(); // 이미 튀어오르는 중이면 다시 부르지 않는다
+        }
+        #endregion
+
+        #region SplashUp - 물에 빠지면 튀어오르기
+        /// <summary>
+        /// 물에 빠진 자리에서 splashHeight 높이까지 튀어오르고 FellOut을 알린다. fallLimitY 아래로 떨어지면 FixedUpdate가 호출한다.
+        /// 속도 공식 v = √(2 x 중력 x 높이). 이유: 속도를 직접 적으면 중력(fallGravityScale)을 바꿀 때마다 높이가 달라진다. 높이를 정하고 속도를 구하면 늘 같은 높이까지 오른다.
+        /// Knockback을 쓰지 않은 이유: Knockback은 잠깐 좌우 입력을 막는데, 여기서는 떠오르는 동안 배 쪽으로 움직일 수 있어야 한다.
+        /// 알림을 마지막에 보내는 이유: 체력이 0이 되어 Respawn이 불리면 그쪽이 정한 위치와 속도가 남아야 한다.
+        /// </summary>
+        private void SplashUp()
+        {
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, Mathf.Sqrt(2f * FallGravity * splashHeight));
+            splashing = true;
+            isJumping = false;
+            knockbackTimer = 0f; // 맞고 빠졌어도 바로 조작할 수 있게
+            FellOut?.Invoke();
         }
         #endregion
 
@@ -244,7 +267,7 @@ namespace Fishwing.Player
 
         #region Respawn - 시작 위치로 되돌리기
         /// <summary>
-        /// 시작 위치로 되돌리고 속도와 점프 상태를 초기화한다. fallLimitY 아래로 떨어지면 FixedUpdate가 호출한다.
+        /// 시작 위치로 되돌리고 속도와 점프 상태를 초기화한다. 맵을 불러온 StageLoader와, 게임오버 씬을 열 수 없을 때 PlayerCharacter가 호출한다. 물에 빠졌을 때는 SplashUp이 대신한다.
         /// 끝나면 Respawned 이벤트를 보내고, CameraFollow2D가 이를 받아 카메라를 바로 옮긴다.
         /// 이유: rb.position만 바꾸면 화면 위치(transform)는 다음 물리 틱에야 바뀌므로, 둘 다 옮겨 카메라가 옛 위치로 가지 않게 한다.
         /// </summary>
@@ -254,6 +277,7 @@ namespace Fishwing.Player
             transform.position = spawnPosition;
             rb.linearVelocity = Vector2.zero;
             isJumping = false;
+            splashing = false;
             knockbackTimer = 0f;
             dashing = false;
             coyoteTimer = 0f;
@@ -273,6 +297,7 @@ namespace Fishwing.Player
             knockbackTimer = time;
             dashing = false; // 대쉬하다 맞으면 밀려나는 쪽이 이긴다
             isJumping = false;
+            splashing = false; // 튀어오르다 맞거나 대쉬하면 새 속도를 따른다
             IsGrounded = false;
             coyoteTimer = 0f;
         }

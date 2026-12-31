@@ -162,7 +162,7 @@ namespace Fishwing.Weapon
             player = arm.GetComponent<PlayerController2D>();
             character = arm.GetComponent<PlayerCharacter>();
             cameraFollow = FindAnyObjectByType<CameraFollow2D>();
-            if (player != null) player.Respawned += OnRespawned;
+            if (player != null) player.FellOut += OnFellOut;
             if (traits != null) traits.Exploded += OnExploded;
             input.InteractPressed += OnInteract;
             input.StashPressed += SwapStored;
@@ -182,7 +182,7 @@ namespace Fishwing.Weapon
         /// </summary>
         private void OnDestroy()
         {
-            if (player != null) player.Respawned -= OnRespawned;
+            if (player != null) player.FellOut -= OnFellOut;
             if (traits != null) traits.Exploded -= OnExploded;
             if (hitter != null) hitter.Struck -= OnStruck;
             if (input != null)
@@ -541,11 +541,12 @@ namespace Fishwing.Weapon
         }
         #endregion
 
-        #region OnRespawned - 물에 빠지면 놓치기
+        #region OnFellOut - 물에 빠지면 놓치기
         /// <summary>
-        /// 힘겨루기 중에 플레이어가 리스폰하면 놓친 것으로 한다. PlayerController2D.Respawned에서 호출된다.
+        /// 힘겨루기 중에 플레이어가 물에 빠지면 놓친 것으로 한다. PlayerController2D.FellOut에서 호출된다.
+        /// 이유: 힘겨루기 동안에는 이동이 잠겨서, 풀어 주지 않으면 튀어올라도 배로 돌아갈 수 없다.
         /// </summary>
-        private void OnRespawned()
+        private void OnFellOut()
         {
             if (state == State.Fighting && fishBody != null) Escape();
         }

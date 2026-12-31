@@ -39,6 +39,10 @@ namespace Fishwing.Character
         [Tooltip("F 키로 상호작용할 수 있는 거리(유닛)")]
         [SerializeField, Min(0f)] private float interactRadius = 1.5f; // 바로 옆에 붙지 않아도 말을 걸 수 있게
 
+        [Header("물에 빠졌을 때")]
+        [Tooltip("잃는 체력. 최대 체력의 비율이다(0.2 = 20%)")]
+        [SerializeField, Range(0f, 1f)] private float fallDamageRatio = 0.2f; // 비율이라 체력이 다른 캐릭터도 똑같이 다섯 번 빠지면 쓰러진다
+
         [Header("쓰러졌을 때")]
         [Tooltip("쓰러지면 여는 씬 이름. 빌드 목록(Scenes In Build)에 들어 있어야 열린다")]
         [SerializeField] private string gameOverScene = "GameOver"; // 이번 판의 기록을 보여 주는 화면
@@ -236,20 +240,37 @@ namespace Fishwing.Character
         }
         #endregion
 
-        #region OnEnable - F 키 구독
+        #region OnFellOut - 물에 빠져 체력 잃기
         /// <summary>
-        /// 상호작용 입력을 받기 시작한다. PlayerInputReader.InteractPressed에 OnInteract를 연결한다.
+        /// 최대 체력의 fallDamageRatio만큼 잃고, 깜빡이며 잠깐 무적이 된다. PlayerController2D.FellOut에서 호출된다. 튀어오르는 움직임은 PlayerController2D가 이미 했다.
+        /// 이동 코드에서 직접 깎지 않고 이벤트로 받는 이유: 이동은 체력을 모르게 두어야 체력이 없는 곳에서도 그대로 쓸 수 있다.
+        /// DamageSource를 넘기는 이유: 이 피해로 쓰러지면 게임오버 화면의 죽은 이유에 나온다.
         /// </summary>
-        protected virtual void OnEnable() => input.InteractPressed += OnInteract;
+        private void OnFellOut()
+        {
+            if (LoseHP(MaxHP * fallDamageRatio, new DamageSource("바다", "물에 빠졌습니다", null, false))) hurt.ShowHurt();
+        }
         #endregion
 
-        #region OnDisable - F 키 구독 해제
+        #region OnEnable - 알림 구독
+        /// <summary>
+        /// 상호작용 입력을 받기 시작한다. PlayerInputReader.InteractPressed에 OnInteract를, 물에 빠진 알림(PlayerController2D.FellOut)에 OnFellOut을 연결한다.
+        /// </summary>
+        protected virtual void OnEnable()
+        {
+            input.InteractPressed += OnInteract;
+            Movement.FellOut += OnFellOut;
+        }
+        #endregion
+
+        #region OnDisable - 알림 구독 해제
         /// <summary>
         /// 꺼질 때 연결을 풀고 달리기를 멈춘다. 이유: OnEnable과 짝을 맞춰야 껐다 켤 때 한 번 눌러 두 번 실행되지 않는다.
         /// </summary>
         protected virtual void OnDisable()
         {
             input.InteractPressed -= OnInteract;
+            Movement.FellOut -= OnFellOut;
             Movement.Running = false; // 켜진 채 남으면 SP를 쓰지 않고 계속 달린다
         }
         #endregion
