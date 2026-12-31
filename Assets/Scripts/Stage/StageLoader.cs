@@ -18,7 +18,7 @@ namespace Fishwing.Stages
         [Tooltip("맵을 불러오면 끄는 시험용 오브젝트들(Level, Dummies)")]
         [SerializeField] private GameObject[] testObjects; // 새 맵의 땅과 겹치지 않게
 
-        public static StageMap Selected { get; set; } // 고른 맵의 프리팹. static이라 씬이 바뀌어도 남아서, 다시 시작해도 같은 맵이 열린다
+        public static StageMap Selected { get; set; } // 고른 맵의 프리팹. static이라 마을에서 고른 것이 전투 씬으로 넘어간다
         public static int StageId { get; set; } // 고른 해역의 번호. 전투에서 별을 적을 때(StageStars.Record) 쓴다. 지도를 거치지 않았으면 0
 
         private StageMap map; // 이 씬에 만든 맵. 불러오지 않았으면 null
@@ -26,11 +26,11 @@ namespace Fishwing.Stages
 
         #region ResetSelected - 지난 플레이의 선택 지우기
         /// <summary>
-        /// 고른 맵과 해역 번호를 지운다. 플레이를 시작할 때 Unity가 호출한다.
+        /// 고른 맵과 해역 번호를 지운다. 플레이를 시작할 때 Unity가, 다시 시작할 때 NewRun이 호출한다.
         /// 이유: 이 프로젝트는 플레이할 때 static 값을 지우지 않게 설정되어 있어서(Enter Play Mode Options), 지난번에 고른 맵이 남는다.
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetSelected()
+        public static void ResetSelected()
         {
             Selected = null;
             StageId = 0;

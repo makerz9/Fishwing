@@ -105,7 +105,7 @@ namespace Fishwing.Character
                 Debug.LogWarning($"{GetType().Name}(id {DataId})에 다른 캐릭터의 데이터가 들어 있습니다: {Data.DisplayName}(id {Data.Id})", this);
             if (Data != null) SkillLoadout.Begin(Data.StartSkills); // 이미 스킬이 정해졌으면(마을에서 고른 뒤 전투로 왔을 때) 바뀌지 않는다
             CurrentSP = MaxSP;
-            RunRecord.Begin(gameObject.scene.name, DisplayName);
+            RunRecord.Begin(DisplayName);
             Damaged += RunRecord.AddDamageTaken; // 자기 자신의 이벤트라 같이 사라지므로 연결을 풀지 않아도 된다
             base.Awake();
             GameHud.Open(this); // 씬에 UI를 넣지 않아도 화면 UI와 메뉴가 나오게
@@ -298,7 +298,7 @@ namespace Fishwing.Character
                 Movement.Respawn();
                 Revive();
                 CurrentSP = MaxSP;
-                RunRecord.Begin(gameObject.scene.name, DisplayName);
+                RunRecord.Begin(DisplayName);
                 return;
             }
             input.enabled = false;

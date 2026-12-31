@@ -33,7 +33,6 @@ namespace Fishwing.GameFlow
         private static float endTime; // 죽은 때(게임 시간, 초)
 
         public static bool IsRunning { get; private set; } // 판이 진행 중인지. 죽은 뒤에 생긴 일을 적지 않으려고
-        public static string SceneName { get; private set; } // 플레이하던 씬. 다시 시작할 때 이 씬을 연다. 아직 시작한 적이 없으면 null
         public static string CharacterName { get; private set; } // 플레이한 캐릭터 이름
         public static float DamageDealt { get; private set; } // 적에게 준 데미지의 합
         public static float BestHit { get; private set; } // 가장 센 한 방
@@ -51,9 +50,8 @@ namespace Fishwing.GameFlow
         /// 지난 기록을 모두 지우고 시간을 재기 시작한다. 게임 씬이 열릴 때 PlayerCharacter의 Awake가 호출한다.
         /// 이유: static 값은 씬을 다시 열어도 지워지지 않는다. 여기서 지우지 않으면 지난 판에 잡은 적이 다음 판에 더해진다.
         /// </summary>
-        public static void Begin(string sceneName, string characterName)
+        public static void Begin(string characterName)
         {
-            SceneName = sceneName;
             CharacterName = characterName;
             kills.Clear();
             extras.Clear();

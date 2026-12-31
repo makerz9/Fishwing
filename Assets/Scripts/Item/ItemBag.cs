@@ -10,7 +10,7 @@ namespace Fishwing.Item
     /// - 읽는 곳: PlayerCharacter(HP, SP, 공격력, 보호막, 회복, 피해 감소), PlayerController2D(이동 속도, 점프), PlayerArmAim(팔 힘), WeightHitter(치명타 확률, 충격파), ComboCounter(콤보 시간)가 Bonus를 더한다.
     /// - 보여 주는 곳: 일시정지 메뉴의 아이템 칸(ItemBoard)이 Owned를 읽는다.
     /// PlayerData(표의 값)에 직접 더하지 않는 이유: 에셋은 플레이 중에 바꾼 값이 에디터에 남아서, 플레이할 때마다 능력치가 계속 쌓인다.
-    /// static인 이유: 씬이 바뀌어도 값이 남아서 마을에서 산 것이 전투로 넘어간다(SkillLoadout과 같은 방식). 쓰러져도 남고, 게임을 끄면 사라진다. 저장 기능이 생기면 여기에 붙인다.
+    /// static인 이유: 씬이 바뀌어도 값이 남아서 마을에서 산 것이 전투로 넘어간다(SkillLoadout과 같은 방식). 저장하지 않으므로 게임을 끄거나 다시 시작하면(NewRun) 사라진다.
     /// </summary>
     public static class ItemBag
     {
@@ -18,13 +18,13 @@ namespace Fishwing.Item
         private static readonly List<ItemData> owned = new List<ItemData>(); // 가진 아이템의 종류를 얻은 순서대로. Dictionary는 순서를 약속하지 않아 따로 적는다
         private static readonly float[] bonuses = new float[System.Enum.GetValues(typeof(ItemStat)).Length]; // 능력치마다 오른 양의 합. 매 프레임 읽히므로 얻을 때 미리 더해 둔다
 
-        #region Reset - 플레이 시작할 때 비우기
+        #region Reset - 게임을 시작할 때 비우기
         /// <summary>
-        /// 플레이를 시작할 때 지난 플레이의 값을 지운다. Unity가 첫 씬을 읽기 전에 호출한다.
+        /// 플레이를 시작할 때 지난 플레이의 값을 지운다. Unity가 첫 씬을 읽기 전에, NewRun이 다시 시작할 때 호출한다.
         /// 이유: static 값은 에디터 설정에 따라 플레이를 멈췄다 다시 시작해도 남아 있을 수 있다(SkillLoadout과 같은 이유).
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset()
+        public static void Reset()
         {
             counts.Clear();
             owned.Clear();

@@ -11,7 +11,7 @@ namespace Fishwing.Economy
     /// - 버는 곳: 적(EnemyBase)이 쓰러질 때 EarnFromKill, C로 든 물고기를 팔 때(FishSeller) Earn.
     /// - 쓰는 곳: 서점(BookShop)이 스킬북을, 상점(ItemShop)이 아이템을 팔 때 TrySpend로 쓴다.
     /// 플레이어에 붙인다. 없으면 PlayerCharacter가 시작할 때 붙인다.
-    /// 골드는 씬이 바뀌어도 이어진다(carried). 전투에서 번 돈을 마을의 서점에서 쓰려는 것이고, 쓰러지거나 다시 시작해도 남는다. 게임을 끄면 처음 골드로 돌아간다.
+    /// 골드는 씬이 바뀌어도 이어진다(carried). 전투에서 번 돈을 마을의 서점에서 쓰려는 것이고, 저장하지 않으므로 게임을 껐다 켜거나 다시 시작하면(NewRun) 처음 골드로 돌아간다.
     /// </summary>
     [DisallowMultipleComponent] // 지갑이 둘이면 번 돈과 쓰는 돈이 따로 논다
     public class Wallet : MonoBehaviour
@@ -31,13 +31,13 @@ namespace Fishwing.Economy
 
         public int Gold => Mathf.FloorToInt(money + 0.001f); // 보여 주고 쓸 수 있는 골드(정수). 0.001은 소수 계산 오차로 1이 모자라 보이지 않게
 
-        #region Reset - 플레이 시작할 때 비우기
+        #region Reset - 게임을 시작할 때 비우기
         /// <summary>
-        /// 플레이를 시작할 때 지난 플레이의 골드를 지운다. Unity가 첫 씬을 읽기 전에 호출한다.
+        /// 플레이를 시작할 때 지난 플레이의 골드를 지운다. Unity가 첫 씬을 읽기 전에, NewRun이 다시 시작할 때 호출한다.
         /// 이유: static 값은 에디터 설정에 따라 플레이를 멈췄다 다시 시작해도 남아 있을 수 있다(GamePause와 같은 이유).
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetCarried() => carried = null;
+        public static void ResetCarried() => carried = null;
         #endregion
 
         #region Awake - 골드 이어받기
