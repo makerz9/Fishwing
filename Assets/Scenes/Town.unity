@@ -12916,7 +12916,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a1d3b678e0c43a593eca9813043a32e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fishwing.Weapon.FishingCatch
-  emptyCanAttack: 1
+  emptyCanAttack: 0
   releaseWithInteract: 0
   losesFish: 0
 --- !u!114 &2100000920

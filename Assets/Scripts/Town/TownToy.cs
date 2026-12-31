@@ -6,6 +6,7 @@ namespace Fishwing.Town
     /// <summary>
     /// 마을에서 때리거나 F로 건드릴 수 있는 물건의 공통 부분. 통과 상자(TownBreakable), 가로등과 파라솔(TownWobble), 나무(TownTree)가 상속한다.
     /// 물건은 플레이어보다 뒤쪽(z)에 있는 3D 모델이라 2D 충돌체를 바로 붙일 수 없다. 그래서 맞는 자리(TownHitArea)를 따로 만들어 화면에 보이는 곳에 겹쳐 둔다.
+    /// 때리기는 전투와 똑같이 물고기를 들었을 때만 된다. 빈 찌는 그냥 지나간다. 이유: 빈 찌로도 맞으면 걷다가 줄만 흔들려도 주변 물건이 계속 흔들려 정신없다. F는 빈 찌여도 된다.
     /// 순서: 찌가 맞는 자리를 때림(WeightHitter) > TownHitArea.TryHit > TryHit > 자식의 OnHit. F는 PlayerCharacter > TownHitArea.Interact > Use.
     /// </summary>
     [RequireComponent(typeof(MeshRenderer))]
