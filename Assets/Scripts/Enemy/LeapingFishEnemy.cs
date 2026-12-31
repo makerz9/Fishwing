@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Fishwing.Stages;
+using Fishwing.Weapon;
 using UnityEngine;
 
 namespace Fishwing.Enemy
@@ -7,6 +8,7 @@ namespace Fishwing.Enemy
     /// <summary>
     /// 물에서 튀어 올라 덮치는 물고기들의 공용 움직임. 물속을 배회하다가 때가 되면 조준하고, 높이 튀어 올라 위에서 플레이어를 덮친 뒤 그대로 물로 들어간다.
     /// 튀어 오른 동안 찌에 맞으면 떨어져서 땅 위에서 퍼덕이며 플레이어 쪽으로 튀어 다닌다. 물에 빠지면 다시 물속으로 돌아간다. 물속에서는 맞지 않는다.
+    /// 플레이어가 낚시(QTE) 중이면 이미 날아가는 물고기 말고는 모두 그 자리에 멈춘다(Holds). 이동이 막힌 동안 새로 덮치면 피할 수 없기 때문이다.
     /// 상속 순서: EnemyBase(체력, 맞기, 데미지, 낚이기) > LeapingFishEnemy(움직임) > MarlinEnemy, MackerelEnemy 등(번호와 이름).
     /// 이유: 지금은 표의 7종이 모두 같은 움직임을 쓴다. 한곳에 두어야 고칠 때 한 번만 고친다. 속도와 크기는 프리팹마다 다르게 정한다.
     /// 나중에 한 물고기만 다르게 움직이게 하려면 그 물고기가 EnemyBase를 바로 상속받아 Act를 새로 만들면 된다.
@@ -68,6 +70,7 @@ namespace Fishwing.Enemy
         private float stateTime; // 지금 상태가 된 뒤 지난 시간(초)
         private float cooldown; // 다음 도약까지 남은 시간(초)
         private float nextFlop; // 다음 퍼덕임까지 남은 시간(초)
+        private bool airborne; // 땅 상태에서 공중에 떠 있는지. 낚시 중에 멈출지 정할 때 쓴다
         private bool ignoringTerrain; // 지형을 뚫고 지나가는 중인지
         private Vector2 aimStart; // 조준을 시작한 자리
         private float swimTargetX; // 배회하며 지금 가는 x
@@ -101,9 +104,12 @@ namespace Fishwing.Enemy
         /// <summary>
         /// 지금 상태의 움직임을 계산하고, 물 밖이면 몸이 플레이어에 닿았는지 본다. EnemyBase가 자유로울 때 물리 틱마다 호출한다.
         /// 이유: 쓰러졌거나 낚인 동안에는 불리지 않아서, 여기서는 이 움직임만 생각하면 된다.
+        /// 낚시 때문에 멈춘 물속 물고기(Holds)는 아무것도 하지 않는다. 시간(stateTime, cooldown)도 흐르지 않으므로, 조준하던 물고기는 풀린 뒤 남은 만큼 더 떨다가 튀어오른다.
         /// </summary>
         protected override void Act(float dt)
         {
+            bool held = Holds; // 이번 틱에 낚시 때문에 멈춰 있는지
+            if (held && state != State.Ground) return;
             stateTime += dt;
             switch (state)
             {
@@ -112,8 +118,16 @@ namespace Fishwing.Enemy
                 case State.Leap: LeapStep(); break;
                 case State.Ground: GroundStep(dt); break;
             }
-            if (state == State.Leap || state == State.Ground) TouchPlayer(TouchKnock());
+            if (state == State.Leap || (state == State.Ground && !held)) TouchPlayer(TouchKnock());
         }
+        #endregion
+
+        #region Holds - 낚시 중에 멈추기
+        /// <summary>
+        /// 플레이어가 낚시 중이거나 막 끝나서(FishingCatch.HoldsLeaps) 이 물고기가 멈춰 있어야 하는지. Act와 GroundStep이 물리 틱마다 읽는다.
+        /// 이미 튀어오른 물고기와, 맞거나 퍼덕여서 공중에 뜬 물고기는 멈추지 않는다. 이유: 공중에 얼어붙으면 어색하고, 이미 시작된 공격은 그대로 맞는 것이 규칙이다.
+        /// </summary>
+        private bool Holds => state != State.Leap && !(state == State.Ground && airborne) && FishingCatch.Current != null && FishingCatch.Current.HoldsLeaps;
         #endregion
 
         #region TouchKnock - 들이받을 때 밀어내는 방향
@@ -269,11 +283,13 @@ namespace Fishwing.Enemy
 
             Vector2 floor = Vector2.zero; // 딛고 있는 땅(배)이 움직이는 속도
             bool grounded = !ignoringTerrain && OnGround(out floor) && Body.linearVelocity.y - floor.y <= 0.3f; // 배가 떠오르는 속도는 빼고 본다
+            airborne = !grounded;
             if (grounded)
             {
                 Land(); // 땅에 닿았으니 공중콤보가 끝난다
                 Body.linearVelocity = new Vector2(Mathf.MoveTowards(Body.linearVelocity.x, floor.x, 30f * dt), Body.linearVelocity.y); // 배 위에서 미끄러지지 않게
                 SetPose(0f);
+                if (Holds) return; // 낚시 중에는 땅에 가만히 있는다. 배를 따라 움직이는 것은 위에서 이미 했다
                 nextFlop -= dt;
                 if (nextFlop <= 0f) Flop();
             }
@@ -308,6 +324,7 @@ namespace Fishwing.Enemy
         {
             state = next;
             stateTime = 0f;
+            airborne = true; // 땅 상태는 늘 공중에서 맞아 떨어지며 시작한다. 땅에 닿으면 GroundStep이 끈다
             bool underwater = next == State.Swim || next == State.Aim;
             Body.bodyType = underwater ? RigidbodyType2D.Kinematic : RigidbodyType2D.Dynamic;
             if (underwater) Body.linearVelocity = Vector2.zero;

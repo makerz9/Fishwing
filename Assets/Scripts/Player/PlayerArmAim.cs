@@ -207,19 +207,30 @@ namespace Fishwing.Player
         /// <summary>
         /// 마우스가 화면에서 움직인 속도(유닛/초)를 잰다. LateUpdate가 호출하고 TurnArm이 낚싯대 끝 최고 속도로 쓴다.
         /// 이유: 걷거나 카메라가 움직인 것은 휘두르기가 아니므로, 월드 좌표가 아니라 화면 픽셀 이동량을 유닛으로 바꿔 쓴다.
+        /// 1픽셀이 몇 유닛인지는 HalfHeight로 구한다.
         /// 프레임이 마우스 신호보다 잦으면 한 프레임에 몰려 들어온 이동이 몇 배 빠르게 보이므로 짧게 평균 낸다.
         /// </summary>
         private void UpdateMouseSpeed(Vector2 screen, float dt)
         {
             float speed = 0f; // 이번 프레임 마우스 속도
             if (hasLastMouse && Screen.height > 0)
-                speed = (screen - lastMouseScreen).magnitude * (2f * aimCamera.orthographicSize / Screen.height) / dt;
+                speed = (screen - lastMouseScreen).magnitude * (2f * HalfHeight / Screen.height) / dt;
             lastMouseScreen = screen;
             hasLastMouse = true;
             smoothMouseSpeed = Mathf.Lerp(speed, smoothMouseSpeed, Mathf.Exp(-dt / MouseSmoothTime));
             float decay = swingMemory > 0f ? Mathf.Exp(-dt / swingMemory) : 0f;
             recentMouseSpeed = Mathf.Max(smoothMouseSpeed, recentMouseSpeed * decay);
         }
+        #endregion
+
+        #region HalfHeight - 화면 절반 높이
+        /// <summary>
+        /// 팔이 있는 깊이에서 화면에 보이는 높이의 절반(유닛). UpdateMouseSpeed가 픽셀을 유닛으로 바꿀 때 읽는다.
+        /// 원근 카메라(마을)는 orthographicSize가 화면과 상관없는 값이라 거리와 시야각으로 구한다(CameraFollow2D.HalfHeight와 같은 계산). 그래야 마을에서도 같은 손놀림이 같은 빠르기로 나온다.
+        /// </summary>
+        private float HalfHeight => aimCamera.orthographic
+            ? aimCamera.orthographicSize
+            : Mathf.Abs(armPivot.position.z - aimCamera.transform.position.z) * Mathf.Tan(aimCamera.fieldOfView * 0.5f * Mathf.Deg2Rad);
         #endregion
 
         #region TurnArm - 팔 돌리기

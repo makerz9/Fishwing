@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Fishwing.GameFlow
 {
     /// <summary>
-    /// 게임오버 화면. RunRecord에 적힌 이번 판의 기록(죽은 이유, 잡은 적, 플레이 시간 등)을 보여 주고, 버튼이나 R/Enter로 게임을 처음부터 다시 시작한다. 로그라이크라서 모은 것을 가지고 마을로 돌아가는 버튼은 없다.
+    /// 게임오버 화면. RunRecord에 적힌 이번 판의 기록(죽은 이유, 잡은 적, 플레이 시간 등)을 보여 주고, 버튼이나 R/Enter로 게임을 처음부터 다시 시작한다. 로그라이크라서 모은 것을 가지고 마을로 돌아가는 버튼은 없다. 산 스킬이 있으면 그중 하나를 골라 가져간다(KeepSkillPanel).
     /// GameOver 씬의 Canvas에 붙어 있다. 플레이어가 죽으면 PlayerCharacter가 이 씬을 연다.
     /// 글자와 그림의 자리, 크기, 색은 씬에서 바꾼다. 여기서는 내용만 채운다. 이유: 디자인을 바꿀 때 코드를 건드리지 않아도 된다.
     /// TextMeshPro 대신 기본 Text를 쓴 이유: TextMeshPro는 한글 폰트 에셋을 따로 만들어야 글자가 나오는데 아직 폰트를 정하지 않았다.
@@ -36,6 +36,7 @@ namespace Fishwing.GameFlow
 
         private readonly StringBuilder labels = new StringBuilder(); // 줄 이름을 이어 붙이는 곳. 다 모이면 statLabels에 넣는다
         private readonly StringBuilder values = new StringBuilder(); // 값을 이어 붙이는 곳. 다 모이면 statValues에 넣는다
+        private KeepSkillPanel keepPanel; // 가져갈 스킬을 고르는 판. 산 스킬이 없으면 null
         private CanvasGroup group; // 화면 전체의 투명도와 버튼 잠금을 한 번에 바꾸는 곳
 
         #region Start - 화면 채우기
@@ -52,6 +53,7 @@ namespace Fishwing.GameFlow
             ShowCause();
             ShowStats();
             ShowKills();
+            keepPanel = KeepSkillPanel.Create(transform);
         }
         #endregion
 
@@ -156,10 +158,10 @@ namespace Fishwing.GameFlow
 
         #region Restart - 다시 시작
         /// <summary>
-        /// 모은 것을 모두 비우고(NewRun) 마을에서 처음부터 시작한다. 버튼을 누르거나 R/Enter를 누르면 호출된다. 일시정지 메뉴(PauseMenu)의 다시 시작과 같은 동작이다.
+        /// 모은 것을 모두 비우고(NewRun) 마을에서 처음부터 시작한다. 고른 스킬 하나만 가져간다. 버튼을 누르거나 R/Enter를 누르면 호출된다. 일시정지 메뉴(PauseMenu)의 다시 시작은 스킬도 가져가지 않는다.
         /// 이 화면의 기록은 새 플레이어가 RunRecord.Begin으로 지운다.
         /// </summary>
-        private void Restart() => NewRun.Start(PauseMenu.TownScene);
+        private void Restart() => NewRun.Start(PauseMenu.TownScene, keepPanel != null ? keepPanel.Chosen : null);
         #endregion
     }
 }

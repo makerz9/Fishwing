@@ -5,6 +5,15 @@ using UnityEngine.Serialization;
 namespace Fishwing.Town
 {
     /// <summary>
+    /// F 안내에 보여 줄 글을 가진 것. 장소(TownPlace)와 건드릴 수 있는 물건(TownHitArea)이 붙인다.
+    /// 나눈 이유: TownPrompt는 글만 있으면 되고, 그것이 장소인지 물건인지 몰라도 된다.
+    /// </summary>
+    public interface ITownLabel
+    {
+        string Label { get; } // 머리 위에 띄울 글. TownPrompt가 매 프레임 읽는다
+    }
+
+    /// <summary>
     /// 마을에서 F로 들어가거나 쓰는 장소(서점, 상점, 숙소, 부두). 문 앞에 놓은 트리거 충돌체와 같이 붙인다.
     /// - 찾기: PlayerCharacter.FindInteractTarget이 가까운 장소를 찾고, F를 누르면 Interact를 부른다.
     /// - 안내: TownPrompt가 Label을 읽어 플레이어 머리 위에 띄운다.
@@ -12,7 +21,7 @@ namespace Fishwing.Town
     /// 장소마다 스크립트를 따로 만들지 않은 이유: 장소끼리는 이름과 여는 창만 다르다. 기능은 창(TownWindow의 자식)이 갖는다.
     /// </summary>
     [RequireComponent(typeof(Collider2D))]
-    public class TownPlace : MonoBehaviour, IInteractable
+    public class TownPlace : MonoBehaviour, IInteractable, ITownLabel
     {
         [Tooltip("F 옆에 보여 줄 글")]
         [SerializeField] private string action = "들어가기"; // 장소마다 다르게 적는다("서점 들어가기", "출항하기")

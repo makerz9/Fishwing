@@ -23,6 +23,8 @@ namespace Fishwing.Weapon
     /// - 쟁여두기(SwapStored): Tab을 누르면 든 칸과 쟁여둔 칸(한 마리)을 맞바꾼다. 한 칸이나 두 칸이 비어 있어도 바뀐다. 쟁여둔 물고기는 꺼 둔 채로 남은 내구도를 그대로 지킨다.
     /// - 첫 획득 화면: 낚으면 Caught로 알리고, FirstCatchReveal이 듣고 처음 얻은 생선을 크게 보여 준다.
     /// - 상점(Shop): 산 물고기는 Take로 바로 붙이고, Repair로 고치고, Release로 판다.
+    /// - 다른 물고기 멈추기(HoldsLeaps): 힘겨루기 동안과 끝난 뒤 leapDelay초 동안 LeapingFishEnemy가 이 값을 읽고 새로 튀어오르지 않는다.
+    /// - 씬 옮기기(CarryAcross): 마을과 전투를 오갈 때 든 물고기와 쟁여둔 물고기를 CarriedFish에 맡기고, 새 씬의 Start가 돌려받는다(TakeCarried).
     /// - 판매(FishSeller): C를 꾹 누르면 든 물고기의 값(HeldData, Durability)으로 가격을 정하고 Release로 없앤다.
     /// 찌(FishingLine)와 같은 오브젝트에 붙인다. 없으면 FishingLine이 시작할 때 붙인다.
     /// </summary>
@@ -56,6 +58,8 @@ namespace Fishwing.Weapon
         [SerializeField] private float tugDistance = 0.35f; // 누를 때마다 당겨지는 게 보이게
         [Tooltip("팽팽한 줄이 떨리는 폭(유닛). 질 것 같을수록 세게 떤다")]
         [SerializeField] private float lineShake = 0.12f;
+        [Tooltip("힘겨루기가 끝난 뒤 다른 물고기들이 다시 움직이고 튀어오를 때까지 시간(초)")]
+        [SerializeField, Min(0f)] private float leapDelay = 0.5f; // 줌이 풀리고 이동 잠금이 풀리자마자 맞으면 피할 수 없다
 
         [Header("잡은 뒤")]
         [Tooltip("켜면 물고기를 든 동안 찌(네모) 그림을 숨긴다")]
@@ -70,6 +74,8 @@ namespace Fishwing.Weapon
         [SerializeField, Range(0f, 1f)] private float wearRatio = 0.02f; // hp가 아주 큰 물고기도 끝없이 쓰지는 못하게
         [Tooltip("한 번 때릴 때 닳는 내구도 중 고정으로 닳는 부분. 위의 비율에 더한다. 둘 다 0이면 닳지 않는다")]
         [SerializeField, Min(0f)] private float wearFlat = 5f; // 비율만 있으면 모든 물고기의 횟수가 같아진다. 고정값이 있어야 hp가 큰 물고기를 더 오래 쓴다
+        [Tooltip("켜면 때릴 때마다 닳고, 복어는 터지면 사라진다. 마을에서는 끈다")]
+        [SerializeField] private bool losesFish = true; // 마을에서 통을 부수며 놀다가 전투에 가져갈 물고기를 잃지 않게
         [SerializeField] private Color breakColor = new Color(1f, 0.4f, 0.3f); // 부서질 때 터지는 색
 
         private const float TugReturn = 5f; // 끌려온 물고기가 제자리로 돌아가는 빠르기(1/초)
@@ -106,7 +112,11 @@ namespace Fishwing.Weapon
         private float tug; // 끌려온 정도(0~1). 누르면 1이 되고 줄어든다
         private Object escaped; // 방금 놓친 물고기
         private float rehookLeft; // 그 물고기를 다시 낚을 수 있을 때까지 남은 시간(초)
+        private float leapsHeldUntil; // 힘겨루기가 끝난 뒤 이 시각(게임 시간, 초)까지 다른 물고기를 멈춰 둔다
         private Vector2 lastPosition; // 지난 프레임 찌 위치. 빠른 찌가 물고기를 건너뛰지 않게 길을 훑는다
+
+        public static FishingCatch Current { get; private set; } // 지금 씬의 낚시. 적과 씬을 바꾸는 쪽이 플레이어를 몰라도 읽을 수 있게 static으로 둔다(StageMap.Current와 같은 방식)
+        public bool HoldsLeaps => IsFighting || Time.time < leapsHeldUntil; // 다른 물고기가 새로 튀어오르면 안 되는지. LeapingFishEnemy가 읽는다
 
         public bool HasFish => state == State.Holding; // 물고기를 들고 있는지
         public bool IsFighting => state == State.Fighting; // 힘겨루기 중인지
@@ -145,10 +155,22 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region OnEnable / OnDisable - 지금 씬의 낚시로 알리기
+        /// <summary>
+        /// 켜지면 Current에 자신을 넣고, 꺼지면 비운다. Unity가 호출한다.
+        /// 비울 때 자신인지 확인하는 이유: 씬이 바뀔 때 새 씬의 것이 먼저 켜질 수 있는데, 그때 옛것이 새것을 지우면 안 된다.
+        /// </summary>
+        private void OnEnable() => Current = this;
+        private void OnDisable()
+        {
+            if (Current == this) Current = null;
+        }
+        #endregion
+
         #region Start - 플레이어와 카메라 연결
         /// <summary>
         /// FishingLine이 찾은 팔에서 입력과 플레이어를 가져오고, 빈 찌 상태로 시작한다. Unity가 첫 프레임 전에 호출한다.
-        /// 이유: 팔은 FishingLine의 Awake가 끝나야 알 수 있다.
+        /// 이유: 팔은 FishingLine의 Awake가 끝나야 알 수 있다. 앞 씬에서 가져온 물고기가 있으면 마지막에 돌려받는다.
         /// </summary>
         private void Start()
         {
@@ -173,6 +195,7 @@ namespace Fishwing.Weapon
             }
             lastPosition = transform.position;
             SetArmed(false);
+            TakeCarried();
         }
         #endregion
 
@@ -393,6 +416,48 @@ namespace Fishwing.Weapon
         }
         #endregion
 
+        #region CarryAcross / TakeCarried - 씬을 옮길 때 물고기 가져가기
+        /// <summary>
+        /// 든 물고기와 쟁여둔 물고기를 CarriedFish에 맡기고 빈 찌가 된다. 씬을 바꾸기 직전에 DemoKeys.GoToTown(전투에서 마을로)과 SeaDive(마을에서 전투로)가 호출한다.
+        /// 맡기는 이유: 물고기는 씬 안의 오브젝트라서 그대로 두면 씬이 닫힐 때 같이 사라진다. 죽었을 때는 아무도 부르지 않으므로 전처럼 잃는다.
+        /// 힘겨루기 중인 물고기는 아직 잡은 것이 아니라서 맡기지 않는다. 쓰던 스킬은 끊는다.
+        /// 복어는 가라앉은 크기로 되돌려 맡긴다. 이유: 부푼 단계는 이 씬의 FishTraits가 세고 있어서 넘어가지 않는다(쟁여둘 때와 같다).
+        /// </summary>
+        public void CarryAcross()
+        {
+            if (slots != null) slots.Cancel();
+            if (HasFish)
+            {
+                fish.SetSwell(0f);
+                CarriedFish.PutHeld(fish, fishBody, durability);
+                PutDown();
+            }
+            if (!HasStored) return;
+            CarriedFish.PutStored(storedFish, storedBody, storedDurability);
+            storedFish = null;
+            storedBody = null;
+        }
+
+        /// <summary>
+        /// 앞 씬에서 맡긴 물고기를 이 찌에 붙인다. 없으면 아무 일도 하지 않는다. Start가 호출한다.
+        /// BecomeWeapon을 다시 부르는 이유: 찌는 씬마다 새로 만들어지므로 새 찌에 맞춰 크기와 자리를 다시 잡아야 한다.
+        /// 내구도를 Hold 뒤에 넣는 이유: Hold(Equip)는 낚은 순간의 체력으로 채우므로, 먼저 넣으면 씬을 옮길 때마다 고쳐진다.
+        /// 낚은 것이 아니라서 Caught(첫 획득 화면)는 알리지 않는다.
+        /// </summary>
+        private void TakeCarried()
+        {
+            if (CarriedFish.TakeStored(out storedFish, out storedBody, out storedDurability))
+                storedFish.BecomeWeapon(transform, line.FaceAngleOffset); // 꺼진 채로 붙여 둔다. Tab으로 꺼낼 때 켜진다
+            if (!CarriedFish.TakeHeld(out IFishable heldFish, out Component heldBody, out float left)) return; // left = 맡길 때 남아 있던 내구도
+            fish = heldFish;
+            fishBody = heldBody;
+            fishBody.gameObject.SetActive(true);
+            fish.BecomeWeapon(transform, line.FaceAngleOffset);
+            Hold();
+            durability = left;
+        }
+        #endregion
+
         #region Take - 산 물고기 들기
         /// <summary>
         /// 힘겨루기 없이 newFish를 바로 찌에 붙인다. 들고 있던 물고기는 사라진다. 상점(Shop)이 물고기를 팔 때 호출한다. body는 그 물고기의 컴포넌트다.
@@ -447,10 +512,11 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 내구도를 전체의 wearRatio(2%) + wearFlat(5)만큼 깎는다. 무기가 대상을 때릴 때마다 WeightHitter.Struck에서 호출된다. 바닥이나 벽에 닿은 것은 때린 것이 아니라서 닳지 않는다.
         /// 여기서 바로 부수지 않는 이유: WeightHitter가 아직 다른 대상을 때리는 중일 수 있다. 부수는 것은 다음 Update의 BreakIfWornOut이 한다.
+        /// 마을(losesFish가 꺼짐)에서는 닳지 않는다.
         /// </summary>
         private void OnStruck(Strike strike)
         {
-            if (state == State.Holding && wearsOut) durability = Mathf.Max(0f, durability - (fish.WeaponData.MaxHp * wearRatio + wearFlat)); // 남은 양이 아니라 전체의 비율이라 매번 똑같이 닳는다
+            if (losesFish && state == State.Holding && wearsOut) durability = Mathf.Max(0f, durability - (fish.WeaponData.MaxHp * wearRatio + wearFlat)); // 남은 양이 아니라 전체의 비율이라 매번 똑같이 닳는다
         }
         #endregion
 
@@ -474,9 +540,18 @@ namespace Fishwing.Weapon
         /// <summary>
         /// 복어가 터지면 내구도가 남았어도 뼈 조각을 튀기고 바로 없앤 뒤 빈 찌로 돌아간다. FishTraits.Exploded에서 호출된다.
         /// 다 닳았을 때(BreakIfWornOut)와 달리 스킬이 끝나기를 기다리지 않는다. 이유: 터진 복어가 손에 남아 있으면 이상하므로 스킬부터 끊고 놓는다.
+        /// 마을(losesFish가 꺼짐)에서는 폭발만 보여 주고 처음 크기로 되돌린다. Equip을 다시 부르면 부푼 단계와 데미지가 함께 처음으로 돌아가고, 내구도만 따로 지킨다.
         /// </summary>
         private void OnExploded()
         {
+            if (!losesFish)
+            {
+                float left = durability; // Equip이 다시 채우기 전의 내구도
+                fish.SetSwell(0f);
+                Equip(fish);
+                durability = left;
+                return;
+            }
             if (slots != null) slots.Cancel();
             fish.DropBones();
             Release();
@@ -485,12 +560,13 @@ namespace Fishwing.Weapon
 
         #region EndFight - 힘겨루기 정리
         /// <summary>
-        /// 이동 잠금과 줌을 풀고 스킬 칸을 다시 켠다. 힘겨루기가 어떻게 끝나든 호출한다.
+        /// 이동 잠금과 줌을 풀고 스킬 칸을 다시 켠다. 힘겨루기가 어떻게 끝나든 호출한다. 다른 물고기는 leapDelay초 더 멈춰 둔다(HoldsLeaps).
         /// 누르고 있던 키는 뗄 때까지 무시하게 한다(IgnoreHeldClick). 이유: 스킬로 물고기를 맞히고 키를 떼지 않았으면, 끝나자마자 스킬이 또 나가 버린다.
         /// </summary>
         private void EndFight()
         {
             input.MoveLocked = false;
+            leapsHeldUntil = Time.time + leapDelay;
             SetArmed(false); // 빈 찌 상태로. 낚았으면 Catch가 이어서 때리기를 켠다
             if (slots != null) slots.IgnoreHeldClick();
             if (cameraFollow != null) cameraFollow.EndZoom();

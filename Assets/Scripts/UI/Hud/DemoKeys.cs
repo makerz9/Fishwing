@@ -1,6 +1,7 @@
 using Fishwing.Character;
 using Fishwing.Stages;
 using Fishwing.Town;
+using Fishwing.Weapon;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -106,11 +107,12 @@ namespace Fishwing.UI
         /// <summary>
         /// 모은 것을 비우지 않고 마을 씬을 연다. Update가 호출한다. 이미 마을이거나 마을 씬이 빌드 목록에 없으면 아무 일도 하지 않는다.
         /// NewRun.Start를 부르지 않는 이유: 그쪽은 씬을 열기 전에 돈, 별, 아이템, 스킬을 모두 비운다. 이 값들은 static이라 씬만 바꾸면 그대로 남는다.
-        /// 체력과 들고 있던 물고기는 씬 안의 값이라 처음 상태로 돌아간다. 메뉴를 연 채 눌러도 멈춘 시간은 PauseMenu.OnDisable이 푼다.
+        /// 든 물고기와 쟁여둔 물고기는 씬 안의 오브젝트라서 따로 맡겨 가져간다(FishingCatch.CarryAcross). 체력은 처음 상태로 돌아간다. 메뉴를 연 채 눌러도 멈춘 시간은 PauseMenu.OnDisable이 푼다.
         /// </summary>
         private static void GoToTown()
         {
             if (SceneManager.GetActiveScene().name == PauseMenu.TownScene || !Application.CanStreamedLevelBeLoaded(PauseMenu.TownScene)) return;
+            if (FishingCatch.Current != null) FishingCatch.Current.CarryAcross();
             SceneManager.LoadScene(PauseMenu.TownScene);
         }
         #endregion
