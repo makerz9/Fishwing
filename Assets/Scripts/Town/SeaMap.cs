@@ -38,13 +38,14 @@ namespace Fishwing.Town
         private static readonly Color CardColor = new Color(0.04f, 0.09f, 0.2f, 0.8f); // 미션 칸과 이름표의 바탕
 
         private SeaChart chart; // 그릴 해
-        private Action<SeaChart.Stage> onDepart; // 배가 도착하면 부를 일. StageSelect가 전투 씬을 연다
+        private Action<SeaChart.Stage> onDepart; // 배가 도착하면 부를 일. StageSelect가 구름 줌인과 함께 전투 씬을 연다
         private Node[] nodes; // 해역들
         private Node picked; // 고른 해역
         private Text total; // 왼쪽 위의 모은 별 수
         private SeaWorld world; // 3D 바다. 지도가 켜져 있는 동안만 켠다
         private RectTransform labels; // 모형을 따라다니는 이름표와 별의 부모
         private RectTransform hud; // 제자리에 있는 글자, 버튼, 미션 칸의 부모. 줌할 때 통째로 커진다
+        private CanvasGroup labelGroup, hudGroup; // 이름표와 글자를 한꺼번에 흐리게 하는 묶음. 해역에 들어갈 때 쓴다
         private RectTransform townLabel; // 마을 이름표
         private float zoom = 1f; // 지금 줌 배율. 이름표의 크기에 곱한다
         private Text cardTitle, cardState; // 미션 칸의 해역 이름과 아래쪽 안내
@@ -73,6 +74,8 @@ namespace Fishwing.Town
             map.labels = HudParts.NewRect("Labels", root, HudParts.Middle, Vector2.zero, new Vector2(1920f, 1080f));
             map.hud = HudParts.NewRect("Hud", root, HudParts.Middle, TownPlace, new Vector2(1920f, 1080f));
             map.hud.pivot = new Vector2(0.5f + TownPlace.x / 1920f, 0.5f + TownPlace.y / 1080f);
+            map.labelGroup = map.labels.gameObject.AddComponent<CanvasGroup>();
+            map.hudGroup = map.hud.gameObject.AddComponent<CanvasGroup>();
             map.BuildStages();
             map.BuildTitle();
             map.BuildCard();
@@ -301,6 +304,20 @@ namespace Fishwing.Town
             zoom = value;
             world.SetZoom(value);
             hud.localScale = Vector3.one * value;
+        }
+        #endregion
+
+        #region SetDive - 고른 해역으로 다가가기
+        /// <summary>
+        /// 3D 카메라를 고른 해역 쪽으로 value배 다가가게 하고, 이름표와 미션 칸은 흐리게 지운다. 해역에 들어갈 때 SeaDive가 매 프레임 호출한다.
+        /// 글자를 SetZoom처럼 키우지 않는 이유: 해역은 화면 가운데로 옮겨 가는데 미션 칸은 제자리에서 커지면 따로 논다.
+        /// </summary>
+        public void SetDive(float value)
+        {
+            world.SetZoom(value, picked.Index);
+            float alpha = Mathf.Clamp01(1f - (value - 1f) * 2.5f); // 1.4배까지 다가가면 다 사라진다
+            hudGroup.alpha = alpha;
+            labelGroup.alpha = alpha;
         }
         #endregion
 

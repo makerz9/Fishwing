@@ -50,6 +50,7 @@ namespace Fishwing.Town
         private Color pickColor = OpenPick; // 지금 테두리의 색
         private float pickStrength; // 테두리의 세기(0~1). 고를 때마다 0에서 다시 진해진다
         private float zoom = 1f; // 카메라가 다가간 배율. 1이면 지도 전체, 3이면 마을 가까이
+        private int focus = -1; // 다가갈 해역의 번호. 마을로 다가갈 때는 -1
         private Vector2 turn; // 마우스를 따라 도는 정도(-1~1). 천천히 따라가게 하려고 기억한다
         private float wake; // 배 뒤 물살의 세기(0~1)
         private bool sailing; // 배가 가는 중인지
@@ -181,9 +182,14 @@ namespace Fishwing.Town
         #region SetZoom - 카메라 다가가기
         /// <summary>
         /// 카메라가 마을에 다가간 배율을 정한다. 1이면 지도 전체, 클수록 마을에 가깝다. 구름 줌에서 SeaMapMotion이 SeaMap을 거쳐 호출한다.
+        /// index를 주면 마을 대신 그 해역으로 다가간다. 해역에 들어갈 때 SeaDive가 SeaMap을 거쳐 쓴다.
         /// 그림을 키우지 않고 카메라를 옮기는 이유: 키우면 흐려지고 납작하지만, 카메라가 다가가면 또렷하고 섬의 입체가 보인다.
         /// </summary>
-        public void SetZoom(float value) => zoom = value;
+        public void SetZoom(float value, int index = -1)
+        {
+            zoom = value;
+            focus = index;
+        }
         #endregion
 
         #region DockBoat / MoveBoat - 배
@@ -253,6 +259,7 @@ namespace Fishwing.Town
         /// <summary>
         /// 배율과 마우스에 맞춰 카메라를 놓는다. Tick이 호출한다.
         /// 거리와 바라보는 곳을 함께 배율로 나누는 이유: 그러면 마을이 화면의 같은 자리에서 커지고 작아진다. 거리만 줄이면 마을이 옆으로 밀려난다.
+        /// 해역으로 다가갈 때는 배율로 두 번 나눈다. 이유: 구석에 있던 해역이 화면 가운데로 끌려와야 그 안으로 들어가는 느낌이 난다.
         /// </summary>
         private void AimCamera(float step)
         {
@@ -265,7 +272,13 @@ namespace Fishwing.Town
             turn = Vector2.Lerp(turn, goal, 1f - Mathf.Exp(-3f * step)); // 프레임 수와 상관없이 같은 빠르기로 따라간다
             Quaternion angle = Quaternion.Euler(Pitch - turn.y * TiltRange, -turn.x * TurnRange, 0f);
             eye.transform.localRotation = angle;
-            eye.transform.localPosition = Look / zoom - angle * Vector3.forward * (Distance / zoom);
+            Vector3 at = Look / zoom; // 바라보는 곳
+            if (focus >= 0)
+            {
+                Vector3 stage = models[focus].transform.localPosition + Vector3.up * (models[focus].LabelHeight * 0.4f); // 해역의 가운데. 물 높이보다 조금 위다
+                at = stage + (Look - stage) / (zoom * zoom);
+            }
+            eye.transform.localPosition = at - angle * Vector3.forward * (Distance / zoom);
         }
         #endregion
 

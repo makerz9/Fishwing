@@ -2,7 +2,6 @@ using Fishwing.Stages;
 using Fishwing.UI;
 using Fishwing.Weapon;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Fishwing.Town
@@ -24,6 +23,7 @@ namespace Fishwing.Town
 
         private CanvasGroup ready; // 출항 준비 화면 전체. 줌아웃할 때 한꺼번에 작아지며 사라진다
         private SkillBoard board; // 스킬 할당 화면. 스킬 목록(catalog)이 없으면 null
+        private SeaChart chart; // 지도 에셋. 출항할 때 구름 그림을 다시 쓴다. 못 찾으면 null
         private SeaMap map; // 해 지도. 지도 에셋이 없으면 null
         private SeaClouds clouds; // 두 화면 사이에서 뚫고 지나가는 구름. 지도 에셋이 없으면 null
         private bool onMap; // 지도를 보고 있는지. 아니면 출항 준비 화면이다
@@ -33,15 +33,14 @@ namespace Fishwing.Town
         /// <summary>
         /// 출항 준비 화면과 해 지도를 겹쳐 만들고 지도는 숨겨 둔다. TownWindow.Awake가 한 번 호출한다.
         /// 지도 에셋을 이름으로 찾는 이유: 마을 씬을 고치지 않아도 되고, 에디터 메뉴(SeaStarsMenu)도 같은 에셋을 쓴다.
-        /// 스킬 화면의 바닷물만 바깥(parent)에 만들게 하는 이유: 출항할 때는 준비 화면이 투명해서, 안에 있으면 물도 보이지 않는다.
         /// </summary>
         protected override void Build(Transform parent)
         {
             ready = HudParts.NewRect("Ready", parent, HudParts.Middle, Vector2.zero, new Vector2(1920f, 1080f)).gameObject.AddComponent<CanvasGroup>();
-            var chart = Resources.Load<SeaChart>(SeaChart.First); // 첫물해
-            BuildBox(chart);
+            chart = Resources.Load<SeaChart>(SeaChart.First); // 첫물해
+            BuildBox();
             if (catalog != null)
-                board = SkillBoard.Create(ready.transform, new Vector2((BoxWidth + Gap) * 0.5f, 0f), catalog.Skills, "전투가 시작되면 바꿀 수 없어요.\n정했으면 왼쪽에서 지도를 펼쳐 주세요.", false, parent);
+                board = SkillBoard.Create(ready.transform, new Vector2((BoxWidth + Gap) * 0.5f, 0f), catalog.Skills, "전투가 시작되면 바꿀 수 없어요.\n정했으면 왼쪽에서 지도를 펼쳐 주세요.");
             if (chart == null)
             {
                 Debug.LogWarning($"해 지도 에셋 '{SeaChart.First}'를 찾지 못했습니다. Resources 폴더에 있는지 확인해 주세요.", this);
@@ -55,7 +54,7 @@ namespace Fishwing.Town
         /// <summary>
         /// 왼쪽 상자를 만든다. 작은 지도 그림, "지도 보기", "마을에 남기"가 들어간다. Build가 호출한다.
         /// </summary>
-        private void BuildBox(SeaChart chart)
+        private void BuildBox()
         {
             float boxX = catalog != null ? -(SkillBoard.Width + Gap) * 0.5f : 0f; // 스킬 화면이 있으면 왼쪽으로 비켜 둘이 함께 가운데에 온다
             HudPanel box = HudParts.NewPanel("Box", ready.transform, HudParts.Middle, new Vector2(boxX, 0f), new Vector2(BoxWidth, SkillBoard.Height), new Color(0.04f, 0.09f, 0.2f, 0.8f), 12f);
@@ -133,7 +132,7 @@ namespace Fishwing.Town
         #region Back / Confirm / Move - 키보드
         /// <summary>
         /// 지도에서는 출항 준비로 돌아가고, 출항 준비에서는 창을 닫는다. Esc(TownWindow)와 "마을에 남기" 버튼이 호출한다.
-        /// 연출 중에는 무시한다. 이유: 물이 차오르거나 줌하는 중에 창이 닫히면 마을에서 움직이다가 갑자기 씬이 바뀌거나 화면이 튄다.
+        /// 연출 중에는 무시한다. 이유: 줌하는 중에 창이 닫히면 마을에서 움직이다가 갑자기 씬이 바뀌거나 화면이 튄다.
         /// </summary>
         protected override void Back()
         {
@@ -159,8 +158,8 @@ namespace Fishwing.Town
 
         #region Depart - 해역으로 떠나기
         /// <summary>
-        /// 바닷물로 화면을 덮고 고른 해역의 씬을 연다. 배가 해역에 도착하면 SeaMap이 호출한다. 멈춘 시간은 씬이 바뀌며 TownWindow.OnDisable이 푼다.
-        /// 빌드 목록에 없는 씬이면 경고를 남기고 지도로 돌아간다. 연출보다 먼저 확인하는 이유: 다 나온 뒤에 실패하면 물에 덮인 화면에 갇힌다.
+        /// 고른 해역으로 구름을 뚫고 내려가며(SeaDive) 그 씬을 연다. 배가 해역에 도착하면 SeaMap이 호출한다. 멈춘 시간은 씬이 바뀌며 TownWindow.OnDisable이 푼다.
+        /// 빌드 목록에 없는 씬이면 경고를 남기고 지도로 돌아간다. 연출보다 먼저 확인하는 이유: 다 나온 뒤에 실패하면 구름에 덮인 화면에 갇힌다.
         /// </summary>
         private void Depart(SeaChart.Stage stage)
         {
@@ -172,8 +171,9 @@ namespace Fishwing.Town
             }
             StageLoader.Selected = stage.map; // 씬을 열기 전에 적어 둬야 전투 씬이 열리자마자 읽는다
             StageLoader.StageId = stage.id; // 전투가 끝나고 별을 적을 해역
-            if (board != null) board.Depart(() => SceneManager.LoadScene(stage.scene), false);
-            else SceneManager.LoadScene(stage.scene);
+            zooming = true; // 내려가는 동안 키와 버튼을 막는다
+            map.Group.blocksRaycasts = false;
+            SeaDive.Play(chart.Clouds, map, stage.scene);
         }
         #endregion
     }
