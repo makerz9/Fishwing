@@ -81,7 +81,7 @@ namespace Fishwing.Enemy
         #region Start - 지형 모으고 물속에서 시작하기
         /// <summary>
         /// 뚫고 지나갈 지형을 모은 뒤, 태어난 x 위치의 물속에서 헤엄치기 시작한다. Unity가 첫 프레임 전에 호출한다.
-        /// 지형 = 리지드바디가 없는 단단한 충돌체(발판, 벽). 레이어를 새로 만들지 않아도 된다.
+        /// 지형 = 단단한 땅과 움직이는 배(BoatFloat.IsGround). 레이어를 새로 만들지 않아도 된다.
         /// 이유: SpawnManager는 대강의 자리만 정한다. 헤엄칠 깊이와 범위는 물고기가 알고 있으므로 여기서 맞춘다.
         /// </summary>
         protected override void Start()
@@ -89,7 +89,7 @@ namespace Fishwing.Enemy
             base.Start();
             solidFilter = new ContactFilter2D { useTriggers = false };
             foreach (var c in FindObjectsByType<Collider2D>())
-                if (c.attachedRigidbody == null && !c.isTrigger) terrain.Add(c);
+                if (!c.isTrigger && BoatFloat.IsGround(c)) terrain.Add(c);
             Vector2 pos = new Vector2(Mathf.Clamp(Body.position.x, SwimRange.x, SwimRange.y), SwimY); // 헤엄치기 시작할 자리
             Body.position = pos;
             transform.position = pos;
@@ -267,11 +267,12 @@ namespace Fishwing.Enemy
                 return;
             }
 
-            bool grounded = !ignoringTerrain && Body.linearVelocity.y <= 0.1f && OnGround();
+            Vector2 floor = Vector2.zero; // 딛고 있는 땅(배)이 움직이는 속도
+            bool grounded = !ignoringTerrain && OnGround(out floor) && Body.linearVelocity.y - floor.y <= 0.3f; // 배가 떠오르는 속도는 빼고 본다
             if (grounded)
             {
                 Land(); // 땅에 닿았으니 공중콤보가 끝난다
-                Body.linearVelocity = new Vector2(Mathf.MoveTowards(Body.linearVelocity.x, 0f, 30f * dt), Body.linearVelocity.y); // 미끄러지지 않게
+                Body.linearVelocity = new Vector2(Mathf.MoveTowards(Body.linearVelocity.x, floor.x, 30f * dt), Body.linearVelocity.y); // 배 위에서 미끄러지지 않게
                 SetPose(0f);
                 nextFlop -= dt;
                 if (nextFlop <= 0f) Flop();
@@ -356,13 +357,18 @@ namespace Fishwing.Enemy
         }
 
         /// <summary>
-        /// 발밑 GroundCheck 안에 위를 보는 지형이 있는지. GroundStep이 퍼덕일 때를 정하려고 호출한다.
+        /// 발밑 GroundCheck 안에 위를 보는 지형이 있는지. 있으면 그 지형이 움직이는 속도(floor)도 알려 준다. GroundStep이 퍼덕일 때를 정하려고 호출한다.
         /// </summary>
-        private bool OnGround()
+        private bool OnGround(out Vector2 floor)
         {
+            floor = Vector2.zero;
             int count = Shape.Cast(Vector2.down, solidFilter, groundHits, GroundCheck);
             for (int i = 0; i < count; i++)
-                if (groundHits[i].normal.y > 0.6f && terrain.Contains(groundHits[i].collider)) return true;
+            {
+                if (groundHits[i].normal.y <= 0.6f || !terrain.Contains(groundHits[i].collider)) continue;
+                floor = BoatFloat.VelocityOf(groundHits[i].collider);
+                return true;
+            }
             return false;
         }
         #endregion

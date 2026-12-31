@@ -42,7 +42,7 @@ MonoBehaviour:
     model: {fileID: 254508760864296, guid: b5bfbc4b844fd74fe99cd739e7b49c65, type: 3}
     distance: 25
     angle: 40
-    needStars: 2
+    needStars: 4
     missions:
     - "\uBA54\uC778 \uBBF8\uC158 (\uC815\uD558\uB294 \uC911)"
     - "\uC11C\uBE0C \uBBF8\uC158 1 (\uC815\uD558\uB294 \uC911)"

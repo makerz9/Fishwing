@@ -1,3 +1,4 @@
+using Fishwing.Stages;
 using UnityEngine;
 
 namespace Fishwing.Enemy
@@ -65,7 +66,7 @@ namespace Fishwing.Enemy
         /// <summary>
         /// 가는 길에 땅이나 벽이 있으면 그 앞에서 튕긴다. Update가 땅에 튕기기 전까지 호출한다. 벽이나 천장은 튕긴 횟수로 세지 않는다.
         /// 지금 자리만 보지 않고 길을 훑는(CircleCast) 이유: 빠르게 떨어지면 한 프레임에 얇은 발판을 건너뛴다.
-        /// 물고기, 플레이어, 찌는 Rigidbody2D가 있고 땅은 없어서 attachedRigidbody가 null인 것만 땅으로 본다(FishingLine과 같은 방법).
+        /// 물고기, 플레이어, 찌에는 튕기지 않는다. 땅인지는 BoatFloat.IsGround가 알려 준다(FishingLine과 같은 방법).
         /// </summary>
         private void Move(float dt)
         {
@@ -81,7 +82,7 @@ namespace Fishwing.Enemy
             for (int i = 0; i < count; i++)
             {
                 RaycastHit2D hit = hits[i];
-                if (hit.collider.attachedRigidbody != null || hit.distance > nearest) continue;
+                if (!BoatFloat.IsGround(hit.collider) || hit.distance > nearest) continue;
                 if (hit.distance <= 0f && velocity.y > 0f) continue; // 땅에 겹친 채 시작했으면(땅에서 파닥이던 물고기) 위로 빠져나가게 둔다
                 nearest = hit.distance;
                 normal = hit.normal;

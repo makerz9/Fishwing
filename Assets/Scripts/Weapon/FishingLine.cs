@@ -1,3 +1,4 @@
+using Fishwing.Stages;
 using UnityEngine;
 
 namespace Fishwing.Weapon
@@ -16,6 +17,7 @@ namespace Fishwing.Weapon
     /// - 방향(FaceDirection): 빈 찌는 움직이는 방향이나 매달린 방향을 본다. 든 물고기(SetHeldFish)는 평소에 아래로 매달려 흔들리고, 칼 계열은 휘두르거나 스킬을 쓸 때 플레이어 바깥쪽을 본다.
     /// - 잔상: 빈 찌는 찌에서 가늘게 나온다(trail). 물고기를 들면 찌 대신 물고기 몸 가운데에서 그 물고기 크기만큼 넓게 나온다(fishTrail, UpdateTrails).
     /// - 줄 그림: 낚싯대 끝과 찌 사이를 잇는 가벼운 점들이다. 출렁이기만 하고 찌에는 힘을 주지 않는다.
+    /// - 움직이는 배(RideFloor): 갑판에 놓인 찌는 배에 실려 가고, 배가 밀고 들어오면 밖으로 밀려난다.
     /// - 바닥과 벽: 찌만 부딪힌다. 위에서 세게 떨어지면 메이스처럼 박힌다.
     /// 플레이어의 자식이 아니라 씬 최상위에 둔다. 위치를 이 스크립트가 직접 정하기 때문이다.
     /// </summary>
@@ -131,6 +133,7 @@ namespace Fishwing.Weapon
         private Fishwing.Player.PlayerInputReader input; // 마우스 스크롤을 읽어 오는 곳
         private ContactFilter2D groundFilter; // 트리거와 다른 레이어를 거르는 조건
         private readonly RaycastHit2D[] hits = new RaycastHit2D[8]; // 충돌 검사 결과 재사용 배열
+        private readonly Collider2D[] touching = new Collider2D[8]; // 찌와 겹친 충돌체 결과 재사용 배열
         private bool appliedCollideWithPlayer; // 마지막으로 적용한 collideWithPlayer. 바뀌면 다시 적용하려고
 
         private Vector2[] points; // 줄 그림의 점. 0번 = 낚싯대 끝, 마지막 = 찌
@@ -157,6 +160,8 @@ namespace Fishwing.Weapon
         private MaceSkill driveSkill; // 지금 찌를 끌고 가는 스킬. 힘, 최고 속도, 잔상 색을 읽는다
         private float accumulator; // 아직 계산하지 않고 남은 시간
         private float groundedTimer; // 바닥에 닿은 뒤 남은 시간(초). 0보다 크면 바닥에 놓인 것으로 본다
+        private Rigidbody2D floorBody; // 찌가 마지막으로 놓인 배. 움직이지 않는 땅이면 null
+        private Vector2 floorLast; // 지난번에 본 그 배의 자리. 지금 자리와의 차이만큼 찌를 실어 간다
         private bool initialized; // 줄을 처음 늘어뜨렸는지
         private bool swingFlight; // 빨라진 뒤로 한 번이라도 휘둘렀는지. 느려지면 꺼진다. 휘두르기가 끝나고 관성으로 날아가는 동안을 이어 준다
         private bool swungFast; // 이번 프레임에 찌가 휘둘러져 빠르게 날아갔는지. UpdateSwungFast가 정한다
@@ -237,6 +242,7 @@ namespace Fishwing.Weapon
             tipVelocity = weightVelocity = Vector2.zero;
             lastShoulder = shoulder;
             accumulator = swingAmount = swingTurn = sweptAngle = smoothAround = 0f;
+            floorBody = null; // 아직 어느 배에도 놓이지 않았다
 
             points = new Vector2[segmentCount + 1];
             prevPoints = new Vector2[segmentCount + 1];
@@ -277,6 +283,7 @@ namespace Fishwing.Weapon
                 return;
             }
 
+            RideFloor();
             bool wasFast = Speed > trailMinSpeed; // 움직이기 전에 빨랐는지. UpdateSwungFast에 넘긴다
             accumulator += Time.deltaTime;
             int steps = Mathf.Min(Mathf.FloorToInt(accumulator / StepTime), MaxStepsPerFrame);
@@ -425,6 +432,7 @@ namespace Fishwing.Weapon
             accumulator = swingAmount = sweptAngle = smoothAround = 0f;
             hasLastPlace = false;
             extraRope = 0f;
+            floorBody = null; // 붙잡혀 있는 동안 배가 움직인 거리를 풀려날 때 한꺼번에 옮기지 않게
             rb.position = weightPosition;
             transform.position = weightPosition;
 
@@ -630,6 +638,8 @@ namespace Fishwing.Weapon
                 if (normal.y > 0.7f)
                 {
                     groundedTimer = GroundedMemory;
+                    floorBody = hits[found].collider.attachedRigidbody; // 배면 다음 프레임에 RideFloor가 실어 간다
+                    if (floorBody != null) floorLast = floorBody.position;
                     bool canPlant = driveSkill == null || driveSkill.ShockRadius > 0f; // 찌르기나 흔들기는 바닥에 닿아도 박히지 않고 미끄러진다
                     if (plantOnLand && canPlant && into > PlantSpeed)
                     {
@@ -639,6 +649,38 @@ namespace Fishwing.Weapon
                     }
                     weightVelocity = Vector2.MoveTowards(weightVelocity, Vector2.zero, dragFriction * gravity * StepTime);
                 }
+            }
+        }
+        #endregion
+
+        #region RideFloor - 움직이는 배에 실려 가기
+        /// <summary>
+        /// 찌가 배(BoatFloat) 위에 놓여 있으면 배가 움직인 만큼 같이 옮기고, 배가 찌를 파고들었으면 가장 가까운 면 밖으로 밀어낸다. LateUpdate가 찌를 계산하기 전에 호출한다.
+        /// 이유: 찌는 자기가 움직일 때만 충돌을 본다(MoveWeight). 배가 떠올라 찌를 파고들면 찌는 이미 겹친 채로 시작해 어느 쪽으로도 빠져나오지 못하고 갑판에 박힌다.
+        /// 위치만 옮기고 속도는 바꾸지 않는다. 이유: 배가 흔들린 것이 휘두른 속도로 계산되어 데미지가 달라지면 안 된다.
+        /// 면을 bounds(네모 범위)로 찾는 이유: 배의 충돌체는 모두 기울지 않은 네모라서 이것으로 정확하고 가볍다.
+        /// </summary>
+        private void RideFloor()
+        {
+            if (floorBody != null)
+            {
+                if (groundedTimer > 0f) weightPosition += floorBody.position - floorLast;
+                floorLast = floorBody.position;
+            }
+
+            float radius = weightCollider.radius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
+            int count = Physics2D.OverlapCircle(weightPosition, radius, groundFilter, touching);
+            for (int i = 0; i < count; i++)
+            {
+                Collider2D other = touching[i];
+                if (other.usedByEffector || other.attachedRigidbody == null || !BoatFloat.IsGround(other)) continue; // 움직이는 배의 단단한 부분만
+                Bounds box = other.bounds;
+                float up = box.max.y + radius - weightPosition.y; // 윗면 밖으로 나가는 데 필요한 거리
+                float left = weightPosition.x - (box.min.x - radius); // 왼쪽 옆면 밖까지
+                float right = box.max.x + radius - weightPosition.x; // 오른쪽 옆면 밖까지
+                if (up <= left && up <= right) weightPosition.y += up + SkinWidth;
+                else if (left < right) weightPosition.x -= left + SkinWidth;
+                else weightPosition.x += right + SkinWidth;
             }
         }
         #endregion
@@ -780,7 +822,7 @@ namespace Fishwing.Weapon
             int count = Physics2D.CircleCast(weightPosition, HeadRadius, Vector2.down, groundFilter, hits, heldReach);
             float height = heldReach; // 찌에서 바닥까지 높이
             for (int i = 0; i < count; i++)
-                if (hits[i].collider.attachedRigidbody == null && !hits[i].collider.usedByEffector) // 물고기나 플레이어가 아니라 지형만. 찌가 지나가는 발판도 뺀다
+                if (BoatFloat.IsGround(hits[i].collider) && !hits[i].collider.usedByEffector) // 물고기나 플레이어가 아니라 지형만. 찌가 지나가는 발판도 뺀다
                     height = Mathf.Min(height, Mathf.Max(0f, weightPosition.y - hits[i].centroid.y));
             float lowest = -height / heldReach; // 숙일 수 있는 가장 낮은 방향의 세로 성분
             return dir.y < lowest ? new Vector2(side * Mathf.Sqrt(1f - lowest * lowest), lowest) : dir;
@@ -797,7 +839,7 @@ namespace Fishwing.Weapon
             int count = Physics2D.CircleCast(weightPosition, radius, Facing, groundFilter, hits, Mathf.Max(0f, heldReach - radius));
             for (int i = 0; i < count; i++)
             {
-                if (hits[i].collider.attachedRigidbody == null && !hits[i].collider.usedByEffector) return true; // 물고기나 플레이어가 아니라 지형만. 찌가 지나가는 발판도 뺀다
+                if (BoatFloat.IsGround(hits[i].collider) && !hits[i].collider.usedByEffector) return true; // 물고기나 플레이어가 아니라 지형만. 찌가 지나가는 발판도 뺀다
             }
             return false;
         }
@@ -879,11 +921,11 @@ namespace Fishwing.Weapon
         #region IsTarget - 때리고 지나갈 물체인지
         /// <summary>
         /// 플레이어가 아닌 움직이는 물체(Dynamic Rigidbody2D)인지 확인한다. MoveWeight가 호출한다.
-        /// 이유: 지형은 Rigidbody2D가 없어서 이것만으로 구분된다. 막히면 한 번에 여럿을 쓸 수 없고, 맞은 대상 위에 찌가 박힌다.
+        /// 이유: 지형은 Rigidbody2D가 없거나(보통 땅) Kinematic이라서(움직이는 배) 이것만으로 구분된다. 막히면 한 번에 여럿을 쓸 수 없고, 맞은 대상 위에 찌가 박힌다.
         /// </summary>
         private bool IsTarget(Collider2D other)
         {
-            Rigidbody2D body = other.attachedRigidbody; // 이 충돌체를 움직이는 물리. 지형은 null
+            Rigidbody2D body = other.attachedRigidbody; // 이 충돌체를 움직이는 물리. 보통 땅은 null, 배는 Kinematic
             return body != null && body.bodyType == RigidbodyType2D.Dynamic && !IsIgnored(other);
         }
         #endregion

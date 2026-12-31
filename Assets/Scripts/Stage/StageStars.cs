@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Fishwing.Stages
@@ -13,6 +14,9 @@ namespace Fishwing.Stages
         public const int PerStage = 3; // 해역 하나의 별 수. 0번 = 메인, 1번과 2번 = 서브
         private const string SaveKey = "Fishwing.Stars."; // 저장할 때 쓰는 이름. 뒤에 해역 번호가 붙는다
 
+        /// <summary>별이 바뀐 순간 알림. SeaMap이 지도가 켜져 있는 동안만 구독해, 열려 있는 지도의 별과 잠금을 바로 새로 그린다</summary>
+        public static event Action Changed; // 별을 적는 쪽(미션, DemoKeys)이 지도를 몰라도 되게
+
         #region Record - 이번 판의 별 적기
         /// <summary>
         /// 이번 판에 이룬 별을 예전 기록에 합치고, 새로 받은 별의 수를 돌려준다. 해역을 깼을 때 미션 쪽에서 호출한다.
@@ -26,6 +30,7 @@ namespace Fishwing.Stages
             int earned = (main ? 1 : 0) | (sub1 ? 2 : 0) | (sub2 ? 4 : 0); // 이번 판의 별
             PlayerPrefs.SetInt(SaveKey + stageId, Load(stageId) | earned);
             PlayerPrefs.Save();
+            Changed?.Invoke();
             return Count(stageId) - before;
         }
         #endregion
@@ -59,6 +64,7 @@ namespace Fishwing.Stages
         {
             PlayerPrefs.DeleteKey(SaveKey + stageId);
             PlayerPrefs.Save();
+            Changed?.Invoke();
         }
         #endregion
     }
