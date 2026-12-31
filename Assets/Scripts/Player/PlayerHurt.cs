@@ -63,13 +63,25 @@ namespace Fishwing.Player
         public bool TryHurt(Vector2 knock)
         {
             if (invincibleLeft > 0f || !enabled) return false;
+            controller.Knockback(knock, stunTime);
+            ShowHurt();
+            return true;
+        }
+        #endregion
+
+        #region ShowHurt - 다친 모습과 무적
+        /// <summary>
+        /// 무적 시간을 시작하고 깜빡임과 화면 흔들림을 보여 준다. 밀려나지는 않는다. TryHurt와, 물에 빠졌을 때 PlayerCharacter가 호출한다.
+        /// TryHurt에서 나눈 이유: 물에 빠지면 위로 튀어올라야 하는데, 밀려나기(Knockback)가 그 속도를 지운다.
+        /// 물에 빠졌을 때도 무적을 주는 이유: 튀어오르는 길에 물고기와 부딪혀 체력을 연달아 잃지 않게 한다.
+        /// </summary>
+        public void ShowHurt()
+        {
             invincibleLeft = invincibleTime;
             HitCount++;
-            controller.Knockback(knock, stunTime);
             if (HitFeedback.Instance != null && body != null)
                 HitFeedback.Instance.Play(transform.position, 0.6f, 1f, hurtColor, body.sharedMaterial);
             Hurt?.Invoke();
-            return true;
         }
         #endregion
     }

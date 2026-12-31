@@ -56,9 +56,9 @@ namespace Fishwing.Stages
         }
         #endregion
 
-        #region Start - 돌아올 자리 정하기
+        #region Start - 시작 자리에 세우기
         /// <summary>
-        /// 물에 빠졌을 때 돌아올 자리를 이 맵의 시작 자리로 바꾸고 한 번 돌려보낸다. Unity가 모든 Awake 뒤에 호출한다.
+        /// 리스폰 자리를 이 맵의 시작 자리로 바꾸고 한 번 돌려보낸다. Unity가 모든 Awake 뒤에 호출한다.
         /// Awake에서 하지 않는 이유: PlayerController2D의 Awake가 나중에 불려서 Rigidbody2D가 아직 준비되지 않았다.
         /// Respawn을 부르는 이유: 물리 위치와 화면 위치를 같이 맞추고, 카메라도 바로 따라오게 한다(Respawned 알림).
         /// </summary>

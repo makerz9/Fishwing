@@ -15,7 +15,7 @@ namespace Fishwing.Character
         public abstract float MaxHP { get; } // 최대 체력. 어디서 읽는지는 캐릭터마다 달라서 자식이 정한다
         protected virtual float HpRegen => 0f; // 1초에 회복하는 체력. 회복하지 않는 캐릭터는 그대로 둔다
 
-        public float CurrentHP { get; private set; } // 지금 체력. private set이라 자식도 TakeDamage, Heal, Revive로만 바꾼다
+        public float CurrentHP { get; private set; } // 지금 체력. private set이라 자식도 TakeDamage, LoseHP, Heal, Revive로만 바꾼다
         public bool IsDead { get; private set; } // 쓰러졌는지. 쓰러진 뒤 또 맞거나 회복하지 않게 막는다
 
         protected DamageSource LastSource { get; private set; } // 마지막으로 맞은 공격. 쓰러졌을 때 죽은 이유가 된다
@@ -57,6 +57,24 @@ namespace Fishwing.Character
             Damaged?.Invoke(damage);
             if (CurrentHP <= 0f) Die();
             else OnHurt();
+            return true;
+        }
+        #endregion
+
+        #region LoseHP - 막을 수 없는 체력 손실
+        /// <summary>
+        /// 무적, 보호막, 피해 감소를 거치지 않고 체력을 amount만큼 깎는다. 0이 되면 쓰러진다. 물에 빠졌을 때 PlayerCharacter가 호출한다.
+        /// TakeDamage를 쓰지 않은 이유: 적에게 맞은 직후의 무적 시간에 빠지면 공짜가 되고, 피해 감소 아이템이 있으면 정한 비율(20%)보다 적게 깎인다.
+        /// 이미 쓰러졌으면 아무것도 하지 않고 false.
+        /// </summary>
+        protected bool LoseHP(float amount, DamageSource source)
+        {
+            if (IsDead) return false;
+            LastSource = source;
+            LastDamage = amount;
+            CurrentHP = Mathf.Max(0f, CurrentHP - amount);
+            Damaged?.Invoke(amount);
+            if (CurrentHP <= 0f) Die();
             return true;
         }
         #endregion

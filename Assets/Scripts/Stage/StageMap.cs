@@ -10,7 +10,7 @@ namespace Fishwing.Stages
     /// </summary>
     public class StageMap : MonoBehaviour
     {
-        [Tooltip("플레이어가 시작하고, 물에 빠지면 돌아오는 자리")]
+        [Tooltip("플레이어가 시작하는 자리")]
         [SerializeField] private Transform playerStart; // 숫자 대신 오브젝트로 두면 Scene 뷰에서 끌어 옮길 수 있다
         [Tooltip("카메라가 보여 줄 수 있는 범위. 물고기도 이 안에서만 헤엄친다")]
         [SerializeField] private Rect cameraBounds = new Rect(-19.2f, -6f, 38.4f, 21.6f); // 맵 밖의 빈 곳을 보여 주지 않으려고
