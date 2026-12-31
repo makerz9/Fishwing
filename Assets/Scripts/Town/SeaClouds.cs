@@ -6,7 +6,7 @@ namespace Fishwing.Town
 {
     /// <summary>
     /// 출항 준비와 해 지도(SeaMap) 사이에서 뚫고 지나가는 구름. 올라갈 때는 구름이 눈앞에서 나타나 아래로 멀어지고, 내려올 때는 다가와 화면 밖으로 갈라진다.
-    /// StageSelect.Build가 만들고, 줌이 움직이는 동안 SeaMapMotion이 매 프레임 Apply(t)를 부른다.
+    /// StageSelect.Build가 만들고, 줌이 움직이는 동안 SeaMapMotion이 매 프레임 Apply(t)를 부른다. 해역에 들어갈 때는 SeaDive가 하나 더 만들어 쓴다.
     /// 구름을 시간이 아니라 숫자 t 하나로 놓는 이유: 같은 계산을 거꾸로 돌리면 내려오는 연출이 되어서, 줌인을 따로 만들지 않아도 된다.
     /// </summary>
     public class SeaClouds : MonoBehaviour
@@ -16,7 +16,7 @@ namespace Fishwing.Town
         private const float LastStart = 0.69f; // 마지막 구름이 나타나는 때. Life와 더해 1보다 작아야 지도에 구름이 남지 않는다
         private const float Lens = 0.5f; // 원근의 세기. 크면 구름이 모두 커진다
         private const float Closest = 0.11f; // 가장 가까운 거리. 0에 가까우면 나타나는 순간 끝없이 커진다
-        private const float CoverStart = 0.2f, CoverEnd = 0.7f; // 구름과 안개가 화면을 다 덮고 있는 동안. 사이를 넓히면 구름 속에 더 오래 머문다
+        public const float CoverStart = 0.2f, CoverEnd = 0.7f; // 구름과 안개가 화면을 다 덮고 있는 동안. 사이를 넓히면 구름 속에 더 오래 머문다
         private const float FadeIn = 0.115f, FadeOut = 0.16f; // 안개가 짙어지는 동안과 걷히는 동안
         private static readonly Vector2 Size = new Vector2(760f, 376f); // 배율이 1일 때 구름 그림의 크기
 

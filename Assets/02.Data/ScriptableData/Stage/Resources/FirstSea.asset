@@ -13,10 +13,11 @@ MonoBehaviour:
   m_Name: FirstSea
   m_EditorClassIdentifier: 
   title: "\uCCAB\uBB3C\uD574"
-  background: {fileID: 21300000, guid: fa5eb447b2475e2abf565912db0a4092, type: 3}
-  town: {fileID: 21300000, guid: 743e357bdbd051f7912e8b6954a61c0f, type: 3}
+  preview: {fileID: 21300000, guid: 5c9bbef5f0e20f97e71da1b41407ca5c, type: 3}
+  sea: {fileID: 121748214258246, guid: f78cf83aa803e05460cc37056b04ed02, type: 3}
+  town: {fileID: 172851970927930, guid: b922b985849ab2ecc091b91854bc261a, type: 3}
   star: {fileID: 21300000, guid: bf420a6ce4d1568ab4554b04bda40e66, type: 3}
-  boat: {fileID: 21300000, guid: 04b7c6d119bc572e9b769f4c6cdfb3b7, type: 3}
+  boat: {fileID: 136307914806384, guid: 22c0be92637cb67d2a08f3cabb3061ae, type: 3}
   clouds:
   - {fileID: 21300000, guid: 2c5224eb087c5affb9b1421adb7829ef, type: 3}
   - {fileID: 21300000, guid: b663240b8d695cb193d5d05e2739ad4f, type: 3}
@@ -26,9 +27,9 @@ MonoBehaviour:
     title: "\uD574\uBCC0"
     scene: PlayerMovementTest
     map: {fileID: 238235876432922, guid: d7e62af397a9c74b9874130bd80e217c, type: 3}
-    icon: {fileID: 21300000, guid: 99101e84b98856d3999eaa8892f0fa5a, type: 3}
-    distance: 320
-    angle: 205
+    model: {fileID: 49699663348150, guid: 3c41540c10e6106bd3d1ccd4ab6ec125, type: 3}
+    distance: 20
+    angle: 204
     needStars: 0
     missions:
     - "\uBA54\uC778 \uBBF8\uC158 (\uC815\uD558\uB294 \uC911)"
@@ -38,9 +39,9 @@ MonoBehaviour:
     title: "\uACE0\uAE30\uC7A1\uC774\uBC30 \uC138 \uCC99"
     scene: PlayerMovementTest
     map: {fileID: 150518752556488, guid: 87daeef75bfb15489b98a7d80111e72a, type: 3}
-    icon: {fileID: 21300000, guid: f7e38c5878b85803b12c48a5822254d8, type: 3}
-    distance: 480
-    angle: 38
+    model: {fileID: 254508760864296, guid: b5bfbc4b844fd74fe99cd739e7b49c65, type: 3}
+    distance: 25
+    angle: 40
     needStars: 2
     missions:
     - "\uBA54\uC778 \uBBF8\uC158 (\uC815\uD558\uB294 \uC911)"
@@ -50,9 +51,9 @@ MonoBehaviour:
     title: "\uD070 \uACE0\uAE30\uC7A1\uC774\uBC30"
     scene: PlayerMovementTest
     map: {fileID: 147271707432312, guid: ebfac539c5521bf37961148a5cd1ff76, type: 3}
-    icon: {fileID: 21300000, guid: 63b9e1066bbf5c88930dda7ad2460622, type: 3}
-    distance: 640
-    angle: 303
+    model: {fileID: 16894744437735, guid: 75de7b27c00416a7da2916ddc128ed93, type: 3}
+    distance: 28.5
+    angle: 307
     needStars: 4
     missions:
     - "\uBA54\uC778 \uBBF8\uC158 (\uC815\uD558\uB294 \uC911)"

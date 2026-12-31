@@ -54,6 +54,7 @@ namespace Fishwing.CameraSystem
         private float zoomSize; // 줌할 때 화면 크기. FishingCatch가 정한다
         private float zoomAmount; // 지금 줌 정도(0 = 평소, 1 = 다 줌함)
         private bool zooming; // 줌을 켰는지
+        private float wide = 1f; // 평소보다 넓게 보는 배율. 전투에 들어갈 때만 1보다 크다
         private Vector2 focusPoint; // 줌할 때 플레이어와 함께 화면에 담을 곳(낚인 물고기)
 
         public Rect WorldBounds // 맵이 바뀔 때 밖에서 범위를 바꾸는 용도 (아직 쓰는 곳 없음)
@@ -154,7 +155,7 @@ namespace Fishwing.CameraSystem
         /// </summary>
         public void ZoomTo(Vector2 point, float size)
         {
-            if (!zooming && zoomAmount <= 0f) baseSize = cam.orthographicSize; // Inspector에서 바꾼 크기도 존중한다
+            if (!zooming && zoomAmount <= 0f && wide <= 1f) baseSize = cam.orthographicSize; // Inspector에서 바꾼 크기도 존중한다
             zooming = true;
             focusPoint = point;
             zoomSize = size;
@@ -164,6 +165,21 @@ namespace Fishwing.CameraSystem
         /// 원래 화면 크기와 따라가기로 돌아간다. FishingCatch가 낚시가 끝나면 호출한다.
         /// </summary>
         public void EndZoom() => zooming = false;
+        #endregion
+
+        #region SetWide - 넓게 보기
+        /// <summary>
+        /// 화면을 평소의 ratio배로 넓힌다. 1이면 평소 크기다. 전투에 들어갈 때 SeaDive가 1까지 줄여서 맵으로 다가가는 것처럼 보이게 한다.
+        /// 맵보다 넓게는 벌리지 않는다. 이유: 맵 바깥의 빈 곳이 보인다. 낚시 줌(UpdateZoom)이 켜져 있으면 크기는 그쪽이 정한다.
+        /// </summary>
+        public void SetWide(float ratio)
+        {
+            bool free = zoomAmount <= 0f; // 낚시 줌이 아직 화면 크기를 바꾸지 않았는지
+            if (free && wide <= 1f) baseSize = cam.orthographicSize; // 넓히기 전의 크기로 돌아와야 한다
+            float most = Mathf.Min(worldBounds.height, worldBounds.width / cam.aspect) * 0.5f / baseSize; // 맵을 벗어나지 않는 가장 큰 배율
+            wide = Mathf.Max(1f, Mathf.Min(ratio, most));
+            if (free) cam.orthographicSize = baseSize * wide;
+        }
         #endregion
 
         #region UpdateZoom - 줌 진행
@@ -177,7 +193,7 @@ namespace Fishwing.CameraSystem
             float step = zoomTime > 0f ? Time.unscaledDeltaTime / zoomTime : 1f;
             zoomAmount = Mathf.MoveTowards(zoomAmount, zooming ? 1f : 0f, step);
             float t = zoomAmount * zoomAmount * (3f - 2f * zoomAmount); // 부드럽게 시작하고 멈춘다
-            cam.orthographicSize = Mathf.Lerp(baseSize, zoomSize, t);
+            cam.orthographicSize = Mathf.Lerp(baseSize * wide, zoomSize, t);
             return t;
         }
         #endregion

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 물에 뜬 물건을 불규칙하게 둥둥 떠다니게 한다. 마을 부두의 Boat와 바다의 Buoy에 붙어 있다.
+    /// 물에 뜬 물건을 불규칙하게 둥둥 떠다니게 한다. 마을 부두의 Boat와 바다의 Buoy, 해 지도(SeaWorld)의 배와 구름에 붙어 있다.
     /// 처음 놓인 자리를 기준으로 위아래로 오르내리고, 좌우로 기울고, 조금씩 밀린다. 충돌체가 없는 배경 모델에만 쓴다.
     /// 애니메이션 클립으로 만들지 않은 이유: 클립은 몇 초마다 똑같이 반복돼서 파도에 흔들리는 것처럼 보이지 않는다.
     /// </summary>
@@ -17,6 +17,9 @@ namespace Fishwing.Town
         [SerializeField, Min(0f)] private float drift = 0.15f; // 부두에 묶여 있으니 살짝만
         [Tooltip("흔들리는 빠르기. 클수록 파도가 급하다")]
         [SerializeField, Min(0f)] private float speed = 0.6f; // 큰 배는 느리게, 작은 부표는 빠르게
+
+        [Tooltip("켜면 게임이 멈춰도 움직인다. 해 지도는 게임을 멈춘 채 열려서 켜 둔다")]
+        [SerializeField] private bool whilePaused; // 마을의 배는 메뉴를 열면 같이 멈춰야 해서 기본은 꺼 둔다
 
         private Vector3 startPosition; // 처음 놓인 자리. 여기서 벗어난 만큼만 계산해 배가 떠내려가지 않게 한다
         private Quaternion startRotation; // 처음 방향
@@ -41,7 +44,7 @@ namespace Fishwing.Town
         /// </summary>
         private void Update()
         {
-            float time = Time.time * speed; // 메뉴를 열어 게임이 멈추면 배도 멈춘다
+            float time = (whilePaused ? Time.unscaledTime : Time.time) * speed; // 보통은 메뉴를 열어 게임이 멈추면 배도 멈춘다
             transform.localPosition = startPosition + new Vector3(Wave(time * 0.6f, 20f) * drift, Wave(time, 0f) * height, 0f);
             transform.localRotation = startRotation * Quaternion.Euler(0f, 0f, Wave(time * 0.85f, 10f) * tilt);
         }

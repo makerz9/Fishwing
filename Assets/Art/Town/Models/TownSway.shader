@@ -1,5 +1,6 @@
 // 마을 나무, 수풀, 풀잎용 셰이더. MapModel처럼 빛이 그려진 그림을 그대로 보여 주면서, 바람에 흔들리게 한다.
 // 뿌리는 그대로 두고 위로 갈수록 많이 옮긴다. 뼈대(애니메이션)를 만들지 않아도 되고, 나무가 많아도 스크립트가 돌지 않는다.
+// 해 지도(SeaWorld)의 나무도 쓴다. 지도는 게임이 멈춘 채 열려서 On Map을 켜 둔다.
 // 전투 맵의 야자수와 수풀은 MapModel 재질을 그대로 써서 흔들리지 않는다.
 Shader "Fishwing/TownSway"
 {
@@ -11,6 +12,7 @@ Shader "Fishwing/TownSway"
         _SwayHeight ("Sway Height (가장 많이 흔들리는 높이, 유닛. 0이면 전체가 똑같이)", Float) = 4
         _SwaySpeed ("Sway Speed (흔들리는 빠르기)", Float) = 1.3
         _Flutter ("Flutter (잎이 파르르 떨리는 거리, 유닛)", Float) = 0.02
+        [Toggle] _OnMap ("On Map (해 지도의 나무면 1. 게임이 멈춰도 흔들린다)", Float) = 0
         _HazeColor ("Haze Color (먼 곳의 색)", Color) = (0.72, 0.945, 0.925, 1)
         _HazeStart ("Haze Start (흐려지기 시작하는 z)", Float) = 12
         _HazeEnd ("Haze End (가장 흐린 z)", Float) = 330
@@ -42,10 +44,13 @@ Shader "Fishwing/TownSway"
                 float _SwayHeight;
                 float _SwaySpeed;
                 float _Flutter;
+                float _OnMap;
                 float _HazeStart;
                 float _HazeEnd;
                 float _HazeMax;
             CBUFFER_END
+
+            float _SeaMapTime; // 해 지도가 열린 동안 흐른 시간. SeaWorld가 넣는다. _Time은 게임이 멈추면 같이 멈춘다
 
             struct Attributes
             {
@@ -66,7 +71,7 @@ Shader "Fishwing/TownSway"
                 Varyings output;
                 UNITY_SETUP_INSTANCE_ID(input);
                 float3 world = TransformObjectToWorld(input.positionOS.xyz);
-                float time = _Time.y * _SwaySpeed;
+                float time = lerp(_Time.y, _SeaMapTime, _OnMap) * _SwaySpeed;
 
                 // 위로 갈수록 1에 가까워진다. 제곱을 해서 줄기 아래는 거의 안 움직이고 꼭대기에서 휘어진다
                 float weight = _SwayHeight > 0.01 ? saturate(input.positionOS.y / _SwayHeight) : 1.0;

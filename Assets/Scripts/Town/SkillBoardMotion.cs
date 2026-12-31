@@ -8,7 +8,7 @@ using DG.Tweening;
 namespace Fishwing.Town
 {
     /// <summary>
-    /// 스킬 할당 화면(SkillBoard)의 움직임 모음: 나타나기, 커지기, 밀려가기, 날아가기, 튕기기, 빛나기, 물 차오르기.
+    /// 스킬 할당 화면(SkillBoard)의 움직임 모음: 나타나기, 커지기, 밀려가기, 날아가기, 튕기기, 빛나기.
     /// DOTween은 저장소에 없고 PC마다 설치하므로 #if DOTWEEN으로 감쌌다. 없으면 움직임 없이 바로 끝난 모습이 된다(ComboHudMotion과 같은 방식).
     /// SetUpdate(true)를 쓰는 이유: 창이 열린 동안 게임 시간이 멈춰(timeScale 0) 있어서, 없으면 아무것도 움직이지 않는다.
     /// DOKill(true)를 쓰는 이유: 앞의 움직임을 끝난 모습으로 만들고 새로 시작해야, 빠르게 눌러도 크기나 자리가 어중간하게 남지 않는다.
@@ -116,22 +116,6 @@ namespace Fishwing.Town
                 node.localScale = Vector3.one * (1f + 0.4f * t);
                 ring.canvasRenderer.SetAlpha(1f - t);
             }).SetDelay(delay).SetEase(Ease.OutQuad).SetTarget(node).SetUpdate(true).SetLink(ring.gameObject).OnComplete(() => ring.gameObject.SetActive(false));
-#endif
-        }
-        #endregion
-
-        #region Flood - 바닷물 차오르기
-        /// <summary>
-        /// 화면 아래에 숨은 물(water)을 delay초 뒤에 화면 전체로 끌어올리고, 다 덮으면 done을 부른다. 출항할 때 SkillBoard.Depart가 호출한다.
-        /// 다 덮은 뒤에 씬을 바꾸는 이유: 씬을 읽는 동안 화면이 잠깐 멈추는데, 덮여 있으면 끊긴 것이 보이지 않는다.
-        /// </summary>
-        public static void Flood(RectTransform water, float delay, Action done)
-        {
-#if DOTWEEN
-            water.DOKill();
-            water.DOAnchorPosY(0f, 0.5f).SetDelay(delay).SetEase(Ease.InOutQuad).SetUpdate(true).SetLink(water.gameObject).OnComplete(() => done());
-#else
-            done();
 #endif
         }
         #endregion

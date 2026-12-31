@@ -15,7 +15,6 @@ namespace Fishwing.Town
     /// - 고르기: 네모를 누르거나 집으면 외곽선이 하얘지고, 옮겨도 그 스킬을 따라다닌다. 마우스를 올린 네모는 살짝 커진다.
     /// 목록은 얻은 순서대로다. 칸에 넣은 스킬은 목록에서 빠지고 뒤의 스킬들이 당겨진다. 순서는 SkillLoadout이 기억한다.
     /// 스킬은 한 번에 한 곳에만 보인다. 끌고 있는 동안에만 목록에 빈자리가 남아, 칸 밖에 놓으면 그 자리로 돌아온다. 이유: 두 곳에 같이 보이면 옮긴 것이 아니라 복사한 것처럼 느껴진다.
-    /// 해 지도(SeaMap)에서 출항하면 바닷물이 화면을 덮은 뒤 전투 씬이 열린다(Depart).
     /// 전투 중의 메뉴에서는 보기만 하고 옮길 수 없다(locked).
     /// 마우스 알림은 SkillTile이, 움직임은 SkillBoardMotion이, 배운 스킬과 칸의 내용은 SkillLoadout이 맡는다.
     /// </summary>
@@ -61,7 +60,6 @@ namespace Fishwing.Town
         private const float SnapTime = 0.08f; // 놓은 스킬이 칸 가운데에 붙는 시간(초). 이미 칸 위라서 짧다
         private const float ReturnTime = 0.18f; // 칸 밖에 놓은 스킬이 목록으로 돌아가는 시간(초). 어디로 가는지 눈으로 따라갈 수 있을 만큼
         private const float SwapTime = 0.28f; // 밀려난 스킬이 새 자리로 날아가는 시간(초). 짧으면 자리가 바뀐 것이 아니라 그림만 바뀐 것처럼 보인다
-        private const float CheckStep = 0.12f; // 출항할 때 칸이 하나씩 빛나는 간격(초)
 
         private const string GuideTitle = "스킬을 끌어서 칸에 놓으세요"; // 평소의 설명 칸 제목
         private const string GuideAbout = "네모에 마우스를 올리면 설명이 나와요. 칸에 있는 스킬을 밖으로 끌면 빠져요."; // 평소의 설명 칸 내용
@@ -74,7 +72,6 @@ namespace Fishwing.Town
         private static readonly Color Faint = new Color(1f, 1f, 1f, 0.4f); // 빈 칸의 글자와 테두리, 나누는 선
         private static readonly Color HoleColor = new Color(0.06f, 0.11f, 0.22f, 0.45f); // 스킬이 빠져나간 목록 자리의 바탕
         private static readonly Color HoleLine = new Color(1f, 1f, 1f, 0.12f); // 그 자리의 테두리. 돌아올 자리만 옅게 보인다
-        private static readonly Color Water = new Color(0.03f, 0.2f, 0.38f, 1f); // 화면을 덮는 바닷물
 
         private MaceSkill[] allSkills; // 게임에 나오는 스킬 전부. 목록의 순서를 SkillLoadout에 물을 때 넘긴다
         private Tile[] tiles; // 목록의 네모. 스킬마다 하나씩 있고, 안 배웠거나 칸에 넣은 것은 숨긴다
@@ -84,7 +81,6 @@ namespace Fishwing.Town
         private Text infoName, infoCost, infoAbout; // 설명 칸의 이름, SP와 재사용 시간, 설명
         private Ghost ghost; // 마우스를 따라다니는 스킬. 한 번에 하나뿐이라 돌려 쓴다
         private Ghost pushed; // 칸에서 밀려나 새 자리로 날아가는 스킬. 끌던 스킬과 동시에 움직여서 하나가 더 필요하다
-        private RectTransform water; // 출항할 때 올라와 화면을 덮는 물
         private bool locked; // 보기만 하는 화면인지. 켜지면 집을 수 없다
         private SkillTile hovered; // 마우스가 올라간 네모. 없으면 null
         private MaceSkill selected; // 고른 스킬. 없으면 null. 네모가 아니라 스킬을 기억해서, 다른 칸으로 옮겨도 하얀 외곽선이 따라간다
@@ -92,16 +88,14 @@ namespace Fishwing.Town
         private MaceSkill held; // ghost가 보여 주고 있는 스킬. 손을 뗀 뒤 날아가는 동안에도 남아 있어, 도착할 때까지 그 자리를 비워 둔다
         private MaceSkill moving; // pushed가 보여 주고 있는 스킬. 없으면 null
 
-        public bool Departing { get; private set; } // 출항 연출 중인지. 그동안은 아무것도 바꿀 수 없다
 
         #region Create - 화면 만들기
         /// <summary>
         /// place 자리에 화면을 만든다. skills는 게임에 나오는 스킬 전부, hint는 전투 칸 아래에 적을 안내다. StageSelect.Build와 PauseMenu.Awake가 한 번 호출한다.
         /// locked를 켜면 보기만 하는 화면이 된다. 이유: 전투는 시작할 때 스킬을 복사해 가서(MaceSkillSlots), 전투 중에 옮기면 화면과 실제 키가 달라진다.
-        /// cover는 바닷물을 만들 곳이다. 비우면 parent다. StageSelect는 지도에서 떠날 때 이 화면이 숨어 있어서, 물만 바깥에 만들게 한다.
-        /// 끌고 있는 스킬(ghost)과 물을 맨 나중에, 창(parent)에 바로 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 무엇에도 가려지지 않는다.
+        /// 끌고 있는 스킬(ghost)을 맨 나중에, 창(parent)에 바로 만드는 이유: UI는 나중에 만든 것이 앞에 그려져서, 무엇에도 가려지지 않는다.
         /// </summary>
-        public static SkillBoard Create(Transform parent, Vector2 place, MaceSkill[] skills, string hint, bool locked = false, Transform cover = null)
+        public static SkillBoard Create(Transform parent, Vector2 place, MaceSkill[] skills, string hint, bool locked = false)
         {
             HudPanel box = HudParts.NewPanel("SkillBoard", parent, HudParts.Middle, place, new Vector2(Width, Height), new Color(0.04f, 0.09f, 0.2f, 0.8f), 12f);
             SkillBoard board = box.gameObject.AddComponent<SkillBoard>();
@@ -111,7 +105,6 @@ namespace Fishwing.Town
             board.BuildSlots(hint);
             board.pushed = NewGhost(parent); // 먼저 만들어서 끌고 있는 스킬보다 뒤에 그려진다
             board.ghost = NewGhost(parent);
-            board.BuildWater(cover != null ? cover : parent);
             return board;
         }
         #endregion
@@ -198,7 +191,7 @@ namespace Fishwing.Town
         }
         #endregion
 
-        #region NewGhost / BuildWater - 움직이는 스킬과 바닷물
+        #region NewGhost - 움직이는 스킬
         /// <summary>
         /// 네모 밖에서 움직일 스킬 그림을 하나 만들고 숨긴다. Create가 끄는 것(ghost)과 밀려나는 것(pushed)을 하나씩 만든다.
         /// raycastTarget을 켜지 않는 이유: 마우스 바로 아래에 있어서, 마우스를 받으면 그 밑의 칸에 놓을 수 없다.
@@ -226,25 +219,12 @@ namespace Fishwing.Town
         }
 
         /// <summary>
-        /// 날아가던 스킬을 모두 바로 도착시킨다. 새로 집거나(StartDrag), 출항하거나(Depart), 창을 다시 열 때(Show) 호출한다.
+        /// 날아가던 스킬을 모두 바로 도착시킨다. 새로 집거나(StartDrag) 창을 다시 열 때(Show) 호출한다.
         /// </summary>
         private void FinishFlights()
         {
             SkillBoardMotion.Finish(ghost.Rect);
             SkillBoardMotion.Finish(pushed.Rect);
-        }
-
-        /// <summary>
-        /// 화면보다 큰 물을 만들어 숨겨 둔다. Create가 호출한다.
-        /// raycastTarget을 켜는 이유: 물이 차오르는 동안 뒤의 버튼이 눌리지 않게 막는다.
-        /// </summary>
-        private void BuildWater(Transform parent)
-        {
-            HudPanel panel = HudParts.NewPanel("Water", parent, HudParts.Middle, Vector2.zero, new Vector2(4000f, 1300f), Water, 60f);
-            panel.raycastTarget = true;
-            water = panel.rectTransform;
-            HudParts.NewText("Go", water, HudParts.Middle, Vector2.zero, new Vector2(900f, 140f), 90, "출항!");
-            water.gameObject.SetActive(false);
         }
         #endregion
 
@@ -317,7 +297,6 @@ namespace Fishwing.Town
         /// </summary>
         public void Select(SkillTile tile)
         {
-            if (Departing) return;
             selected = IsHole(tile) ? null : tile.Skill;
             Describe(selected);
             Refresh();
@@ -356,7 +335,7 @@ namespace Fishwing.Town
         /// </summary>
         public void StartDrag(SkillTile tile, Vector2 mouse)
         {
-            if (Departing || locked) return;
+            if (locked) return;
             FinishFlights();
             if (tile.Skill == null) return;
             MaceSkill skill = tile.Skill; // 집은 스킬
@@ -463,7 +442,7 @@ namespace Fishwing.Town
 
         #region Hit / Punch - 칸이 튕기며 빛나기
         /// <summary>
-        /// slot번 칸을 delay초 뒤에 튕기고 스킬 색 테두리를 퍼뜨린다. 스킬이 꽂힐 때(Drop)와 출항할 때(Depart) 호출한다.
+        /// slot번 칸을 delay초 뒤에 튕기고 스킬 색 테두리를 퍼뜨린다. 스킬이 꽂힐 때(Drop) 호출한다.
         /// </summary>
         private void Hit(int slot, float delay)
         {
@@ -474,31 +453,6 @@ namespace Fishwing.Town
 
         /// <summary>네모를 튕기고 지금 크기로 돌아가게 한다. 방금 놓은 칸에는 마우스가 아직 올라가 있어서, 늘 1로 돌리면 커진 것이 풀려 버린다. Hit, Drop, EndDrag가 호출한다</summary>
         private static void Punch(Tile tile, float delay = 0f) => SkillBoardMotion.Punch(tile.Panel.transform, delay, tile.Size);
-        #endregion
-
-        #region Depart - 출항 연출
-        /// <summary>
-        /// 스킬이 든 칸을 좌클릭부터 하나씩 빛내고, 바닷물이 화면을 덮으면 done을 부른다. 스테이지를 눌렀을 때 StageSelect가 호출한다.
-        /// 칸을 다시 빛내는 이유: 전투 중에는 바꿀 수 없으니, 떠나기 직전에 어떤 키에 무엇이 있는지 한 번 더 눈에 들어오게 한다.
-        /// flash를 끄면 칸을 빛내지 않고 바로 물이 차오른다. 이유: 해 지도(SeaMap)에서 떠날 때는 이 화면이 보이지 않아, 빛나는 시간만큼 멈춘 것처럼 보인다.
-        /// </summary>
-        public void Depart(Action done, bool flash = true)
-        {
-            if (Departing) return;
-            FinishFlights(); // 꽂히던 스킬은 바로 꽂는다
-            Departing = true;
-            float delay = 0f; // 다음 칸이 빛날 때까지의 시간. 빈 칸은 건너뛰어 기다리지 않는다
-            for (int i = 0; flash && i < slots.Length; i++)
-            {
-                if (SkillLoadout.SkillAt(i) == null) continue;
-                Hit(i, delay);
-                delay += CheckStep;
-            }
-            water.anchoredPosition = new Vector2(0f, -1300f);
-            water.SetAsLastSibling(); // 지도보다 앞에 그려지게
-            water.gameObject.SetActive(true);
-            SkillBoardMotion.Flood(water, delay + 0.15f, done);
-        }
         #endregion
 
         #region Refresh - 지금 상태로 그리기
