@@ -3,13 +3,15 @@ using Fishwing.Stages;
 using Fishwing.Town;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace Fishwing.UI
 {
     /// <summary>
-    /// 시연용 장치. 전투를 하지 않고도 상점과 맵 해금을 바로 보여 주려고 키 두 개로 돈과 별을 받는다. 키 안내는 퀘스트 칸에 임시로 적는다.
+    /// 시연용 장치. 전투를 하지 않고도 상점과 맵 해금을 바로 보여 주려고 키로 돈과 별을 받고 마을로 돌아간다. 키 안내는 퀘스트 칸에 임시로 적는다.
     /// - 1키: 돈 추가(Wallet.Earn). 상점이나 서점이 열려 있으면 그 창의 골드도 바로 바뀐다(TownWindow.ShowNewGold).
     /// - 2키: 첫물해의 별 1개 추가(StageStars.Record). 지도(SeaMap)가 열려 있으면 해역이 그 자리에서 열린다.
+    /// - 3키: 모은 것을 그대로 두고 마을로 돌아가기. 메뉴의 다시 시작(NewRun)은 모두 비우므로 시연 중에는 이 키를 쓴다.
     /// GameHud.Open이 GameHud 오브젝트에 붙인다. 마을과 전투 씬 모두에서, 메뉴나 지도가 열려 있어도 눌린다.
     /// 시연이 끝나면 아래의 On을 false로 바꾼다. 퀘스트 칸도 원래 글자로 돌아간다. 퀘스트 기능이 생겨도 꺼야 글자가 겹쳐 쓰이지 않는다.
     /// </summary>
@@ -54,7 +56,7 @@ namespace Fishwing.UI
 
         #region Update - 키 입력
         /// <summary>
-        /// 1과 2를 누른 순간을 확인한다. Unity가 매 프레임 호출한다(시간이 멈춰도 불린다).
+        /// 1, 2, 3을 누른 순간을 확인한다. Unity가 매 프레임 호출한다(시간이 멈춰도 불린다).
         /// PlayerInputReader를 거치지 않고 키보드를 직접 읽는 이유: 그쪽은 상점과 지도가 열리면 꺼지는데, 시연에서는 바로 그때 눌러야 한다.
         /// </summary>
         private void Update()
@@ -63,6 +65,7 @@ namespace Fishwing.UI
             if (keyboard == null || player == null) return;
             if (keyboard.digit1Key.wasPressedThisFrame) AddGold();
             if (keyboard.digit2Key.wasPressedThisFrame) AddStar();
+            if (keyboard.digit3Key.wasPressedThisFrame) GoToTown();
         }
         #endregion
 
@@ -99,6 +102,19 @@ namespace Fishwing.UI
         }
         #endregion
 
+        #region GoToTown - 마을로 돌아가기 (3키)
+        /// <summary>
+        /// 모은 것을 비우지 않고 마을 씬을 연다. Update가 호출한다. 이미 마을이거나 마을 씬이 빌드 목록에 없으면 아무 일도 하지 않는다.
+        /// NewRun.Start를 부르지 않는 이유: 그쪽은 씬을 열기 전에 돈, 별, 아이템, 스킬을 모두 비운다. 이 값들은 static이라 씬만 바꾸면 그대로 남는다.
+        /// 체력과 들고 있던 물고기는 씬 안의 값이라 처음 상태로 돌아간다. 메뉴를 연 채 눌러도 멈춘 시간은 PauseMenu.OnDisable이 푼다.
+        /// </summary>
+        private static void GoToTown()
+        {
+            if (SceneManager.GetActiveScene().name == PauseMenu.TownScene || !Application.CanStreamedLevelBeLoaded(PauseMenu.TownScene)) return;
+            SceneManager.LoadScene(PauseMenu.TownScene);
+        }
+        #endregion
+
         #region ShowGuide - 퀘스트 칸에 적기
         /// <summary>
         /// 키 안내와 지금 모은 별 수를 퀘스트 칸에 적는다. Start와 AddStar가 호출한다.
@@ -107,7 +123,7 @@ namespace Fishwing.UI
         private void ShowGuide()
         {
             string stars = chart != null ? $"\n\n모은 별 {chart.TotalStars()} / {chart.Stages.Length * StageStars.PerStage}" : ""; // 지도 에셋이 없으면 뺀다
-            hud.SetQuest($"[시연용]\n1키 - 돈 {goldPerPress}원 추가\n2키 - 별 1개 추가{stars}");
+            hud.SetQuest($"[시연용]\n1키 - 돈 {goldPerPress}원 추가\n2키 - 별 1개 추가\n3키 - 마을로 돌아가기{stars}");
         }
         #endregion
     }
