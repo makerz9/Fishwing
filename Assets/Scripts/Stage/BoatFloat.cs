@@ -14,11 +14,11 @@ namespace Fishwing.Stages
     public class BoatFloat : MonoBehaviour
     {
         [Tooltip("위아래로 움직이는 거리(유닛). 처음 높이에서 위로 이만큼, 아래로 이만큼 움직인다")]
-        [SerializeField, Range(0f, 0.6f)] private float height = 0.3f; // 더 크면 배 밑이 물 위로 드러난다
+        [SerializeField, Range(0f, 0.6f)] private float height = 0.3f; // 배 세 척은 0.55. 0.6보다 크면 배 밑이 물 위로 드러난다
         [Tooltip("위아래로 한 번 오르내리는 시간(초). 클수록 느긋하다")]
         [SerializeField, Min(2f)] private float heightTime = 5f; // 큰 배일수록 길게 줘야 무거워 보인다. 2초보다 짧으면 배가 떨어지는 플레이어보다 빨리 내려가 발이 뜬다
         [Tooltip("좌우로 떠다니는 거리(유닛). 0이면 제자리에서 오르내리기만 한다")]
-        [SerializeField, Range(0f, 1f)] private float drift; // 배 세 척만 0.4. 더 크면 뱃머리끼리 겹쳐 보이거나 점프로 건너기 어려워진다
+        [SerializeField, Range(0f, 1.5f)] private float drift; // 배 세 척만 1. 배 사이가 약 4.3~8로 변해 건널 때를 노려야 한다. 더 크게 하려면 배끼리 간격도 벌려야 뱃머리가 겹치지 않는다
         [Tooltip("좌우로 한 번 갔다 오는 시간(초)")]
         [SerializeField, Min(1f)] private float driftTime = 11f; // 위아래보다 느려야 물살에 떠밀리는 것처럼 보인다
 
