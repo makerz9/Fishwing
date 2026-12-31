@@ -1,6 +1,7 @@
 using System;
 using Fishwing.Data;
 using Fishwing.Item;
+using Fishwing.Stages;
 using UnityEngine;
 
 namespace Fishwing.Player
@@ -11,6 +12,7 @@ namespace Fishwing.Player
     /// - 내려올 때는 약한 중력(fallGravityScale)을 써서 천천히 떨어진다. 최소 점프 높이와는 따로 조절된다.
     /// - 발판에서 떨어진 뒤 coyoteTime(0.08초) 동안은 점프 가능.
     /// - 대쉬(Dash)는 지금 이동 속도에 비례해 짧게 도약한다. 대쉬 스킬(DashSkill)이 부른다.
+    /// - 움직이는 배(BoatFloat) 위에서는 배의 속도(floorVelocity)를 더해 배에 실려 간다.
     /// - 땅에 닿기 직전 jumpBufferTime 안에 누른 점프도 착지하면 바로 나간다.
     /// 물리는 FixedUpdate, 입력은 이벤트로 받고, Rigidbody2D 보간(Interpolate)으로 화면 떨림을 막는다.
     /// </summary>
@@ -62,6 +64,7 @@ namespace Fishwing.Player
         private float jumpHoldTimer; // 이번 점프에서 키를 누르고 있던 시간
         private bool isJumping; // 키를 누른 채 올라가는 중인지 (약한 중력을 쓸지 결정)
         private float knockbackTimer; // 맞고 밀려나는 남은 시간(초). 이 동안은 좌우 입력과 점프를 받지 않는다
+        private Vector2 floorVelocity; // 딛고 선 땅이 움직이는 속도(유닛/초). 배 위가 아니면 0
         private bool dashing; // 대쉬 중인지. 끝나는 순간 속도를 평소 이동 속도로 되돌릴 때 쓴다
 
         private PlayerData Data => PlayerStats.Read(stats); // 지금 캐릭터 데이터. 없으면 null
@@ -76,6 +79,8 @@ namespace Fishwing.Player
         private float HoldGravity => 2f * JumpHeight / (maxHoldTime * maxHoldTime); // 키를 누르고 올라가는 동안의 중력
         private float ReleaseGravity => 2f * JumpHeight / (minJumpHeightRatio * maxHoldTime * maxHoldTime); // 올라가다 키를 뗐을 때의 중력
         private float FallGravity => 2f * maxJumpHeight / (maxHoldTime * maxHoldTime) * fallGravityScale; // 내려올 때의 중력. 캐릭터의 점프 높이를 쓰면 낮게 뛰는 캐릭터가 둥둥 떠서 내려온다
+
+        private const float MaxRise = 0.3f; // 딛고 선 땅보다 이만큼(유닛/초) 넘게 빨리 올라가면 점프한 것으로 본다. 배가 떠오르는 빠르기는 조금씩 변해서 0으로 두면 착지가 깜빡인다
 
         public bool Running { get; set; } // 달리는 중인지. SP가 있는지 아는 PlayerCharacter가 켜고 끈다. 여기서는 속도만 바꾼다
         public bool IsGrounded { get; private set; } // 땅에 서 있는지. CameraFollow2D가 상하 스크롤 기준을 정할 때 쓴다
@@ -141,6 +146,7 @@ namespace Fishwing.Player
         /// 이동, 점프, 중력을 계산해 Rigidbody2D 속도에 넣는다. Unity가 물리 틱마다 호출한다.
         /// 입력은 PlayerInputReader(MoveX, JumpHeld)에서 읽고, 착지는 UpdateGrounded로 확인하며, 물에 빠지면 Respawn을 부른다.
         /// 이유: 물리는 일정한 간격으로 도는 FixedUpdate에서 처리해야 프레임 속도가 달라도 점프 높이와 이동 거리가 같다.
+        /// 배 위에서는 배의 속도를 목표 속도와 점프 속도에 더한다. 이유: 더하지 않으면 배만 옆으로 빠져나가고, 배가 내려갈 때와 올라갈 때 점프 높이가 달라진다.
         /// 속도를 한 번에 바꾸지 않고 MoveTowards로 조금씩 바꿔 출발과 정지가 자연스럽다.
         /// </summary>
         private void FixedUpdate()
@@ -169,12 +175,12 @@ namespace Fishwing.Player
                 v.x = Mathf.Clamp(v.x, -MoveSpeed, MoveSpeed); // 그대로 두면 빠른 캐릭터일수록 대쉬가 끝난 뒤 한참 미끄러진다
             }
             knockbackTimer -= dt;
-            if (!knocked) v.x = Mathf.MoveTowards(v.x, targetX, accel * dt);
+            if (!knocked) v.x = Mathf.MoveTowards(v.x, targetX + floorVelocity.x, accel * dt);
 
             // 점프 시작 (코요테 타임 + 입력 버퍼)
             if (!knocked && jumpBufferTimer > 0f && coyoteTimer > 0f)
             {
-                v.y = JumpVelocity;
+                v.y = JumpVelocity + floorVelocity.y;
                 isJumping = true;
                 jumpHoldTimer = 0f;
                 jumpBufferTimer = 0f;
@@ -209,12 +215,13 @@ namespace Fishwing.Player
         /// 결과는 점프 가능 여부와 가속도 선택, CameraFollow2D의 상하 스크롤 기준에 쓰인다.
         /// 이유: 충돌 이벤트 대신 콜라이더 모양 그대로 아래로 검사(Cast)해야 발판 모서리에 걸쳐 서도 착지로 인정된다.
         /// 면의 기울기도 확인해 벽을 바닥으로 착각하지 않게 한다.
+        /// 올라가는 중인지는 땅의 속도를 빼고 본다. 이유: 떠오르는 배에 서 있으면 몸도 위로 움직여서, 그대로 보면 점프한 줄 알고 다시 뛸 수 없다.
         /// 아래에서 뛰어 올라가는 발판(PlatformEffector2D)은 발이 윗면보다 위에 있을 때만 바닥으로 친다. 이유: 뚫고 올라가는 중에 멈칫하면 그 안에서 한 번 더 점프할 수 있다.
         /// </summary>
         private void UpdateGrounded(Vector2 velocity)
         {
             IsGrounded = false;
-            if (velocity.y > 0.01f) return; // 올라가는 중에는 착지 판정 안 함 (이중 점프 방지)
+            floorVelocity = Vector2.zero;
 
             float minNormalY = Mathf.Cos(maxGroundAngle * Mathf.Deg2Rad);
             float feet = body.bounds.min.y; // 발바닥 높이
@@ -223,8 +230,11 @@ namespace Fishwing.Player
             {
                 Collider2D other = groundHits[i].collider; // 발밑에 있는 것
                 if (other.usedByEffector && other.bounds.max.y > feet + groundCheckDistance) continue; // 아직 발판 속이다
+                Vector2 floor = BoatFloat.VelocityOf(other); // 이 땅이 움직이는 속도
+                if (velocity.y - floor.y > MaxRise) continue; // 올라가는 중에는 착지 판정 안 함 (이중 점프 방지)
                 if (groundHits[i].normal.y >= minNormalY)
                 {
+                    floorVelocity = floor;
                     IsGrounded = true;
                     return;
                 }
