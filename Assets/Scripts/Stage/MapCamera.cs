@@ -82,5 +82,23 @@ namespace Fishwing.Stages
             }
         }
         #endregion
+
+        #region ViewAt - 이 깊이에서 보이는 범위
+        /// <summary>
+        /// 깊이 z에서 화면에 보이는 범위(월드 좌표)를 돌려준다. 속도 연출(SpeedLines, ScreenDrops)이 화면 끝이 어디인지 알아낼 때 부른다.
+        /// 이유: 원근 카메라는 멀수록 넓게, 가까울수록 좁게 보인다. 넓어지는 비율은 카메라까지 거리의 비율과 같다(닮은 삼각형). z = 0 이면 메인 카메라가 보는 범위와 똑같다.
+        /// Follow와 같은 값(distance, height)으로 계산해야 해서 여기에 둔다.
+        /// </summary>
+        public Rect ViewAt(float z)
+        {
+            if (main == null) return default;
+            float grow = (distance + z) / distance; // z = 0 보다 몇 배 넓게 보이는지
+            float tall = main.orthographicSize * 2f * grow; // 보이는 높이
+            float wide = tall * main.aspect; // 보이는 폭
+            Vector3 center = main.transform.position; // 메인 화면의 중심
+            float middle = center.y + height - height * grow; // 카메라가 height만큼 위에 있어서, 멀수록 보이는 곳이 아래로 내려간다
+            return new Rect(center.x - wide * 0.5f, middle - tall * 0.5f, wide, tall);
+        }
+        #endregion
     }
 }
